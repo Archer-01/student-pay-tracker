@@ -49,7 +49,9 @@ Top to bottom:
    first those the server refused (« non enregistrés », red), each with the month on its own
    line, the date paid, the reason, a link to the student on that month, and « J'ai vérifié » to
    clear it once retyped; then those waiting to be sent (tinted, not amber: nothing to do), with
-   their total beside the title and « pas encore comptés dans les totaux »;
+   their total beside the title, « pas encore comptés dans les totaux », and how long the oldest
+   has waited (« En attente depuis hier. »; from two days, in bold with « Ouvrez Ardoise avec du
+   réseau pour les envoyer. », since nothing is sent while the app is closed);
 6. « N tâches à faire », leading to À faire (hidden when none);
 7. **Encaissé aujourd'hui**: the payments recorded today (back-dated ones included, since those
    are the typos worth catching), each linking to the student page on that month

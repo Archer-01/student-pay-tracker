@@ -4,8 +4,9 @@ import { useTranslation } from "react-i18next";
 import { AuthContext } from "../lib/authContext";
 import { removeEntry, sumAmounts, useOutbox, type OutboxEntry } from "../lib/outbox";
 import { formatMoney } from "../lib/money";
-import { formatDate, formatMonthTitle } from "../lib/dates";
+import { formatDate, formatDayMonth, formatMonthTitle, localIso } from "../lib/dates";
 import { Button } from "./ui";
+import i18n from "../i18n";
 
 /**
  * Accueil's word on the payments kept on the phone (decision 0017): those waiting to be sent,
@@ -44,6 +45,7 @@ export function OutboxSummary() {
             <span className="shrink-0 font-bold text-brand">{formatMoney(sumAmounts(waiting.map((e) => e.amount)))}</span>
           </div>
           <p className="text-sm">{t("outbox.waitingText", { count: waiting.length })}</p>
+          <WaitingSince oldest={waiting.map((e) => e.queuedAt).sort()[0]!} />
           <ul className="flex flex-col text-sm">
             {waiting.map((e) => (
               <li key={e.key} className="flex justify-between gap-3 py-1">
@@ -81,5 +83,32 @@ function Refused({ entry }: { entry: OutboxEntry }) {
         {t("outbox.dismiss")}
       </Button>
     </li>
+  );
+}
+
+/**
+ * How long the oldest waiting payment has waited. Payments only go when Ardoise is open and online
+ * (no background sending on iOS), so one left for days is said plainly, in bold from two days.
+ */
+function WaitingSince({ oldest, now = new Date() }: { oldest: string; now?: Date }) {
+  const { t } = useTranslation();
+  const day = localIso(new Date(oldest));
+  const today = localIso(now);
+  const days = Math.round((Date.parse(`${today}T00:00:00`) - Date.parse(`${day}T00:00:00`)) / 86_400_000);
+  const since =
+    days <= 0
+      ? t("outbox.since.today")
+      : days === 1
+        ? t("outbox.since.yesterday")
+        : days < 7
+          ? t("outbox.since.weekday", {
+              day: new Intl.DateTimeFormat(i18n.language, { weekday: "long" }).format(new Date(`${day}T00:00:00`)),
+            })
+          : t("outbox.since.date", { date: formatDayMonth(day) });
+  return (
+    <p className={`text-sm ${days >= 2 ? "font-bold text-warn" : ""}`}>
+      {since}
+      {days >= 2 && ` ${t("outbox.since.openOnline")}`}
+    </p>
   );
 }

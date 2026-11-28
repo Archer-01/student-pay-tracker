@@ -536,7 +536,14 @@
     "signOutAsk_one": "A payment hasn't been sent yet. It stays on this phone and will be sent when you sign back in to this account.",
     "signOutAsk_other": "{{count}} payments haven't been sent yet. They stay on this phone and will be sent when you sign back in to this account.",
     "signOutYes": "Yes, sign out",
-    "signOutQuestion": "Sign out anyway?"
+    "signOutQuestion": "Sign out anyway?",
+    "since": {
+      "today": "Waiting since today.",
+      "yesterday": "Waiting since yesterday.",
+      "weekday": "Waiting since {{day}}.",
+      "date": "Waiting since {{date}}.",
+      "openOnline": "Open Ardoise with a connection to send them."
+    }
   },
   "tasks": {
     "title": "To do",

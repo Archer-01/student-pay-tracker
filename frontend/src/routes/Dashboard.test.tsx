@@ -356,6 +356,45 @@ describe("Accueil, payments kept on the phone (decision 0017)", () => {
     expect(chaseList().getByRole("link")).toHaveTextContent("Payment waiting to be sent · 1 month unpaid");
   });
 
+  it("says how long payments have waited, and to open Ardoise online once it's days", async () => {
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
+    queuePayment(
+      { key: "old", account: 7, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10", amount: "200", paidDate: "2026-10-20" },
+      { now: daysAgo(3) },
+    );
+    queuePayment(
+      { key: "new", account: 7, studentId: 14, studentName: "Karim Bennis", forMonth: "2026-11", amount: "200", paidDate: "2026-11-20" },
+    );
+    renderSignedIn();
+    const weekday = new Intl.DateTimeFormat("en", { weekday: "long" }).format(daysAgo(3));
+    expect(
+      await screen.findByText(`Waiting since ${weekday}. Open Ardoise with a connection to send them.`),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [0, "Waiting since today."],
+    [1, "Waiting since yesterday."],
+  ])("says a payment kept %i day(s) ago has waited since then, quietly", async (n, text) => {
+    queuePayment(
+      { key: "a", account: 7, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10", amount: "200", paidDate: "2026-10-20" },
+      { now: new Date(Date.now() - n * 86_400_000) },
+    );
+    renderSignedIn();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it("gives the date once it's over a week", async () => {
+    const tenDays = new Date(Date.now() - 10 * 86_400_000);
+    queuePayment(
+      { key: "a", account: 7, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10", amount: "200", paidDate: "2026-10-20" },
+      { now: tenDays },
+    );
+    renderSignedIn();
+    const date = new Intl.DateTimeFormat("en", { day: "numeric", month: "short" }).format(tenDays);
+    expect(await screen.findByText(new RegExp(`^Waiting since ${date}\\.`))).toBeInTheDocument();
+  });
+
   it("shows nothing about another account's payments", async () => {
     kept("theirs", { account: 8 });
     renderSignedIn();

@@ -536,7 +536,14 @@
     "signOutAsk_one": "Un paiement n'est pas encore envoyé. Il reste sur ce téléphone et sera envoyé quand vous vous reconnecterez à ce compte.",
     "signOutAsk_other": "{{count}} paiements ne sont pas encore envoyés. Ils restent sur ce téléphone et seront envoyés quand vous vous reconnecterez à ce compte.",
     "signOutYes": "Oui, se déconnecter",
-    "signOutQuestion": "Se déconnecter quand même ?"
+    "signOutQuestion": "Se déconnecter quand même ?",
+    "since": {
+      "today": "En attente depuis aujourd'hui.",
+      "yesterday": "En attente depuis hier.",
+      "weekday": "En attente depuis {{day}}.",
+      "date": "En attente depuis le {{date}}.",
+      "openOnline": "Ouvrez Ardoise avec du réseau pour les envoyer."
+    }
   },
   "tasks": {
     "title": "À faire",
