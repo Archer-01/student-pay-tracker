@@ -13,7 +13,7 @@
   "pages": {
     "students": "Élèves",
     "enroll": "Inscrire un élève",
-    "classes": "Classes",
+    "classes": "Classes et groupes",
     "debts": "Anciens élèves avec impayés"
   },
   "drift": {
@@ -50,7 +50,7 @@
     "fields": {
       "joinDate": "Date d'inscription",
       "phone": "Téléphone (facultatif)",
-      "class": "Classe"
+      "class": "Groupe"
     },
     "joinDateHint": "Sert de point de départ aux échéances mensuelles. Vérifiez-la : après le premier paiement, elle ne pourra plus être modifiée.",
     "submit": "Inscrire l'élève",
@@ -71,7 +71,7 @@
       "joinDate": "Date d'inscription",
       "totalPaid": "Total payé",
       "phone": "Téléphone",
-      "class": "Classe",
+      "class": "Groupe",
       "monthlyPrice": "Tarif mensuel"
     }
   },
@@ -127,7 +127,7 @@
     "title": "Modifier la fiche",
     "fields": {
       "phone": "Téléphone",
-      "class": "Classe",
+      "class": "Groupe",
       "note": "Note",
       "joinDate": "Date d'inscription"
     },
@@ -153,25 +153,28 @@
     "offline": "Pas encore disponible hors ligne : ouvrez cet écran une fois connecté."
   },
   "classes": {
-    "empty": "Aucune classe pour l'instant. Créez-en une pour regrouper vos élèves.",
-    "create": "Nouvelle classe",
-    "createTitle": "Créer une classe",
+    "empty": "Aucun groupe pour l'instant. Choisissez un niveau, puis nommez le groupe (ex. : Groupe A).",
+    "create": "Nouveau groupe",
+    "createTitle": "Créer un groupe",
     "level": "Niveau",
-    "name": "Nom",
+    "name": "Nom du groupe",
     "namePlaceholder": "ex. : Groupe A",
     "addStudent": "Ajouter un élève",
-    "rosterEmpty": "Aucun élève dans cette classe pour l'instant.",
+    "rosterEmpty": "Aucun élève dans ce groupe pour l'instant.",
     "downloadRoster": "Télécharger la liste (PDF)",
     "rename": "Renommer",
-    "renameTitle": "Renommer la classe",
-    "delete": "Supprimer la classe",
-    "deleteConfirm": "Supprimer cette classe ? Elle doit d'abord être vide.",
-    "unassigned": "Sans classe",
+    "renameTitle": "Renommer le groupe",
+    "delete": "Supprimer le groupe",
+    "deleteConfirm": "Supprimer ce groupe ? Il doit d'abord être vide.",
+    "unassigned": "Sans groupe",
     "validation": {
-      "nameRequired": "Le nom est obligatoire"
+      "nameRequired": "Le nom du groupe est obligatoire"
     },
-    "backToClasses": "Toutes les classes",
-    "none": "Aucune classe"
+    "backToClasses": "Classes et groupes",
+    "none": "Aucun groupe",
+    "addGroup": "Ajouter un groupe",
+    "addGroupTo": "Ajouter un groupe en {{level}}",
+    "submit": "Créer le groupe"
   },
   "packs": {
     "empty": "Aucun pack pour l'instant. Créez-en un pour définir vos tarifs.",
@@ -249,7 +252,7 @@
     "noteTitle": "Note sur {{name}}",
     "editNote": "Modifier",
     "addNote": "Ajouter une note",
-    "packFromClass": "Choisi d'après la classe",
+    "packFromClass": "Choisi d'après le niveau",
     "freeText": "Cet élève ne paie rien : aucun mois ne lui est réclamé.",
     "changePrice": "Modifier le tarif",
     "freeConfirm": "Tarif convenu à 0 DH : cet élève ne paiera rien et ne sera jamais relancé. C'est voulu ?"
@@ -310,7 +313,7 @@
     "signedIn": "Connecté sur cet appareil",
     "school": "École",
     "prices": "Packs",
-    "classes": "Classes",
+    "classes": "Classes et groupes",
     "app": "Application",
     "appearance": "Apparence",
     "languages": {

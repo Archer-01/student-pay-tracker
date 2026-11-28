@@ -85,20 +85,24 @@ MESSAGES: dict[str, dict[str, str]] = {
         "fr": "La nouvelle échéance ne peut pas précéder un décalage déjà enregistré",
     },
     "error.class_not_found": {
-        "en": "No class with id {class_id}",
-        "fr": "Classe introuvable (n°\u00a0{class_id})",
+        "en": "No group with id {class_id}",
+        "fr": "Groupe introuvable (n°\u00a0{class_id})",
     },
     "error.duplicate_class": {
-        "en": "A {level} class named '{name}' already exists",
-        "fr": "Une classe {level} nommée «\u00a0{name}\u00a0» existe déjà",
+        "en": "A group named '{name}' already exists in {level}",
+        "fr": "Le groupe «\u00a0{name}\u00a0» existe déjà en {level}",
     },
-    "error.class_not_empty": {
-        "en": "Class {class_id} still has {student_count} student(s); unassign them first",
-        "fr": "Cette classe compte encore {student_count} élève(s)\u00a0; retirez-les d'abord",
+    "error.class_not_empty_one": {
+        "en": "This group still has 1 student: move them to another group first",
+        "fr": "Ce groupe compte encore 1\u00a0élève\u00a0: changez-le de groupe d'abord",
+    },
+    "error.class_not_empty_other": {
+        "en": "This group still has {count} students: move them to another group first",
+        "fr": "Ce groupe compte encore {count}\u00a0élèves\u00a0: changez-les de groupe d'abord",
     },
     "error.class_name_empty": {
-        "en": "Class name must not be empty",
-        "fr": "Le nom de la classe est obligatoire",
+        "en": "The group's name must not be empty",
+        "fr": "Le nom du groupe est obligatoire",
     },
     "error.pack_not_found": {
         "en": "No pack with id {pack_id}",
@@ -403,14 +407,14 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "No payments were recorded in this year.",
         "fr": "Aucun paiement enregistré cette année.",
     },
-    # --- PDFs: a class ---
-    "pdf.roster.title": {"en": "Class roster", "fr": "Liste de la classe"},
+    # --- PDFs: a class (a group of a level, to the teacher) ---
+    "pdf.roster.title": {"en": "Group roster", "fr": "Liste du groupe"},
     "pdf.roster.up_to_date": {"en": "Up to date", "fr": "À jour"},
     "pdf.roster.outstanding": {"en": "Unpaid", "fr": "Impayés"},
     "pdf.roster.col.situation": {"en": "Situation", "fr": "Situation"},
     "pdf.roster.empty": {
-        "en": "No students in this class yet.",
-        "fr": "Aucun élève dans cette classe pour le moment.",
+        "en": "No students in this group yet.",
+        "fr": "Aucun élève dans ce groupe pour le moment.",
     },
 }
 

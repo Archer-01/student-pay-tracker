@@ -60,7 +60,7 @@ describe("ClassDetail", () => {
     expect(endpoints.getClass).toHaveBeenCalledWith(5);
     expect(endpoints.listStudents).toHaveBeenCalledWith({ class_id: 5 });
     expect(screen.getByText("3 students · 12 days late")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /all classes/i })).toHaveAttribute("href", "/settings/classes");
+    expect(screen.getByRole("link", { name: /classes and groups/i })).toHaveAttribute("href", "/settings/classes");
   });
 
   it("leaves lateness out of the summary when nobody is late", async () => {
@@ -84,7 +84,7 @@ describe("ClassDetail", () => {
   it("says so when the class has no students yet", async () => {
     vi.mocked(endpoints.listStudents).mockResolvedValue([] as never);
     await renderClass();
-    expect(screen.getByText("No students in this class yet.")).toBeInTheDocument();
+    expect(screen.getByText("No students in this group yet.")).toBeInTheDocument();
   });
 
   it("shows a failed load", async () => {
@@ -119,7 +119,7 @@ describe("ClassDetail", () => {
   it("renames the class, trimmed, then refreshes", async () => {
     await renderClass();
     await userEvent.click(screen.getByRole("button", { name: "Rename" }));
-    const name = dialog().getByLabelText("Name");
+    const name = dialog().getByLabelText("Group name");
     expect(name).toHaveValue("Groupe A");
     await userEvent.clear(name);
     await userEvent.type(name, " Groupe B ");
@@ -135,11 +135,11 @@ describe("ClassDetail", () => {
     );
     await renderClass();
     await userEvent.click(screen.getByRole("button", { name: "Rename" }));
-    const name = dialog().getByLabelText("Name");
+    const name = dialog().getByLabelText("Group name");
     await userEvent.clear(name);
     await userEvent.type(name, "   ");
     await userEvent.click(dialog().getByRole("button", { name: "Rename" }));
-    expect(await dialog().findByText("Name is required")).toBeInTheDocument();
+    expect(await dialog().findByText("The group's name is required")).toBeInTheDocument();
     expect(endpoints.updateClass).not.toHaveBeenCalled();
 
     await userEvent.clear(name);
@@ -155,8 +155,8 @@ describe("ClassDetail", () => {
   it("deletes the class once confirmed, and goes back to the classes", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     await renderClass();
-    await userEvent.click(screen.getByRole("button", { name: "Delete class" }));
-    expect(confirm).toHaveBeenCalledWith("Delete this class? It must have no students.");
+    await userEvent.click(screen.getByRole("button", { name: "Delete the group" }));
+    expect(confirm).toHaveBeenCalledWith("Delete this group? It must have no students.");
     expect(await screen.findByText("All the classes")).toBeInTheDocument();
     expect(endpoints.deleteClass).toHaveBeenCalledWith(5);
   });
@@ -164,7 +164,7 @@ describe("ClassDetail", () => {
   it("does nothing when the deletion isn't confirmed", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(false);
     await renderClass();
-    await userEvent.click(screen.getByRole("button", { name: "Delete class" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete the group" }));
     expect(endpoints.deleteClass).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { name: "2BAC — Groupe A" })).toBeInTheDocument();
   });
@@ -175,17 +175,17 @@ describe("ClassDetail", () => {
       new ApiError(409, "This class still has 3 students. Move them first.", "class_not_empty"),
     );
     await renderClass();
-    await userEvent.click(screen.getByRole("button", { name: "Delete class" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete the group" }));
     expect(await screen.findByText("This class still has 3 students. Move them first.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "2BAC — Groupe A" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Delete class" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete the group" })).toBeEnabled());
   });
 
   it("offline, shows the class but switches off every change", async () => {
     reportOffline();
     await renderClass();
     expect(screen.getByRole("button", { name: "Rename" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete class" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete the group" })).toBeDisabled();
     expect(screen.queryByRole("link", { name: "Add student" })).toBeNull();
     expect(rosterList().getAllByRole("link")).toHaveLength(3);
   });

@@ -30,36 +30,36 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const list = () => within(screen.getByRole("list", { name: "Classes" }));
 const dialog = () => within(screen.getByRole("dialog"));
 
 async function openCreate() {
   renderWithProviders(<ClassesList />);
   await screen.findByText("Sciences");
-  await userEvent.click(screen.getByRole("button", { name: "New class" }));
+  await userEvent.click(screen.getByRole("button", { name: "New group" }));
 }
 
 describe("ClassesList", () => {
-  it("lists classes in school order, each with its size and lateness, linking to the class", async () => {
+  it("lists each level in school order with its groups under it, each with its size and lateness", async () => {
     renderWithProviders(<ClassesList />);
     await screen.findByText("Sciences");
-    const rows = list().getAllByRole("link");
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent("2AC");
-    expect(rows[0]).toHaveTextContent("Groupe B");
-    expect(rows[0]).toHaveTextContent("1 student");
-    expect(rows[0]).not.toHaveTextContent("late");
-    expect(rows[0]).toHaveAttribute("href", "/settings/classes/2");
-    expect(rows[1]).toHaveTextContent("1BAC");
-    expect(rows[1]).toHaveTextContent("14 students · 23 days late");
-    expect(rows[1]).toHaveAttribute("href", "/settings/classes/7");
+    // The level is said once, as a heading, never typed again in the group's name.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["2AC", "1BAC"]);
+    const ac = within(screen.getByRole("list", { name: "2AC" })).getAllByRole("link");
+    expect(ac).toHaveLength(1);
+    expect(ac[0]).toHaveTextContent("Groupe B");
+    expect(ac[0]).toHaveTextContent("1 student");
+    expect(ac[0]).not.toHaveTextContent("late");
+    expect(ac[0]).toHaveAttribute("href", "/settings/classes/2");
+    const bac = within(screen.getByRole("list", { name: "1BAC" })).getAllByRole("link");
+    expect(bac[0]).toHaveTextContent("14 students · 23 days late");
+    expect(bac[0]).toHaveAttribute("href", "/settings/classes/7");
     expect(screen.getByRole("link", { name: /settings/i })).toHaveAttribute("href", "/settings");
   });
 
   it("says so when there are no classes yet", async () => {
     vi.mocked(endpoints.listClasses).mockResolvedValue([] as never);
     renderWithProviders(<ClassesList />);
-    expect(await screen.findByText("No classes yet. Create one to start grouping students.")).toBeInTheDocument();
+    expect(await screen.findByText("No groups yet. Pick a level, then name the group (e.g. Groupe A).")).toBeInTheDocument();
   });
 
   it("shows a failed load and fetches again on Retry", async () => {
@@ -71,12 +71,22 @@ describe("ClassesList", () => {
     expect(endpoints.listClasses).toHaveBeenCalledTimes(2);
   });
 
+  it("adds a group to a level from that level, with the level already chosen", async () => {
+    renderWithProviders(<ClassesList />);
+    await screen.findByText("Sciences");
+    await userEvent.click(screen.getByRole("button", { name: "Add a group to 1BAC" }));
+    expect(dialog().getByLabelText("Level")).toHaveValue("1BAC");
+    await userEvent.type(dialog().getByLabelText("Group name"), "Groupe B");
+    await userEvent.click(dialog().getByRole("button", { name: "Create group" }));
+    expect(endpoints.createClass).toHaveBeenCalledWith({ level: "1BAC", name: "Groupe B" });
+  });
+
   it("creates a class at the chosen level, trimmed, then refreshes the list", async () => {
     await openCreate();
     expect(dialog().getByLabelText("Level")).toHaveValue("1AC");
     await userEvent.selectOptions(dialog().getByLabelText("Level"), "TC");
-    await userEvent.type(dialog().getByLabelText("Name"), "  Groupe A  ");
-    await userEvent.click(dialog().getByRole("button", { name: "New class" }));
+    await userEvent.type(dialog().getByLabelText("Group name"), "  Groupe A  ");
+    await userEvent.click(dialog().getByRole("button", { name: "Create group" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(endpoints.createClass).toHaveBeenCalledWith({ level: "TC", name: "Groupe A" });
     await waitFor(() => expect(endpoints.listClasses).toHaveBeenCalledTimes(2));
@@ -84,9 +94,9 @@ describe("ClassesList", () => {
 
   it("asks for a name rather than sending a blank one", async () => {
     await openCreate();
-    await userEvent.type(dialog().getByLabelText("Name"), "   ");
-    await userEvent.click(dialog().getByRole("button", { name: "New class" }));
-    expect(await dialog().findByText("Name is required")).toBeInTheDocument();
+    await userEvent.type(dialog().getByLabelText("Group name"), "   ");
+    await userEvent.click(dialog().getByRole("button", { name: "Create group" }));
+    expect(await dialog().findByText("The group's name is required")).toBeInTheDocument();
     expect(endpoints.createClass).not.toHaveBeenCalled();
   });
 
@@ -95,8 +105,8 @@ describe("ClassesList", () => {
       new ApiError(409, "A class TC — Groupe A already exists.", "class_exists"),
     );
     await openCreate();
-    await userEvent.type(dialog().getByLabelText("Name"), "Groupe A");
-    await userEvent.click(dialog().getByRole("button", { name: "New class" }));
+    await userEvent.type(dialog().getByLabelText("Group name"), "Groupe A");
+    await userEvent.click(dialog().getByRole("button", { name: "Create group" }));
     expect(await dialog().findByText("A class TC — Groupe A already exists.")).toBeInTheDocument();
     expect(endpoints.listClasses).toHaveBeenCalledTimes(1);
   });
@@ -106,16 +116,16 @@ describe("ClassesList", () => {
       new ApiError(422, [{ loc: ["body", "name"], msg: "String should have at most 50 characters", type: "string_too_long" }]),
     );
     await openCreate();
-    await userEvent.type(dialog().getByLabelText("Name"), "Groupe A");
-    await userEvent.click(dialog().getByRole("button", { name: "New class" }));
+    await userEvent.type(dialog().getByLabelText("Group name"), "Groupe A");
+    await userEvent.click(dialog().getByRole("button", { name: "Create group" }));
     expect(await dialog().findByText("String should have at most 50 characters")).toBeInTheDocument();
   });
 
   it("falls back to a generic message for an unexpected failure", async () => {
     vi.mocked(endpoints.createClass).mockRejectedValue(new TypeError("boom"));
     await openCreate();
-    await userEvent.type(dialog().getByLabelText("Name"), "Groupe A");
-    await userEvent.click(dialog().getByRole("button", { name: "New class" }));
+    await userEvent.type(dialog().getByLabelText("Group name"), "Groupe A");
+    await userEvent.click(dialog().getByRole("button", { name: "Create group" }));
     expect(await dialog().findByText("Something went wrong. Please try again.")).toBeInTheDocument();
   });
 
@@ -130,6 +140,7 @@ describe("ClassesList", () => {
     reportOffline();
     renderWithProviders(<ClassesList />);
     await screen.findByText("Sciences");
-    expect(screen.getByRole("button", { name: "New class" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "New group" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /add a group/i })).toBeNull();
   });
 });

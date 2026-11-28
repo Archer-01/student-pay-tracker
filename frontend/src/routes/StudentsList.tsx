@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { listClasses, listStudents } from "../api/endpoints";
 import { matchesName } from "../lib/search";
+import { classLabel } from "../lib/classes";
 import type { StudentListItem } from "../api/types";
 import { useApi, type AsyncState } from "../lib/useApi";
 import { useDebounced } from "../lib/useDebounced";
@@ -141,7 +142,7 @@ export function StudentsList() {
                     ? [punctualityText(s.average_days_late)]
                     : moneyFacts({ monthsOverdue: s.months_overdue, drift: s.cumulative_drift })),
                   typeof filter !== "number" &&
-                    (s.school_class ? `${s.school_class.level} ${s.school_class.name}` : t("classes.unassigned")),
+                    (s.school_class ? classLabel(s.school_class) : t("classes.unassigned")),
                   s.is_repeating && t("student.repeatingShort"),
                 ]}
                 right={

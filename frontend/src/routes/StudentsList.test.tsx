@@ -44,7 +44,7 @@ describe("StudentsList", () => {
     expect(row).toHaveTextContent("600 DH");
     expect(row).toHaveTextContent("2 months unpaid");
     expect(row).toHaveTextContent("9 days late");
-    expect(row).toHaveTextContent("2BAC Groupe A");
+    expect(row).toHaveTextContent("2BAC — Groupe A");
     expect(row).toHaveAttribute("href", "/students/3");
   });
 

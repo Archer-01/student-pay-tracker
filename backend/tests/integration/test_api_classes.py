@@ -141,9 +141,12 @@ async def test_delete_empty_class(client: AsyncClient, db_session: Session) -> N
 
 async def test_delete_non_empty_class_returns_409(client: AsyncClient, db_session: Session) -> None:
     bac_id, _ = _seed(db_session)
-    resp = await client.delete(f"/api/v1/classes/{bac_id}")
+    resp = await client.delete(f"/api/v1/classes/{bac_id}?lang=fr")
     assert resp.status_code == 409
     assert resp.json()["code"] == "class_not_empty"
+    # Says what to do, in the singular or plural it needs.
+    assert "changez-l" in resp.json()["detail"]
+    assert "(s)" not in resp.json()["detail"]
 
 
 # --------------------------------------------------------------------------- #

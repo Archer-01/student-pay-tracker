@@ -261,7 +261,7 @@ async def test_roster_pdf_has_class_totals(client: AsyncClient, db_session: Sess
         f"/api/v1/classes/{class_id}/roster.pdf", params={"as_of": "2023-06-30"}
     )
     text = pdf_text(resp.content)
-    assert "class roster" in text
+    assert "group roster" in text
     assert "2bac — groupe a" in text
     assert "students 1" in text
     assert "unpaid 450 dh 1 student" in text

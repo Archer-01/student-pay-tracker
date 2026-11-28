@@ -12,12 +12,16 @@ import { AsyncView, Button, Modal, Select, TextField } from "../components/ui";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "../components/icons";
 
 /**
- * Réglages › Classes: one line per class with its size and lateness. Set up at the start of the
- * year and rarely touched after, which is why it lives under Réglages rather than in the bar.
+ * Réglages › Classes et groupes: each level (the « classe » a teacher speaks of: 3AC, 2BAC…) with
+ * its groups under it, one line each with its size and lateness. A group is what the API calls a
+ * class (a level and a name); the teacher used to type the level again in the name (« 3APIC
+ * Groupe A »), so the screen now shows the level once and asks for the group only. Set up at the
+ * start of the year and rarely touched after, which is why it lives under Réglages.
  */
 export function ClassesList() {
   const { t } = useTranslation();
-  const [creating, setCreating] = useState(false);
+  // The level the new group is for: picked in the form, or preset from its level's button.
+  const [creating, setCreating] = useState<ClassLevel | "any" | null>(null);
   const readOnly = useReadOnly();
   const state = useApi(() => listClasses(), []);
 
@@ -27,9 +31,10 @@ export function ClassesList() {
         <ChevronLeftIcon className="h-5 w-5" />
         {t("nav.settings")}
       </Link>
-      <div className="flex items-center justify-between gap-3">
+      {/* Wraps rather than squeezing the button's words onto two lines beside a long title. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-extrabold tracking-tight">{t("pages.classes")}</h1>
-        <Button onClick={() => setCreating(true)} disabled={readOnly}>
+        <Button onClick={() => setCreating("any")} disabled={readOnly} className="whitespace-nowrap">
           <PlusIcon className="h-5 w-5" />
           {t("classes.create")}
         </Button>
@@ -37,9 +42,10 @@ export function ClassesList() {
 
       {creating && (
         <CreateClassModal
-          onClose={() => setCreating(false)}
+          initialLevel={creating === "any" ? undefined : creating}
+          onClose={() => setCreating(null)}
           onCreated={() => {
-            setCreating(false);
+            setCreating(null);
             state.reload();
           }}
         />
@@ -52,16 +58,32 @@ export function ClassesList() {
         emptyMessage={t("classes.empty")}
       >
         {(rows) => (
+          <div className="flex flex-col gap-6">
+            {CLASS_LEVELS.filter((level) => rows.some((c) => c.level === level)).map((level) => (
+              <section key={level} aria-labelledby={`level-${level}`} className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 id={`level-${level}`} className="font-display text-xl font-extrabold tracking-tight">
+                    {level}
+                  </h2>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => setCreating(level)}
+                      aria-label={t("classes.addGroupTo", { level })}
+                      className="-mr-2 flex min-h-11 items-center gap-1 rounded-xl px-2 font-bold text-brand hover:bg-brand-soft"
+                    >
+                      <PlusIcon className="h-5 w-5" />
+                      {t("classes.addGroup")}
+                    </button>
+                  )}
+                </div>
           <ul
-            aria-label={t("pages.classes")}
+            aria-label={level}
             className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface"
           >
-            {rows.map((c) => (
+            {rows.filter((c) => c.level === level).map((c) => (
               <li key={c.id}>
                 <Link to={`/settings/classes/${c.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-ground">
-                  <span className="flex h-10 min-w-12 shrink-0 items-center justify-center rounded-xl bg-brand-soft px-2 text-sm font-bold text-brand">
-                    {c.level}
-                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{c.name}</span>
                     <span className="block truncate text-sm text-muted">
@@ -78,16 +100,27 @@ export function ClassesList() {
               </li>
             ))}
           </ul>
+              </section>
+            ))}
+          </div>
         )}
       </AsyncView>
     </div>
   );
 }
 
-function CreateClassModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+function CreateClassModal({
+  initialLevel,
+  onClose,
+  onCreated,
+}: {
+  initialLevel?: ClassLevel;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
   const { t } = useTranslation();
   const create = useMutation(createClass);
-  const [level, setLevel] = useState<ClassLevel>(CLASS_LEVELS[0]);
+  const [level, setLevel] = useState<ClassLevel>(initialLevel ?? CLASS_LEVELS[0]);
   const [name, setName] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -131,7 +164,7 @@ function CreateClassModal({ onClose, onCreated }: { onClose: () => void; onCreat
         />
         {formError && <p className="text-sm text-rose-600 dark:text-rose-400">{formError}</p>}
         <Button type="submit" pending={create.status === "pending"} className="w-full">
-          {t("classes.create")}
+          {t("classes.submit")}
         </Button>
       </form>
     </Modal>

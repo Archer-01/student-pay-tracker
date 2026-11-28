@@ -107,7 +107,7 @@ describe("Settings", () => {
 
   it("leads to the classes", async () => {
     renderSettings();
-    await userEvent.click(screen.getByRole("link", { name: "Classes" }));
+    await userEvent.click(screen.getByRole("link", { name: "Classes and groups" }));
     expect(screen.getByText("Classes page")).toBeInTheDocument();
   });
 

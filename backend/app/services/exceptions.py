@@ -109,7 +109,10 @@ class ClassNotEmptyError(DomainError):
     """Refuses to delete a class that still has students — unassign them first."""
 
     def __init__(self, class_id: int, student_count: int) -> None:
-        super().__init__("class_not_empty", class_id=class_id, student_count=student_count)
+        # `count` picks the message's singular or plural.
+        super().__init__(
+            "class_not_empty", class_id=class_id, student_count=student_count, count=student_count
+        )
 
 
 class InvalidClassError(DomainError):

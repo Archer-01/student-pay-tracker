@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.spyOn(endpoints, "findSimilarLeavers").mockResolvedValue([] as never);
 });
 
-const classField = () => screen.getByLabelText("Class") as HTMLSelectElement;
+const classField = () => screen.getByLabelText("Group") as HTMLSelectElement;
 const packField = () => screen.getByLabelText("Pack") as HTMLSelectElement;
 
 async function chooseClass(id: string) {
@@ -40,7 +40,7 @@ describe("EnrollStudent, the pack", () => {
     renderWithProviders(<EnrollStudent />);
     await chooseClass("5");
     expect(packField()).toHaveValue("1");
-    expect(screen.getByText("Picked from the class")).toBeInTheDocument();
+    expect(screen.getByText("Picked from the level")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText(/first name/i), "Amina");
     await userEvent.click(screen.getByRole("button", { name: "Enroll student" }));
@@ -51,7 +51,7 @@ describe("EnrollStudent, the pack", () => {
     renderWithProviders(<EnrollStudent />);
     await chooseClass("6");
     expect(packField()).toHaveValue("");
-    expect(screen.queryByText("Picked from the class")).not.toBeInTheDocument();
+    expect(screen.queryByText("Picked from the level")).not.toBeInTheDocument();
   });
 
   it("follows the class while the pack is still its own pick, and lets go with no match", async () => {
@@ -60,7 +60,7 @@ describe("EnrollStudent, the pack", () => {
     expect(packField()).toHaveValue("1");
     await userEvent.selectOptions(classField(), "7");
     expect(packField()).toHaveValue("");
-    expect(screen.queryByText("Picked from the class")).not.toBeInTheDocument();
+    expect(screen.queryByText("Picked from the level")).not.toBeInTheDocument();
   });
 
   it("never replaces a pack the teacher chose", async () => {
@@ -69,13 +69,13 @@ describe("EnrollStudent, the pack", () => {
     await userEvent.selectOptions(packField(), "2");
     await userEvent.selectOptions(classField(), "5");
     expect(packField()).toHaveValue("2");
-    expect(screen.queryByText("Picked from the class")).not.toBeInTheDocument();
+    expect(screen.queryByText("Picked from the level")).not.toBeInTheDocument();
   });
 
   it("picks the pack for a class preset from the class page", async () => {
     renderWithProviders(<EnrollStudent />, { route: "/students/new?class_id=5" });
     await waitFor(() => expect(packField()).toHaveValue("1"));
-    expect(screen.getByText("Picked from the class")).toBeInTheDocument();
+    expect(screen.getByText("Picked from the level")).toBeInTheDocument();
   });
 });
 

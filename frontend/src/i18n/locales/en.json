@@ -13,7 +13,7 @@
   "pages": {
     "students": "Students",
     "enroll": "Enroll student",
-    "classes": "Classes",
+    "classes": "Classes and groups",
     "debts": "Left owing money"
   },
   "drift": {
@@ -50,7 +50,7 @@
     "fields": {
       "joinDate": "Join date",
       "phone": "Phone (optional)",
-      "class": "Class"
+      "class": "Group"
     },
     "joinDateHint": "The monthly due dates start from it. Check it: once a payment is recorded, it can't be changed.",
     "submit": "Enroll student",
@@ -71,7 +71,7 @@
       "joinDate": "Join date",
       "totalPaid": "Total paid",
       "phone": "Phone",
-      "class": "Class",
+      "class": "Group",
       "monthlyPrice": "Monthly price"
     }
   },
@@ -127,7 +127,7 @@
     "title": "Edit details",
     "fields": {
       "phone": "Phone",
-      "class": "Class",
+      "class": "Group",
       "note": "Note",
       "joinDate": "Join date"
     },
@@ -153,25 +153,28 @@
     "offline": "Not available offline yet: open this screen once you're online."
   },
   "classes": {
-    "empty": "No classes yet. Create one to start grouping students.",
-    "create": "New class",
-    "createTitle": "Create a class",
+    "empty": "No groups yet. Pick a level, then name the group (e.g. Groupe A).",
+    "create": "New group",
+    "createTitle": "Create a group",
     "level": "Level",
-    "name": "Name",
+    "name": "Group name",
     "namePlaceholder": "e.g. Groupe A",
     "addStudent": "Add student",
-    "rosterEmpty": "No students in this class yet.",
+    "rosterEmpty": "No students in this group yet.",
     "downloadRoster": "Download roster (PDF)",
     "rename": "Rename",
-    "renameTitle": "Rename class",
-    "delete": "Delete class",
-    "deleteConfirm": "Delete this class? It must have no students.",
-    "unassigned": "Unassigned",
+    "renameTitle": "Rename the group",
+    "delete": "Delete the group",
+    "deleteConfirm": "Delete this group? It must have no students.",
+    "unassigned": "No group",
     "validation": {
-      "nameRequired": "Name is required"
+      "nameRequired": "The group's name is required"
     },
-    "backToClasses": "All classes",
-    "none": "No class"
+    "backToClasses": "Classes and groups",
+    "none": "No group",
+    "addGroup": "Add a group",
+    "addGroupTo": "Add a group to {{level}}",
+    "submit": "Create group"
   },
   "packs": {
     "empty": "No packs yet. Create one to set your prices.",
@@ -216,7 +219,7 @@
     "lastNameHint": "Leave blank if there is no surname on record",
     "repeating": "Repeating the year (redoublant)",
     "repeatingShort": "Repeating",
-    "levelMismatch": "This pack is for {{packLevel}} but the class is {{classLevel}}.",
+    "levelMismatch": "This pack is for {{packLevel}} but the student is in {{classLevel}}.",
     "attendance": "Attendance",
     "stillHere": "Still attending",
     "markLeft": "Mark as left",
@@ -249,7 +252,7 @@
     "noteTitle": "Note on {{name}}",
     "editNote": "Edit",
     "addNote": "Add a note",
-    "packFromClass": "Picked from the class",
+    "packFromClass": "Picked from the level",
     "freeText": "This student pays nothing: no payment is ever asked of them.",
     "changePrice": "Change the price",
     "freeConfirm": "An agreed price of 0 DH: this student will pay nothing and never be chased. Is that intended?"
@@ -310,7 +313,7 @@
     "signedIn": "Signed in on this device",
     "school": "School",
     "prices": "Packs",
-    "classes": "Classes",
+    "classes": "Classes and groups",
     "app": "App",
     "appearance": "Appearance",
     "languages": {
