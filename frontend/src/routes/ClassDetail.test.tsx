@@ -186,7 +186,81 @@ describe("ClassDetail", () => {
     await renderClass();
     expect(screen.getByRole("button", { name: "Rename" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete the group" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Move students" })).toBeDisabled();
     expect(screen.queryByRole("link", { name: "Add student" })).toBeNull();
     expect(rosterList().getAllByRole("link")).toHaveLength(3);
+  });
+});
+
+describe("ClassDetail, moving students to another group", () => {
+  const groups = [
+    { id: 9, level: "1BAC", name: "Groupe A", created_at: "2026-09-01T00:00:00", student_count: 0, cumulative_drift: 0 },
+    { id: 5, level: "2BAC", name: "Groupe A", created_at: "2026-09-01T00:00:00", student_count: 3, cumulative_drift: 12 },
+    { id: 6, level: "2BAC", name: "Groupe B", created_at: "2026-09-01T00:00:00", student_count: 0, cumulative_drift: 0 },
+  ];
+
+  async function openMove() {
+    vi.spyOn(endpoints, "listClasses").mockResolvedValue(groups as never);
+    await renderClass();
+    await userEvent.click(screen.getByRole("button", { name: "Move students" }));
+    return within(await screen.findByRole("dialog"));
+  }
+
+  it("moves the ticked students in one go, to the same level's other group by default", async () => {
+    const move = vi.spyOn(endpoints, "moveStudentsToClass").mockResolvedValue(undefined);
+    const sheet = await openMove();
+    expect(await sheet.findByLabelText("Move to")).toHaveValue("6"); // 2BAC — Groupe B first
+    expect(sheet.getByRole("button", { name: "Tick the students to move" })).toBeDisabled();
+    await userEvent.click(sheet.getByRole("checkbox", { name: "Amina Benali" }));
+    await userEvent.click(sheet.getByRole("checkbox", { name: /Karim Bennis/ })); // a former student too
+    await userEvent.click(sheet.getByRole("button", { name: "Move 2 students" }));
+    expect(move).toHaveBeenCalledWith(6, [1, 2]);
+    expect(await screen.findByRole("status")).toHaveTextContent("2 students moved to 2BAC — Groupe B.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(endpoints.getClass).toHaveBeenCalledTimes(2)); // the page reloads
+  });
+
+  it("ticks and unticks everyone at once, and moves to any other group chosen", async () => {
+    const move = vi.spyOn(endpoints, "moveStudentsToClass").mockResolvedValue(undefined);
+    const sheet = await openMove();
+    await userEvent.selectOptions(await sheet.findByLabelText("Move to"), "9");
+    await userEvent.click(sheet.getByRole("button", { name: "Tick all" }));
+    expect(sheet.getAllByRole("checkbox").every((box) => (box as HTMLInputElement).checked)).toBe(true);
+    await userEvent.click(sheet.getByRole("button", { name: "Untick all" }));
+    expect(sheet.getAllByRole("checkbox").some((box) => (box as HTMLInputElement).checked)).toBe(false);
+    await userEvent.click(sheet.getByRole("button", { name: "Tick all" }));
+    await userEvent.click(sheet.getByRole("button", { name: "Move 3 students" }));
+    expect(move).toHaveBeenCalledWith(9, [1, 2, 3]);
+  });
+
+  it("never picks a group at another level by itself", async () => {
+    // 2BAC has no other group yet: 1BAC must be chosen on purpose, not by coming first.
+    const move = vi.spyOn(endpoints, "moveStudentsToClass").mockResolvedValue(undefined);
+    vi.spyOn(endpoints, "listClasses").mockResolvedValue([groups[0], groups[1]] as never);
+    await renderClass();
+    await userEvent.click(screen.getByRole("button", { name: "Move students" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(await sheet.findByLabelText("Move to")).toHaveValue("");
+    await userEvent.click(sheet.getByRole("checkbox", { name: "Amina Benali" }));
+    expect(sheet.getByRole("button", { name: "Move 1 student" })).toBeDisabled();
+    await userEvent.selectOptions(sheet.getByLabelText("Move to"), "9");
+    await userEvent.click(sheet.getByRole("button", { name: "Move 1 student" }));
+    expect(move).toHaveBeenCalledWith(9, [1]);
+  });
+
+  it("says so when there is no other group to move to yet", async () => {
+    vi.spyOn(endpoints, "listClasses").mockResolvedValue([groups[1]] as never);
+    await renderClass();
+    await userEvent.click(screen.getByRole("button", { name: "Move students" }));
+    expect(await screen.findByText(/no other group yet/i)).toBeInTheDocument();
+  });
+
+  it("keeps the sheet open with the server's reason when the move is refused", async () => {
+    vi.spyOn(endpoints, "moveStudentsToClass").mockRejectedValue(new ApiError(404, "No student with id 1", "student_not_found"));
+    const sheet = await openMove();
+    await userEvent.click(await sheet.findByRole("checkbox", { name: "Amina Benali" }));
+    await userEvent.click(sheet.getByRole("button", { name: "Move 1 student" }));
+    expect(await sheet.findByText("No student with id 1")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

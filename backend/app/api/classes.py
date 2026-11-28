@@ -19,6 +19,7 @@ from app.schemas.school_class import (
     ClassCreate,
     ClassDetailOut,
     ClassListItemOut,
+    ClassMove,
     ClassOut,
     ClassUpdate,
 )
@@ -83,6 +84,16 @@ async def update_class(
 ) -> ClassOut:
     school_class = ClassService(db).update(class_id, **payload.model_dump(exclude_unset=True))
     return ClassOut.model_validate(school_class)
+
+
+@router.post("/{class_id}/students", status_code=status.HTTP_204_NO_CONTENT)
+async def move_students(
+    class_id: int, payload: ClassMove, db: Session = Depends(get_db)
+) -> Response:
+    """Put these students in this group, all at once (404 if the group or any student is
+    unknown, and then nobody moves). Payments and lateness are never touched."""
+    ClassService(db).move_students(class_id, payload.student_ids)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/{class_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -17,6 +17,7 @@ from app.services.exceptions import (
     ClassNotFoundError,
     DuplicateClassError,
     InvalidClassError,
+    StudentNotFoundError,
 )
 from app.services.ledger_service import LedgerService
 from app.services.payment_service import PaymentService
@@ -257,6 +258,82 @@ def test_unassigning_a_student_does_not_change_drift(db_session: Session) -> Non
     StudentService(db_session).update(student.id, class_id=None)
     assert student.class_id is None
     assert LedgerService(db_session).cumulative_drift(student.id, as_of) == before
+
+
+def test_moving_students_in_one_go_puts_each_in_the_group_and_changes_no_figure(
+    db_session: Session,
+) -> None:
+    service = ClassService(db_session)
+    group_a = service.create(level=ClassLevel.AC3, name="Groupe A")
+    group_b = service.create(level=ClassLevel.AC3, name="Groupe B")
+    amina = _student(db_session, "Amina", class_id=group_a.id)
+    karim = _student(db_session, "Karim", class_id=group_a.id)
+    stays = _student(db_session, "Salma", class_id=group_a.id)
+    PaymentService(db_session).record_payment(
+        student_id=amina.id, cycle_number=1, paid_date=date(2023, 4, 10), amount=_FEE
+    )
+    as_of = date(2023, 6, 30)
+    ledger = LedgerService(db_session)
+    before = {s.id: ledger.get_ledger(s.id, as_of) for s in (amina, karim)}
+
+    # Karim twice: still moved once.
+    assert service.move_students(group_b.id, [amina.id, karim.id, karim.id]) == 2
+
+    assert (amina.class_id, karim.class_id, stays.class_id) == (group_b.id, group_b.id, group_a.id)
+    assert {s.id: ledger.get_ledger(s.id, as_of) for s in (amina, karim)} == before
+
+
+def test_moving_students_is_all_or_nothing(db_session: Session) -> None:
+    service = ClassService(db_session)
+    group_a = service.create(level=ClassLevel.AC3, name="Groupe A")
+    group_b = service.create(level=ClassLevel.AC3, name="Groupe B")
+    amina = _student(db_session, "Amina", class_id=group_a.id)
+    with pytest.raises(StudentNotFoundError):
+        service.move_students(group_b.id, [amina.id, 999])
+    # Nothing half-done waiting in the session for the next commit to save.
+    assert not db_session.dirty
+    db_session.expire_all()
+    assert amina.class_id == group_a.id
+
+
+def test_moving_a_former_student_to_another_level_changes_none_of_their_figures(
+    db_session: Session,
+) -> None:
+    from app.services.enrollment_service import EnrollmentService
+    from app.services.pricing_service import PricingService
+
+    service = ClassService(db_session)
+    ac = service.create(level=ClassLevel.AC3, name="Groupe A")
+    bac = service.create(level=ClassLevel.BAC2, name="Groupe A")
+    amina = _student(db_session, "Amina", class_id=ac.id)
+    PaymentService(db_session).record_payment(
+        student_id=amina.id, cycle_number=1, paid_date=date(2023, 4, 20), amount=_FEE
+    )
+    EnrollmentService(db_session).leave(amina.id, leave_date=date(2023, 5, 20))
+    as_of = date(2023, 9, 30)
+    ledger, pricing = LedgerService(db_session), PricingService(db_session)
+
+    def figures() -> tuple[object, ...]:
+        db_session.refresh(amina)
+        return (
+            ledger.get_ledger(amina.id, as_of),
+            ledger.cumulative_drift(amina.id, as_of),
+            pricing.price_of(amina),
+            amina.join_date,
+            amina.status,
+            amina.pack_id,
+        )
+
+    before = figures()
+    service.move_students(bac.id, [amina.id])
+    assert amina.class_id == bac.id
+    assert figures() == before
+
+
+def test_moving_students_into_an_unknown_group_raises(db_session: Session) -> None:
+    amina = _student(db_session, "Amina")
+    with pytest.raises(ClassNotFoundError):
+        ClassService(db_session).move_students(999, [amina.id])
 
 
 def test_enrolling_into_an_unknown_class_raises(db_session: Session) -> None:

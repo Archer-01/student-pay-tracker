@@ -3,6 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.orm import Session
 
@@ -147,6 +148,43 @@ async def test_delete_non_empty_class_returns_409(client: AsyncClient, db_sessio
     # Says what to do, in the singular or plural it needs.
     assert "changez-l" in resp.json()["detail"]
     assert "(s)" not in resp.json()["detail"]
+
+
+async def test_move_students_into_a_group(client: AsyncClient, db_session: Session) -> None:
+    bac_id, ac_id = _seed(db_session)
+    student_id = (await client.get(f"/api/v1/students?class_id={bac_id}")).json()[0]["id"]
+    resp = await client.post(
+        f"/api/v1/classes/{ac_id}/students", json={"student_ids": [student_id]}
+    )
+    assert resp.status_code == 204
+    moved = (await client.get(f"/api/v1/students?class_id={ac_id}")).json()
+    assert [s["id"] for s in moved] == [student_id]
+
+
+@pytest.mark.parametrize("body", [{"student_ids": []}, {}, {"student_ids": [1], "class_id": 2}])
+async def test_move_students_needs_students_and_nothing_else(
+    client: AsyncClient, db_session: Session, body: dict
+) -> None:
+    _, ac_id = _seed(db_session)
+    assert (await client.post(f"/api/v1/classes/{ac_id}/students", json=body)).status_code == 422
+
+
+async def test_move_students_unknown_student_or_group_is_404(
+    client: AsyncClient, db_session: Session
+) -> None:
+    _, ac_id = _seed(db_session)
+    url = f"/api/v1/classes/{ac_id}/students"
+    assert (await client.post(url, json={"student_ids": [999]})).status_code == 404
+    # One unknown among known ones: nobody moves.
+    bac_id = (await client.get("/api/v1/classes?level=2BAC")).json()[0]["id"]
+    known = (await client.get(f"/api/v1/students?class_id={bac_id}")).json()[0]["id"]
+    mixed = await client.post(url, json={"student_ids": [known, 999]})
+    assert mixed.status_code == 404
+    assert mixed.json()["code"] == "student_not_found"
+    still = (await client.get(f"/api/v1/students?class_id={bac_id}")).json()
+    assert [s["id"] for s in still] == [known]
+    unknown = "/api/v1/classes/999/students"
+    assert (await client.post(unknown, json={"student_ids": [1]})).status_code == 404
 
 
 # --------------------------------------------------------------------------- #

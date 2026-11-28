@@ -172,6 +172,13 @@ API calls a class is one group: a level and a name (« Groupe A »). The words s
 wherever one is meant (the student forms' field, the group's page, its PDF list), because the
 teacher used to type the level again in the name (« 3APIC Groupe A »).
 
+A group's page offers **« Déplacer des élèves »**: tick some of its students (« Tout cocher »), pick
+another group (preselected only within the same level, so students never land at another level
+without the teacher choosing it), and « Déplacer N élèves » moves them in one request, all
+or nothing (`POST /classes/{id}/students`). It exists for splitting a level into groups without
+editing each student; a group only organises students, so payments and lateness never change.
+The page then says how many moved and where. Offline it is switched off like every change.
+
 **A pack is one name at one level**, listed and edited on its own (`routes/PacksList.tsx`).
 There is no grouping of packs across levels any more: the teacher names each pack for its level
 ("Pack TC Scientifique"), and an offer × level grid was mostly empty cells. A pack's level is

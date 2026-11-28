@@ -324,6 +324,27 @@ export interface paths {
         patch: operations["update_class_api_v1_classes__class_id__patch"];
         trace?: never;
     };
+    "/api/v1/classes/{class_id}/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Students
+         * @description Put these students in this group, all at once (404 if the group or any student is
+         *     unknown, and then nobody moves). Payments and lateness are never touched.
+         */
+        post: operations["move_students_api_v1_classes__class_id__students_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/classes/{class_id}/roster.pdf": {
         parameters: {
             query?: never;
@@ -683,6 +704,14 @@ export interface components {
             student_count: number;
             /** Cumulative Drift */
             cumulative_drift: number;
+        };
+        /**
+         * ClassMove
+         * @description Students to put in a group, all at once.
+         */
+        ClassMove: {
+            /** Student Ids */
+            student_ids: number[];
         };
         /** ClassOut */
         ClassOut: {
@@ -2254,6 +2283,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClassOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_students_api_v1_classes__class_id__students_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: number;
+            };
+            cookie?: {
+                ardoise_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

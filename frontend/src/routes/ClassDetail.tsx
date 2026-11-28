@@ -1,15 +1,22 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { deleteClass, downloadClassRoster, getClass, listStudents } from "../api/endpoints";
-import type { ClassDetailOut, StudentListItem } from "../api/types";
+import {
+  deleteClass,
+  downloadClassRoster,
+  getClass,
+  listClasses,
+  listStudents,
+  moveStudentsToClass,
+} from "../api/endpoints";
+import type { ClassDetailOut, ClassListItem, StudentListItem } from "../api/types";
 import { useApi } from "../lib/useApi";
 import { useReadOnly } from "../lib/connectivity";
 import { useMutation } from "../lib/useMutation";
 import { resolveErrorMessage } from "../lib/errors";
 import { classLabel } from "../lib/classes";
 import { slugify } from "../lib/slug";
-import { AsyncView, Button, Modal, TextField } from "../components/ui";
+import { AsyncView, Button, Modal, Select, TextField } from "../components/ui";
 import { OwedPill } from "../components/people";
 import { StudentRow, StudentRows } from "../components/StudentRow";
 import { ChevronLeftIcon, PlusIcon } from "../components/icons";
@@ -60,6 +67,9 @@ function ClassView({
 }) {
   const { t } = useTranslation();
   const [renaming, setRenaming] = useState(false);
+  const [moving, setMoving] = useState(false);
+  // Said after a move, on this page: how many went, and where.
+  const [moved, setMoved] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const remove = useMutation(deleteClass);
@@ -130,6 +140,24 @@ function ClassView({
         />
       )}
 
+      {moving && (
+        <MoveStudentsModal
+          schoolClass={schoolClass}
+          roster={roster}
+          onClose={() => setMoving(false)}
+          onMoved={(message) => {
+            setMoving(false);
+            setMoved(message);
+            onChanged();
+          }}
+        />
+      )}
+      {moved && (
+        <p role="status" className="rounded-2xl bg-ok-soft p-4 font-bold text-ok">
+          {moved}
+        </p>
+      )}
+
       {roster.length === 0 ? (
         <p className="rounded-2xl border border-line bg-surface p-4 text-muted">{t("classes.rosterEmpty")}</p>
       ) : (
@@ -157,6 +185,18 @@ function ClassView({
         <Button variant="secondary" onClick={() => setRenaming(true)} disabled={readOnly}>
           {t("classes.rename")}
         </Button>
+        {roster.length > 0 && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setMoved(null);
+              setMoving(true);
+            }}
+            disabled={readOnly}
+          >
+            {t("classes.move")}
+          </Button>
+        )}
         <Button
           variant="secondary"
           onClick={handleDownload}
@@ -228,6 +268,140 @@ function RenameClassModal({
           {t("classes.rename")}
         </Button>
       </form>
+    </Modal>
+  );
+}
+
+/**
+ * Put several of this group's students in another group at once: splitting a level into groups
+ * (49 students of « 3AC Groupe A », really two groups) one student form at a time took dozens of
+ * edits. One request, all or nothing; payments and lateness never change (a group only
+ * organises students).
+ */
+function MoveStudentsModal({
+  schoolClass,
+  roster,
+  onClose,
+  onMoved,
+}: {
+  schoolClass: ClassDetailOut;
+  roster: StudentListItem[];
+  onClose: () => void;
+  onMoved: (message: string) => void;
+}) {
+  const { t } = useTranslation();
+  const classes = useApi(() => listClasses(), []);
+  const move = useMutation(moveStudentsToClass);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [target, setTarget] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const students = [...roster].sort((a, b) => a.full_name.localeCompare(b.full_name));
+
+  // The same level's other groups first: splitting 3AC into A and B is the usual move.
+  const others = (rows: ClassListItem[]) =>
+    rows
+      .filter((c) => c.id !== schoolClass.id)
+      .sort((a, b) => Number(b.level === schoolClass.level) - Number(a.level === schoolClass.level));
+
+  function toggle(id: number) {
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  // Preselected only within the same level: moving 24 students to « 1AC — Groupe A » because it
+  // came first would put every one of them at the wrong level without a word.
+  const preset = (choices: ClassListItem[]) => choices.find((c) => c.level === schoolClass.level);
+  const chosen = (choices: ClassListItem[]) =>
+    target ? choices.find((c) => String(c.id) === target) : preset(choices);
+
+  async function handleSubmit(e: FormEvent, choices: ClassListItem[]) {
+    e.preventDefault();
+    setError(null);
+    const to = chosen(choices);
+    if (!to || picked.size === 0) return;
+    try {
+      await move.mutate(to.id, [...picked]);
+      // The group's whole name on one line: « 2BAC — Groupe » then « B. » alone reads badly.
+      onMoved(t("classes.moved", { count: picked.size, group: classLabel(to).replace(/ /g, "\u00a0") }));
+    } catch (err) {
+      setError(resolveErrorMessage(err, t));
+    }
+  }
+
+  return (
+    <Modal title={t("classes.moveTitle")} onClose={onClose}>
+      <AsyncView state={classes} onRetry={classes.reload}>
+        {(rows) => {
+          const choices = others(rows);
+          if (choices.length === 0) {
+            return (
+              <div className="flex flex-col gap-4">
+                <p>{t("classes.moveNoOther")}</p>
+                <Link to="/settings/classes" className="flex min-h-11 items-center font-bold text-brand">
+                  {t("classes.backToClasses")}
+                </Link>
+              </div>
+            );
+          }
+          return (
+            <form onSubmit={(e) => void handleSubmit(e, choices)} className="flex flex-col gap-4">
+              <Select
+                id="move-to"
+                label={t("classes.moveTo")}
+                value={target || String(preset(choices)?.id ?? "")}
+                onChange={setTarget}
+                options={[
+                  ...(preset(choices) ? [] : [{ value: "", label: t("classes.moveChoose") }]),
+                  ...choices.map((c) => ({ value: String(c.id), label: classLabel(c) })),
+                ]}
+              />
+              <fieldset className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-3">
+                  <legend className="text-sm font-bold">{t("classes.moveWho")}</legend>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPicked(picked.size === students.length ? new Set() : new Set(students.map((s) => s.id)))
+                    }
+                    className="-mr-2 min-h-11 rounded-xl px-2 font-bold text-brand hover:bg-brand-soft"
+                  >
+                    {t(picked.size === students.length ? "classes.moveNone" : "classes.moveAll")}
+                  </button>
+                </div>
+                <ul className="divide-y divide-line rounded-2xl border border-line">
+                  {students.map((s) => (
+                    <li key={s.id}>
+                      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2">
+                        <input
+                          type="checkbox"
+                          checked={picked.has(s.id)}
+                          onChange={() => toggle(s.id)}
+                          className="h-5 w-5 shrink-0 accent-brand"
+                        />
+                        <span className="min-w-0 flex-1 truncate">{s.full_name}</span>
+                        {s.status === "inactive" && <span className="shrink-0 text-sm text-muted">{t("student.leftTitle")}</span>}
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+              {error && <p className="text-sm font-bold text-bad">{error}</p>}
+              <Button
+                type="submit"
+                pending={move.status === "pending"}
+                disabled={picked.size === 0 || !chosen(choices)}
+                className="min-h-12"
+              >
+                {picked.size === 0 ? t("classes.moveNothing") : t("classes.moveSubmit", { count: picked.size })}
+              </Button>
+            </form>
+          );
+        }}
+      </AsyncView>
     </Modal>
   );
 }

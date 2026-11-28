@@ -174,7 +174,20 @@
     "none": "No group",
     "addGroup": "Add a group",
     "addGroupTo": "Add a group to {{level}}",
-    "submit": "Create group"
+    "submit": "Create group",
+    "move": "Move students",
+    "moveTitle": "Move students",
+    "moveTo": "Move to",
+    "moveWho": "Students to move",
+    "moveAll": "Tick all",
+    "moveNone": "Untick all",
+    "moveNothing": "Tick the students to move",
+    "moveSubmit_one": "Move {{count}} student",
+    "moveSubmit_other": "Move {{count}} students",
+    "moveNoOther": "No other group yet. Create one in Classes and groups.",
+    "moved_one": "{{count}} student moved to {{group}}.",
+    "moved_other": "{{count}} students moved to {{group}}.",
+    "moveChoose": "Choose a group"
   },
   "packs": {
     "empty": "No packs yet. Create one to set your prices.",

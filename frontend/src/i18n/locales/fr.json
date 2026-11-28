@@ -174,7 +174,20 @@
     "none": "Aucun groupe",
     "addGroup": "Ajouter un groupe",
     "addGroupTo": "Ajouter un groupe en {{level}}",
-    "submit": "Créer le groupe"
+    "submit": "Créer le groupe",
+    "move": "Déplacer des élèves",
+    "moveTitle": "Déplacer des élèves",
+    "moveTo": "Vers le groupe",
+    "moveWho": "Élèves à déplacer",
+    "moveAll": "Tout cocher",
+    "moveNone": "Tout décocher",
+    "moveNothing": "Cochez les élèves à déplacer",
+    "moveSubmit_one": "Déplacer {{count}} élève",
+    "moveSubmit_other": "Déplacer {{count}} élèves",
+    "moveNoOther": "Aucun autre groupe pour l'instant. Créez-en un dans Classes et groupes.",
+    "moved_one": "{{count}} élève déplacé vers {{group}}.",
+    "moved_other": "{{count}} élèves déplacés vers {{group}}.",
+    "moveChoose": "Choisissez un groupe"
   },
   "packs": {
     "empty": "Aucun pack pour l'instant. Créez-en un pour définir vos tarifs.",

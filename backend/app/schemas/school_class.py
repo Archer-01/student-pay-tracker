@@ -39,6 +39,14 @@ class ClassUpdate(BaseModel):
         return None if value is None else _not_blank(value)
 
 
+class ClassMove(BaseModel):
+    """Students to put in a group, all at once."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    student_ids: list[int] = Field(min_length=1, max_length=500)
+
+
 class ClassBriefOut(BaseModel):
     """The nested form carried on a student, for rendering "2BAC — Groupe A" without a lookup."""
 

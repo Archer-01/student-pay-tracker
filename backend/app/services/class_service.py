@@ -5,6 +5,7 @@ or drift — moving a student between classes, or removing them from one entirel
 number in the drift domain untouched. That is pinned by tests rather than left to convention.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -19,6 +20,7 @@ from app.services.exceptions import (
     ClassNotFoundError,
     DuplicateClassError,
     InvalidClassError,
+    StudentNotFoundError,
 )
 from app.services.ledger_service import LedgerService
 from app.services.pricing_service import PriceStatus, PricingService
@@ -104,6 +106,26 @@ class ClassService:
         school_class.name = new_name
         self.session.commit()
         return school_class
+
+    def move_students(self, class_id: int, student_ids: Sequence[int]) -> int:
+        """Put these students in this group, all at once: splitting a level into groups (« 3AC
+        Groupe A » into A and B) one student form at a time took dozens of edits.
+
+        All or nothing: an unknown student refuses the whole move before anything changes.
+        Organisational only, like any change of class: payments, ``join_date`` and drift are
+        never touched. Returns how many students were moved.
+        """
+        self.get(class_id)
+        students = []
+        for student_id in dict.fromkeys(student_ids):  # each once, in the order given
+            student = self.students.get(student_id)
+            if student is None:
+                raise StudentNotFoundError(student_id)
+            students.append(student)
+        for student in students:
+            student.class_id = class_id
+        self.session.commit()
+        return len(students)
 
     def delete(self, class_id: int) -> None:
         """Delete an empty class. A class with students is refused, never silently emptied."""

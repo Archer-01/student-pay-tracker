@@ -74,6 +74,7 @@ const everyEndpoint: Record<keyof typeof endpoints, () => Promise<unknown>> = {
   createClass: () => endpoints.createClass({} as never),
   updateClass: () => endpoints.updateClass(2, {} as never),
   deleteClass: () => endpoints.deleteClass(2),
+  moveStudentsToClass: () => endpoints.moveStudentsToClass(2, [5, 6]),
   downloadClassRoster: () => endpoints.downloadClassRoster(2, "classe.pdf"),
   listPacks: () => endpoints.listPacks(),
   createPack: () => endpoints.createPack({} as never),

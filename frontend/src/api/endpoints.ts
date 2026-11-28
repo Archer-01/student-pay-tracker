@@ -144,6 +144,11 @@ export function updateClass(id: number, body: ClassUpdate) {
   return apiRequest<ClassOut>(`/classes/${id}`, { method: "PATCH", body });
 }
 
+/** Put these students in this group, all at once (or none, if one is unknown). */
+export function moveStudentsToClass(id: number, studentIds: number[]) {
+  return apiRequest<void>(`/classes/${id}/students`, { method: "POST", body: { student_ids: studentIds } });
+}
+
 export function deleteClass(id: number) {
   return apiRequest<void>(`/classes/${id}`, { method: "DELETE" });
 }
