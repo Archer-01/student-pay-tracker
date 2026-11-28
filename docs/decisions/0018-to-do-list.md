@@ -1,6 +1,6 @@
 # 0018. A to-do list: tasks about no student, one or several, kept on the phone offline too
 
-- Status: Accepted, being built (step 1 of 3 done: the server)
+- Status: Accepted, being built (steps 1–2 of 3 done: the server, the screens)
 - Decided: 2026-11-28 · Recorded: 2026-11-28
 
 ## Context

@@ -8,7 +8,8 @@
     "home": "Home",
     "reports": "Reports",
     "settings": "Settings",
-    "pay": "Record payment"
+    "pay": "Record payment",
+    "tasks": "To do"
   },
   "pages": {
     "students": "Students",
@@ -536,5 +537,40 @@
     "signOutAsk_other": "{{count}} payments haven't been sent yet. They stay on this phone and will be sent when you sign back in to this account.",
     "signOutYes": "Yes, sign out",
     "signOutQuestion": "Sign out anyway?"
+  },
+  "tasks": {
+    "title": "To do",
+    "new": "New task",
+    "newTitle": "New task",
+    "editTitle": "Edit task",
+    "empty": "Nothing to do for now.",
+    "add": "Add task",
+    "addShort": "Add",
+    "delete": "Delete task",
+    "deleteConfirm": "Delete this task?",
+    "deleteYes": "Yes, delete",
+    "tick": "Mark as done: {{text}}",
+    "untick": "Mark as to do: {{text}}",
+    "doneOn": "Done on {{date}}",
+    "showDone_one": "Show completed task ({{count}})",
+    "showDone_other": "Show completed tasks ({{count}})",
+    "hideDone_one": "Hide completed task",
+    "hideDone_other": "Hide completed tasks",
+    "doneTitle": "Completed tasks",
+    "homeCount_one": "{{count}} task to do",
+    "homeCount_other": "{{count}} tasks to do",
+    "fields": {
+      "text": "What needs doing",
+      "textPlaceholder": "e.g. call Yasmine's father",
+      "students": "Related students (optional)",
+      "searchStudent": "Search for a student"
+    },
+    "removeStudent": "Remove {{name}}",
+    "validation": {
+      "textRequired": "Write what needs to be done"
+    },
+    "noStudentFound": "No student found.",
+    "addForStudent": "Add a task",
+    "with": "with {{names}}"
   }
 }

@@ -42,8 +42,8 @@ session expired. Signed out, `App.tsx` renders `<Login />` instead of redirectin
 keeps its URL. Accounts come from `ardoise users add`; there is no signup screen. Local dev needs
 `COOKIE_SECURE=false` on the backend, or the cookie is dropped over http and everything 401s.
 
-**Routing (`src/App.tsx`)**: every page renders inside `Layout`, with four places: Accueil `/`,
-Élèves `/students`, Bilan `/reports` (tabs `monthly`, `annual`, `school`, `leavers`) and Réglages
+**Routing (`src/App.tsx`)**: every page renders inside `Layout`, with five places: Accueil `/`,
+Élèves `/students`, À faire `/tasks` (decision 0018), Bilan `/reports` (tabs `monthly`, `annual`, `school`, `leavers`) and Réglages
 `/settings` (`classes` and `packs` under it). Old paths (`/classes`, `/packs`, `/debts`,
 `/settings/prices`) redirect: keep them, installed apps and bookmarks still use them. Pages live in
 `src/routes/`.
@@ -105,7 +105,9 @@ Unprefixed styles are the phone layout; `sm:` and up add what a wider screen can
 
 - **Lists of students are `StudentRow`s**: initials, name, one grey line of facts
   (`useMoneyFacts`), and an `OwedPill` (or similar) on the right. The amount goes in the pill.
-- **Bottom bar on a phone, side menu from `lg`**, four places either way. Anything rare goes
+- **Bottom bar on a phone, side menu from `lg`**, five places either way (`grid-cols-5`: one
+  column per place, or the bar wraps and hides the bottom of every page). Five is the most a
+  phone's bar takes. Anything rare goes
   under Réglages; rare student actions go behind "⋯". A page leads with what is done every week.
 - **Tap targets are at least 44px** (`min-h-11`); base font is 17px.
 - **Dialogs are bottom sheets on a phone** and centred panels from `sm` (`Modal`).
@@ -188,6 +190,8 @@ the phone and sent later (decision 0017, below).
 - **Signing out** with payments waiting asks first (Réglages): they stay on the phone, tagged
   with the account, and go once it signs in again. Asked, not refused: nothing is lost.
 - Everything else that saves stays disabled offline (`useReadOnly()`).
+- **Tasks** (decision 0018) are one read, `GET /tasks`, that every screen filters (`lib/tasks.ts`),
+  never a per-student address, so all of them read offline from one copy.
 
 ## Look and feel
 

@@ -50,16 +50,17 @@ Top to bottom:
    line, the date paid, the reason, a link to the student on that month, and « J'ai vérifié » to
    clear it once retyped; then those waiting to be sent (tinted, not amber: nothing to do), with
    their total beside the title and « pas encore comptés dans les totaux »;
-6. **Encaissé aujourd'hui**: the payments recorded today (back-dated ones included, since those
+6. « N tâches à faire », leading to À faire (hidden when none);
+7. **Encaissé aujourd'hui**: the payments recorded today (back-dated ones included, since those
    are the typos worth catching), each linking to the student page on that month
    (`?month=YYYY-MM`) so a typo is one tap from Modifier;
-7. anything needing attention ("À vérifier", including last month's school share still to hand
+8. anything needing attention ("À vérifier", including last month's school share still to hand
    over);
-8. **À relancer** (months unpaid and class only; « Paiement en attente d'envoi » first when one
+9. **À relancer** (months unpaid and class only; « Paiement en attente d'envoi » first when one
    waits on the phone for that student);
-9. **Cette semaine**: the unpaid dues of the next seven days, soonest first, said as
+10. **Cette semaine**: the unpaid dues of the next seven days, soonest first, said as
    "aujourd'hui", "demain" or the day (hidden when empty);
-10. the link to former students who left owing.
+11. the link to former students who left owing.
 
 The server computes the two new lists (`this_month`, `due_this_week` on the dashboard summary)
 from the same override-aware schedule as the student page.
@@ -94,7 +95,22 @@ Questions before a save (a price of 0, a corrected join date) are asked in the s
 (« Oui, inscrire » on enrolment) until answered. Not « Annuler »: that word already closes the
 sheet, and this one only goes back to the form.
 
+## À faire
+
+The fifth tab (decision 0018): the teacher's to-do list. Tasks still to do, newest first, each
+with its own box to tick (on the phone's day) and the students it is about; the done ones fold
+away below (« Voir les tâches faites (n) »), struck through with the day each was done, and can
+be unticked. « Nouvelle tâche » and tapping a task open one sheet: the text (500 characters at
+most) and, optionally, students found by typing a name (none, one or several; each taken off
+with its ×); editing also offers « Supprimer la tâche », asked first in the sheet. The whole
+list is one read (`GET /tasks`), filtered on the phone for every screen, so it reads offline;
+adding, ticking and editing need a connection until step 3 of 0018.
+
 ## The student page
+
+An « À faire » section under the note: the tasks still to do about this student (alone or with
+others, naming only the others), and « Ajouter » with the student already picked. Hidden offline
+when there are none.
 
 The school year is twelve tiles, September to August (`src/lib/schoolYear.ts`, with its own
 tests): paid, paid late, owed, away (not owed), not yet due, or nothing expected (before joining,

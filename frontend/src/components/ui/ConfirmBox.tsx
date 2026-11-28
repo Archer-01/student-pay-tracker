@@ -12,6 +12,7 @@ export function ConfirmBox({
   onCancel,
   pending,
   confirmLabel,
+  danger,
 }: {
   messages: string[];
   /** What « oui » does, when not a save (« Oui, inscrire »). */
@@ -19,10 +20,16 @@ export function ConfirmBox({
   onConfirm: () => void;
   onCancel: () => void;
   pending?: boolean;
+  /** Deleting something: red, like the other deletions, rather than the amber of a check. */
+  danger?: boolean;
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-warn-soft p-4" role="group" aria-live="polite">
+    <div
+      className={`flex flex-col gap-3 rounded-2xl p-4 ${danger ? "bg-bad-soft" : "bg-warn-soft"}`}
+      role="group"
+      aria-live="polite"
+    >
       {messages.map((message) => (
         <p key={message} className="font-bold text-ink">
           {message}
@@ -34,7 +41,13 @@ export function ConfirmBox({
         <Button type="button" variant="ghost" onClick={onCancel}>
           {t("common.noGoBack")}
         </Button>
-        <Button type="button" pending={pending} onClick={onConfirm} className="min-h-12">
+        <Button
+          type="button"
+          variant={danger ? "danger" : "primary"}
+          pending={pending}
+          onClick={onConfirm}
+          className="min-h-12"
+        >
           {confirmLabel ?? t("common.yesSave")}
         </Button>
       </div>

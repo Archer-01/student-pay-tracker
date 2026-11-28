@@ -14,6 +14,7 @@ import { monthTiles, schoolYearStart, schoolYears, type MonthTile } from "../lib
 import { usePaymentSheet } from "../lib/paymentSheetContext";
 import { useReadOnly } from "../lib/connectivity";
 import { useWaitingMonths, type OutboxEntry } from "../lib/outbox";
+import { StudentTasks } from "../components/tasks/StudentTasks";
 import { useFlashOnChange } from "../lib/useFlashOnChange";
 import { useMutation } from "../lib/useMutation";
 import { CreateOverrideForm } from "../components/students/CreateOverrideForm";
@@ -150,6 +151,8 @@ export function StudentDetail() {
               />
 
               <Note note={detail.note} readOnly={readOnly} onEdit={() => setOpenModal("note")} />
+
+              <StudentTasks studentId={studentId} studentName={detail.full_name} />
 
               <YearTiles
                 detail={detail}

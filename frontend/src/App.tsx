@@ -17,6 +17,7 @@ import { SchoolShare } from "./routes/SchoolShare";
 import { LeaversWithDebt } from "./routes/LeaversWithDebt";
 import { NotFound } from "./routes/NotFound";
 import { Settings } from "./routes/Settings";
+import { Tasks } from "./routes/Tasks";
 
 /**
  * The gate. Signed out, the only thing that renders is the login screen — including for a deep
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="reports/school" element={<SchoolShare />} />
         <Route path="reports/leavers" element={<LeaversWithDebt />} />
 
+        <Route path="tasks" element={<Tasks />} />
         <Route path="settings" element={<Settings />} />
         <Route path="settings/classes" element={<ClassesList />} />
         <Route path="settings/classes/:id" element={<ClassDetail />} />

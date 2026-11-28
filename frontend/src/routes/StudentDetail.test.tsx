@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { renderWithProviders } from "../test/render";
 import * as endpoints from "../api/endpoints";
@@ -50,6 +50,7 @@ function renderPage(route = "/students/5") {
 
 beforeEach(() => {
   vi.spyOn(endpoints, "getLedger").mockResolvedValue(ledger as never);
+  vi.spyOn(endpoints, "listTasks").mockResolvedValue([]);
 });
 
 describe("StudentDetail departure button", () => {
@@ -483,5 +484,48 @@ describe("StudentDetail opened on a month", () => {
     await screen.findByText("Fatima Zahra");
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/students\/5$/));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("StudentDetail, the student's tasks", () => {
+  const tasks = [
+    { id: 3, text: "Demander le bon numéro", done_on: null, created_at: "2026-11-28T10:00:00", students: [{ id: 5, full_name: "Fatima Zahra" }] },
+    {
+      id: 2, text: "Vérifier avec le propriétaire", done_on: null, created_at: "2026-11-27T10:00:00",
+      students: [{ id: 5, full_name: "Fatima Zahra" }, { id: 8, full_name: "Karim Bennis" }],
+    },
+    { id: 1, text: "Appeler le propriétaire", done_on: null, created_at: "2026-11-26T10:00:00", students: [] },
+    { id: 4, text: "Déjà fait", done_on: "2026-11-20", created_at: "2026-11-19T10:00:00", students: [{ id: 5, full_name: "Fatima Zahra" }] },
+  ];
+
+  it("shows the tasks still to do about this student, naming only the others", async () => {
+    vi.mocked(endpoints.listTasks).mockResolvedValue(tasks as never);
+    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
+    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
+    renderPage();
+    const section = within(await screen.findByRole("list", { name: "To do" }));
+    const rows = section.getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("Demander le bon numéro"),
+      expect.stringContaining("Vérifier avec le propriétairewith Karim Bennis"),
+    ]);
+    expect(section.queryByText(/Fatima Zahra/)).toBeNull();
+    expect(screen.queryByText("Appeler le propriétaire")).toBeNull();
+    expect(screen.queryByText("Déjà fait")).toBeNull();
+  });
+
+  it("adds a task with the student already picked", async () => {
+    const create = vi.spyOn(endpoints, "createTask").mockResolvedValue({} as never);
+    vi.spyOn(endpoints, "listStudents").mockResolvedValue([] as never);
+    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
+    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
+    renderPage();
+    // No task yet: a quiet link, like the note's.
+    await userEvent.click(await screen.findByRole("button", { name: "Add a task" }));
+    const sheet = within(screen.getByRole("dialog"));
+    expect(sheet.getByRole("button", { name: "Remove Fatima Zahra" })).toBeInTheDocument();
+    await userEvent.type(sheet.getByLabelText("What needs doing"), "Demander le bon numéro");
+    await userEvent.click(sheet.getByRole("button", { name: "Add task" }));
+    expect(create).toHaveBeenCalledWith({ text: "Demander le bon numéro", student_ids: [5] });
   });
 });

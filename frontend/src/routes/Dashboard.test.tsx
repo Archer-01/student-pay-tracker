@@ -49,6 +49,7 @@ const chaseList = () => within(screen.getByRole("list", { name: /who to chase/i 
 
 beforeEach(() => {
   vi.spyOn(endpoints, "getDashboardSummary");
+  vi.spyOn(endpoints, "listTasks").mockResolvedValue([]);
 });
 
 describe("Accueil", () => {
@@ -360,5 +361,24 @@ describe("Accueil, payments kept on the phone (decision 0017)", () => {
     renderSignedIn();
     await screen.findByText("1,300 DH");
     expect(screen.queryByRole("heading", { name: /waiting to be sent/ })).toBeNull();
+  });
+});
+
+describe("Accueil, the to-do list", () => {
+  it("says how many tasks are left, leading to them, and nothing when none", async () => {
+    vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary() as never);
+    vi.mocked(endpoints.listTasks).mockResolvedValue([
+      { id: 2, text: "A", done_on: null, created_at: "2026-11-28T10:00:00", students: [] },
+      { id: 1, text: "B", done_on: "2026-11-27", created_at: "2026-11-27T10:00:00", students: [] },
+    ] as never);
+    renderHome();
+    expect(await screen.findByRole("link", { name: "1 task to do" })).toHaveAttribute("href", "/tasks");
+  });
+
+  it("stays quiet when there is nothing to do", async () => {
+    vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary() as never);
+    renderHome();
+    await screen.findByText("1,300 DH");
+    expect(screen.queryByRole("link", { name: /to do/ })).toBeNull();
   });
 });

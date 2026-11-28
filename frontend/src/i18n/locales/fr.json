@@ -8,7 +8,8 @@
     "home": "Accueil",
     "reports": "Bilan",
     "settings": "Réglages",
-    "pay": "Encaisser"
+    "pay": "Encaisser",
+    "tasks": "À faire"
   },
   "pages": {
     "students": "Élèves",
@@ -536,5 +537,40 @@
     "signOutAsk_other": "{{count}} paiements ne sont pas encore envoyés. Ils restent sur ce téléphone et seront envoyés quand vous vous reconnecterez à ce compte.",
     "signOutYes": "Oui, se déconnecter",
     "signOutQuestion": "Se déconnecter quand même ?"
+  },
+  "tasks": {
+    "title": "À faire",
+    "new": "Nouvelle tâche",
+    "newTitle": "Nouvelle tâche",
+    "editTitle": "Modifier la tâche",
+    "empty": "Rien à faire pour l'instant.",
+    "add": "Ajouter la tâche",
+    "addShort": "Ajouter",
+    "delete": "Supprimer la tâche",
+    "deleteConfirm": "Supprimer cette tâche ?",
+    "deleteYes": "Oui, supprimer",
+    "tick": "Marquer comme faite : {{text}}",
+    "untick": "Marquer comme à faire : {{text}}",
+    "doneOn": "Faite le {{date}}",
+    "showDone_one": "Voir la tâche faite ({{count}})",
+    "showDone_other": "Voir les tâches faites ({{count}})",
+    "hideDone_one": "Cacher la tâche faite",
+    "hideDone_other": "Cacher les tâches faites",
+    "doneTitle": "Tâches faites",
+    "homeCount_one": "{{count}} tâche à faire",
+    "homeCount_other": "{{count}} tâches à faire",
+    "fields": {
+      "text": "Ce qu'il y a à faire",
+      "textPlaceholder": "ex. : appeler le père de Yasmine",
+      "students": "Élèves concernés (facultatif)",
+      "searchStudent": "Rechercher un élève"
+    },
+    "removeStudent": "Retirer {{name}}",
+    "validation": {
+      "textRequired": "Écrivez ce qu'il y a à faire"
+    },
+    "noStudentFound": "Aucun élève trouvé.",
+    "addForStudent": "Ajouter une tâche",
+    "with": "avec {{names}}"
   }
 }

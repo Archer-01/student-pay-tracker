@@ -3,7 +3,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../lib/authContext";
 import { usePaymentSheet } from "../lib/paymentSheetContext";
-import { ChartIcon, HomeIcon, PlusIcon, SettingsIcon, StudentsIcon } from "./icons";
+import { ChartIcon, HomeIcon, PlusIcon, SettingsIcon, StudentsIcon, TasksIcon } from "./icons";
 import { PaymentSheetProvider } from "./PaymentSheet";
 import { OfflineBanner } from "./OfflineBanner";
 import { useOfflineWarmup } from "../lib/useOfflineWarmup";
@@ -26,6 +26,8 @@ const navItems: {
 }[] = [
   { to: "/", key: "home", icon: HomeIcon, end: true },
   { to: "/students", key: "students", icon: StudentsIcon },
+  // Five tabs, the bottom bar's usual maximum on a phone (decision 0018).
+  { to: "/tasks", key: "tasks", icon: TasksIcon },
   { to: "/reports", key: "reports", icon: ChartIcon },
   { to: "/settings", key: "settings", icon: SettingsIcon },
 ];
@@ -98,7 +100,7 @@ function Shell() {
 
       <nav
         aria-label={t("nav.label")}
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {navItems.map(({ to, key, icon: Icon, end }) => (
           <NavLink

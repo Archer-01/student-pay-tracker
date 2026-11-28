@@ -85,6 +85,8 @@ async function run(now: Date): Promise<number> {
     // the login page instead of the screens, and payments kept then have no account.
     () => api.getCurrentUser(),
     () => api.getDashboardSummary({ limit: 100 }),
+    // One list for À faire, Accueil's count and every student's tasks (decision 0018).
+    () => api.listTasks(),
     () => api.getSchoolShare(),
     () => api.listLeaversWithDebt(),
     () => api.listPacks(),

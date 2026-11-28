@@ -12,6 +12,7 @@ import { StudentRow, StudentRows } from "../components/StudentRow";
 import { CheckIcon, ChevronRightIcon, PlusIcon } from "../components/icons";
 import { Figure } from "../components/report";
 import { OutboxSummary } from "../components/OutboxSummary";
+import { TasksLine } from "../components/tasks/TasksLine";
 import { useWaitingCounts } from "../lib/outbox";
 
 /**
@@ -68,6 +69,8 @@ export function Dashboard() {
           </Button>
 
           <OutboxSummary />
+
+          <TasksLine />
 
           <RecordedToday rows={data.recorded_today} asOf={data.as_of} />
 

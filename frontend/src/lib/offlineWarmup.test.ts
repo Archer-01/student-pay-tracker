@@ -9,6 +9,7 @@ const student = (id: number) => ({ id });
 beforeEach(() => {
   vi.spyOn(endpoints, "getCurrentUser").mockResolvedValue({ id: 1 } as never);
   vi.spyOn(endpoints, "getDashboardSummary").mockResolvedValue({} as never);
+  vi.spyOn(endpoints, "listTasks").mockResolvedValue([]);
   vi.spyOn(endpoints, "listStudents").mockImplementation(async (params = {}) =>
     (params.status === "inactive" ? [student(9)] : params.class_id ? [] : [student(1), student(2)]) as never,
   );
@@ -34,6 +35,8 @@ describe("warmOfflineData", () => {
     await warmOfflineData(NOW);
     // Who is signed in, so the app opened offline knows (and its kept payments have an account).
     expect(endpoints.getCurrentUser).toHaveBeenCalledWith();
+    // The to-do list, once for every screen that shows tasks.
+    expect(endpoints.listTasks).toHaveBeenCalledWith();
     // Accueil, Élèves (current and former), Réglages lists.
     expect(endpoints.getDashboardSummary).toHaveBeenCalledWith({ limit: 100 });
     expect(endpoints.listStudents).toHaveBeenCalledWith({ status: "active" });

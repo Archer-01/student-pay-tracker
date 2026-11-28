@@ -93,13 +93,13 @@ describe("App — the sign-in gate", () => {
 });
 
 describe("App — signed in", () => {
-  it("puts the four places in the menu and the bottom bar, with Home current on /", () => {
+  it("puts the five places in the menu and the bottom bar, with Home current on /", () => {
     renderSignedIn("/");
     const navs = screen.getAllByRole("navigation", { name: "Main navigation" });
     expect(navs).toHaveLength(2);
     for (const nav of navs) {
       const links = within(nav).getAllByRole("link");
-      expect(links.map((l) => l.textContent)).toEqual(["Home", "Students", "Reports", "Settings"]);
+      expect(links.map((l) => l.textContent)).toEqual(["Home", "Students", "To do", "Reports", "Settings"]);
       expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     }
     expect(screen.getByText("Aymen Haddad")).toBeInTheDocument();
@@ -124,6 +124,7 @@ describe("App — signed in", () => {
     ["/reports/school", () => expect(endpoints.getSchoolShare).toHaveBeenCalled()],
     ["/reports/leavers", () => expect(endpoints.listLeaversWithDebt).toHaveBeenCalled()],
     ["/settings", () => expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument()],
+    ["/tasks", () => expect(endpoints.listTasks).toHaveBeenCalled()],
     ["/settings/classes", () => expect(screen.getByRole("heading", { name: "Levels and groups" })).toBeInTheDocument()],
     ["/settings/classes/5", () => expect(endpoints.getClass).toHaveBeenCalledWith(5)],
     ["/settings/packs", () => expect(endpoints.listPacks).toHaveBeenCalled()],
