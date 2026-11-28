@@ -57,28 +57,55 @@ export type StorageHealth = {
   persisted: boolean | null;
   /** Space Ardoise uses on the phone, in bytes; null when it can't say. */
   usedBytes: number | null;
+  /**
+   * The browser's own word on the "persistent-storage" permission (granted, denied, prompt), for
+   * the details sent to the developer; null when it can't say.
+   */
+  permission: string | null;
 };
 
-export function useStorageHealth(): StorageHealth {
-  const [health, setHealth] = useState<StorageHealth>({ persisted: null, usedBytes: null });
+/** Some browsers throw rather than reject: never let that take Réglages down. */
+function ask<T>(call: () => Promise<T> | undefined): Promise<T | null> {
+  try {
+    return call()?.catch(() => null) ?? Promise.resolve(null);
+  } catch {
+    return Promise.resolve(null);
+  }
+}
+
+function readStorageHealth(): Promise<StorageHealth> {
+  return Promise.all([
+    ask(() => navigator.storage?.persisted?.()),
+    ask(() => navigator.storage?.estimate?.()),
+    ask(() => navigator.permissions?.query?.({ name: "persistent-storage" as PermissionName })),
+  ]).then(([persisted, estimate, permission]) => ({
+    persisted: persisted ?? null,
+    usedBytes: estimate?.usage ?? null,
+    permission: permission?.state ?? null,
+  }));
+}
+
+/**
+ * How well the browser keeps Ardoise's storage, and `protect()` to ask for it again from a tap.
+ * Ardoise also asks by itself (`useOfflineWarmup`), but never right after a tap: a browser that
+ * asks the user rather than deciding alone (Brave was reported to) only does so after one.
+ */
+export function useStorageHealth(): StorageHealth & { protect: () => Promise<boolean> } {
+  const [health, setHealth] = useState<StorageHealth>({ persisted: null, usedBytes: null, permission: null });
   useEffect(() => {
     let cancelled = false;
-    // Some browsers throw rather than reject: never let that take Réglages down.
-    const ask = <T,>(call: () => Promise<T> | undefined): Promise<T | null> => {
-      try {
-        return call()?.catch(() => null) ?? Promise.resolve(null);
-      } catch {
-        return Promise.resolve(null);
-      }
-    };
-    void Promise.all([ask(() => navigator.storage?.persisted?.()), ask(() => navigator.storage?.estimate?.())]).then(
-      ([persisted, estimate]) => {
-        if (!cancelled) setHealth({ persisted: persisted ?? null, usedBytes: estimate?.usage ?? null });
-      },
-    );
+    void readStorageHealth().then((read) => {
+      if (!cancelled) setHealth(read);
+    });
     return () => {
       cancelled = true;
     };
   }, []);
-  return health;
+  async function protect(): Promise<boolean> {
+    // Called straight from the tap, before any await, so the browser sees the gesture.
+    const granted = await ask(() => navigator.storage?.persist?.());
+    setHealth(await readStorageHealth());
+    return granted === true;
+  }
+  return { ...health, protect };
 }

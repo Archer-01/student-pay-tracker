@@ -605,7 +605,7 @@
     "workerOffHint": "Fermez Ardoise puis rouvrez-la une fois connecté.",
     "storageKept": "Stockage protégé",
     "storageNotKept": "Stockage non protégé",
-    "storageNotKeptHint": "S'il manque de place, l'iPhone peut effacer les données d'Ardoise : envoyez les paiements en attente dès que possible.",
+    "storageNotKeptHint": "S'il manque de place, le téléphone peut effacer les données d'Ardoise : envoyez ce qui est en attente dès que possible.",
     "storageUsed": "Espace utilisé : {{size}}.",
     "nothingWaiting": "Aucun paiement en attente",
     "waiting_one": "{{count}} paiement en attente d'envoi",
@@ -648,6 +648,8 @@
     "resent_one": "{{count}} paiement remis en attente d'envoi.",
     "resent_other": "{{count}} paiements remis en attente d'envoi.",
     "resendYes_one": "Renvoyer {{count}} paiement",
-    "resendYes_other": "Renvoyer {{count}} paiements"
+    "resendYes_other": "Renvoyer {{count}} paiements",
+    "protect": "Protéger les données d'Ardoise",
+    "protectRefused": "Le navigateur a refusé."
   }
 }

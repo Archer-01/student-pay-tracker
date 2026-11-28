@@ -247,6 +247,24 @@ describe("Settings › Offline", () => {
     ).toBeInTheDocument();
   });
 
+  it("asks the browser again from a tap, and says when it still says no", async () => {
+    let granted = false;
+    const persist = vi.fn(() => Promise.resolve(granted));
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      storage: { persist, persisted: () => Promise.resolve(granted), estimate: () => Promise.resolve({ usage: 0 }) },
+    });
+    renderSettings();
+    await openDetails();
+    await userEvent.click(await detailsList().findByRole("button", { name: "Protect Ardoise's data" }));
+    expect(persist).toHaveBeenCalled();
+    expect(await detailsList().findByText(/The browser said no\.$/)).toBeInTheDocument();
+    granted = true;
+    await userEvent.click(detailsList().getByRole("button", { name: "Protect Ardoise's data" }));
+    expect(await detailsList().findByText("Storage protected")).toBeInTheDocument();
+    expect(detailsList().queryByRole("button", { name: "Protect Ardoise's data" })).toBeNull();
+  });
+
   it("counts waiting and refused payments for this account only, and since when", async () => {
     keep("a");
     keep("b", { forMonth: "2026-11" });

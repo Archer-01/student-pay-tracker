@@ -605,7 +605,7 @@
     "workerOffHint": "Close Ardoise and open it again once online.",
     "storageKept": "Storage protected",
     "storageNotKept": "Storage not protected",
-    "storageNotKeptHint": "When short of space, the iPhone can clear Ardoise's data: send waiting payments as soon as you can.",
+    "storageNotKeptHint": "When short of space, the phone can clear Ardoise's data: send anything waiting as soon as you can.",
     "storageUsed": "Space used: {{size}}.",
     "nothingWaiting": "No payment waiting",
     "waiting_one": "{{count}} payment waiting to be sent",
@@ -648,6 +648,8 @@
     "resent_one": "{{count}} payment back in the queue to be sent.",
     "resent_other": "{{count}} payments back in the queue to be sent.",
     "resendYes_one": "Send {{count}} payment again",
-    "resendYes_other": "Send {{count}} payments again"
+    "resendYes_other": "Send {{count}} payments again",
+    "protect": "Protect Ardoise's data",
+    "protectRefused": "The browser said no."
   }
 }

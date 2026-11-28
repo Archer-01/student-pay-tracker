@@ -17,6 +17,8 @@ type Check = {
   ok: boolean;
   title: string;
   hint: string;
+  /** Something the teacher can do about it, right there. */
+  action?: { label: string; run: () => void };
 };
 
 /**
@@ -44,6 +46,7 @@ export function OfflineHealth() {
   const [shared, setShared] = useState<string | null>(null);
   const [askingResend, setAskingResend] = useState(false);
   const [resent, setResent] = useState<string | null>(null);
+  const [protectAnswer, setProtectAnswer] = useState<string | null>(null);
   const sent = account === null ? [] : sentOf(account);
   const readOnly = useReadOnly();
   useEffect(() => {
@@ -90,9 +93,20 @@ export function OfflineHealth() {
             hint: [
               !storage.persisted && t(installed ? "health.storageNotKeptHint" : "health.storageNotKeptInstallHint"),
               storage.usedBytes !== null && t("health.storageUsed", { size: formatSize(storage.usedBytes, i18n.language) }),
+              protectAnswer,
             ]
               .filter(Boolean)
               .join(" "),
+            // Asked again from a tap: some browsers only answer yes (or ask) right after one.
+            ...(storage.persisted
+              ? {}
+              : {
+                  action: {
+                    label: t("health.protect"),
+                    run: () =>
+                      void storage.protect().then((granted) => setProtectAnswer(granted ? null : t("health.protectRefused"))),
+                  },
+                }),
           },
         ]),
     {
@@ -164,6 +178,7 @@ export function OfflineHealth() {
       t("health.reportTitle", when(now)),
       ...checks.map((c) => `${c.ok ? "✓" : "!"} ${c.title}${c.hint ? ` — ${c.hint}` : ""}`),
       `Version ${__ARDOISE_BUILT_AT__}`,
+      `persistent-storage: ${storage.permission ?? "?"}`,
       navigator.userAgent,
     ].join("\n");
     try {
@@ -338,6 +353,15 @@ function Line({ check }: { check: Check }) {
       <span className="min-w-0 flex-1">
         <span className="block font-bold">{check.title}</span>
         {check.hint && <span className="block text-sm text-muted">{check.hint}</span>}
+        {check.action && (
+          <button
+            type="button"
+            onClick={check.action.run}
+            className="mt-2 flex min-h-11 items-center justify-center rounded-xl border-2 border-line px-4 font-bold text-brand hover:bg-brand-soft"
+          >
+            {check.action.label}
+          </button>
+        )}
       </span>
     </li>
   );
