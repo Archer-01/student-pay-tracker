@@ -8,7 +8,7 @@ import { formatMoney } from "../lib/money";
 import { PaymentSheetContext } from "../lib/paymentSheetContext";
 import { connectivity, useConnectivity, useReadOnly } from "../lib/connectivity";
 import { AuthContext } from "../lib/authContext";
-import { cancelQueued, entriesOf, useOutbox } from "../lib/outbox";
+import { cancelQueued, entriesOf, useOutbox, useWaitingCounts } from "../lib/outbox";
 import { sendOutbox } from "../lib/outboxSender";
 import { resolveErrorMessage } from "../lib/errors";
 import { AsyncView, Modal } from "./ui";
@@ -228,6 +228,7 @@ function StudentPicker({ onPick }: { onPick: (id: number) => void }) {
   // The whole list, searched here rather than by the server: the same address as the offline
   // copy (`offlineWarmup.ts`), so the search works without a connection too.
   const state = useApi(() => listStudents({ status: "active" }), []);
+  const waitingCounts = useWaitingCounts();
   const matching = (rows: StudentListItem[]) => rows.filter((s) => matchesName(s.full_name, q));
   const onlyFree =
     state.status === "success" && payableFirst(matching(state.data)).length === 0 ? matching(state.data).length : 0;
@@ -267,6 +268,12 @@ function StudentPicker({ onPick }: { onPick: (id: number) => void }) {
                     {s.school_class && (
                       <span className="block truncate text-sm text-muted">
                         {s.school_class.level} {s.school_class.name}
+                      </span>
+                    )}
+                    {/* The pill is the server's count, which doesn't know about it yet. */}
+                    {waitingCounts.has(s.id) && (
+                      <span className="block truncate text-sm font-bold text-brand">
+                        {t("outbox.rowWaiting", { count: waitingCounts.get(s.id) })}
                       </span>
                     )}
                   </span>

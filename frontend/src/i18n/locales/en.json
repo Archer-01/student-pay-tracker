@@ -394,7 +394,8 @@
       "due": "to pay",
       "away": "away",
       "upcoming": "to come",
-      "free": "free"
+      "free": "free",
+      "kept": "waiting"
     },
     "state": {
       "paid": "paid",
@@ -403,7 +404,8 @@
       "away": "away, not billed",
       "upcoming": "to come",
       "none": "not enrolled",
-      "free": "free, nothing owed"
+      "free": "free, nothing owed",
+      "kept": "paid, waiting to be sent"
     }
   },
   "tile": {
@@ -511,6 +513,12 @@
     "statusKept_one": "Including {{count}} month kept on the phone, waiting to be sent.",
     "statusKept_other": "Including {{count}} months kept on the phone, waiting to be sent.",
     "tileKept": "Payment kept on the phone: {{amount}}, paid on {{date}}. It will be sent when Ardoise is open and online.",
-    "formOffline": "Offline: this payment will be kept on the phone and sent later."
+    "formOffline": "Offline: this payment will be kept on the phone and sent later.",
+    "rowWaiting_one": "Payment waiting to be sent",
+    "rowWaiting_other": "{{count}} payments waiting to be sent",
+    "signOutAsk_one": "A payment hasn't been sent yet. It stays on this phone and will be sent when you sign back in to this account.",
+    "signOutAsk_other": "{{count}} payments haven't been sent yet. They stay on this phone and will be sent when you sign back in to this account.",
+    "signOutYes": "Yes, sign out",
+    "signOutQuestion": "Sign out anyway?"
   }
 }

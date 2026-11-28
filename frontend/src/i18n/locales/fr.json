@@ -394,7 +394,8 @@
       "due": "à payer",
       "away": "absent",
       "upcoming": "à venir",
-      "free": "gratuit"
+      "free": "gratuit",
+      "kept": "en attente"
     },
     "state": {
       "paid": "payé",
@@ -403,7 +404,8 @@
       "away": "absent, non facturé",
       "upcoming": "à venir",
       "none": "pas inscrit",
-      "free": "gratuit, rien n'est dû"
+      "free": "gratuit, rien n'est dû",
+      "kept": "payé, en attente d'envoi"
     }
   },
   "tile": {
@@ -511,6 +513,12 @@
     "statusKept_one": "Dont {{count}} mois gardé sur le téléphone, en attente d'envoi.",
     "statusKept_other": "Dont {{count}} mois gardés sur le téléphone, en attente d'envoi.",
     "tileKept": "Paiement gardé sur le téléphone : {{amount}}, payé le {{date}}. Il sera envoyé quand Ardoise sera ouverte et connectée.",
-    "formOffline": "Hors ligne : ce paiement sera gardé sur le téléphone et envoyé plus tard."
+    "formOffline": "Hors ligne : ce paiement sera gardé sur le téléphone et envoyé plus tard.",
+    "rowWaiting_one": "Paiement en attente d'envoi",
+    "rowWaiting_other": "{{count}} paiements en attente d'envoi",
+    "signOutAsk_one": "Un paiement n'est pas encore envoyé. Il reste sur ce téléphone et sera envoyé quand vous vous reconnecterez à ce compte.",
+    "signOutAsk_other": "{{count}} paiements ne sont pas encore envoyés. Ils restent sur ce téléphone et seront envoyés quand vous vous reconnecterez à ce compte.",
+    "signOutYes": "Oui, se déconnecter",
+    "signOutQuestion": "Se déconnecter quand même ?"
   }
 }

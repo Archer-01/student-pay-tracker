@@ -1,7 +1,6 @@
 # 0017. Payments can be recorded offline, kept on the phone and sent later
 
-- Status: Accepted, being built (steps 1–3 done: a resend is safe, payments are kept on the phone
-  and sent; step 4's « en attente » month and the sign-out guard remain)
+- Status: Accepted
 - Decided: 2026-11-28 · Recorded: 2026-11-28 · Replaces 0006
 
 ## Context
@@ -46,7 +45,8 @@ online-only, as in 0006.
    server error (5xx): kept, sent again later. A payment is re-read just before it goes, and
    once tried it can no longer be taken back on the phone alone.
 4. **On screen**, with the existing components: how many payments wait to be sent, a queued
-   month shown « en attente », and signing out refused while payments wait. Waiting payments are
+   month shown « en attente », and a question before signing out while payments wait (they
+   stay on the phone for that account, so a refusal would only trap the teacher). Waiting payments are
    shown apart (« + 300 DH en attente d'envoi »), never counted in Accueil's figures until the
    server has them.
 

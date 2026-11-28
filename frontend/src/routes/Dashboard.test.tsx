@@ -336,6 +336,25 @@ describe("Accueil, payments kept on the phone (decision 0017)", () => {
     expect(await screen.findByRole("heading", { name: "1 payment waiting to be sent" })).toBeInTheDocument();
   });
 
+  it("marks a student to chase whose payment waits on the phone", async () => {
+    kept("a"); // Amina, student 13
+    vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(
+      summary({
+        top_debtors: [digest({ student_id: 13, name: "Amina Benali", amount_owed: "240.00", months_overdue: 1 })],
+      }) as never,
+    );
+    vi.spyOn(endpoints, "recordPayment").mockReturnValue(new Promise(() => {}));
+    renderWithProviders(
+      <SignedIn>
+        <PaymentSheetProvider>
+          <Dashboard />
+        </PaymentSheetProvider>
+      </SignedIn>,
+    );
+    await screen.findByRole("heading", { name: "1 payment waiting to be sent" });
+    expect(chaseList().getByRole("link")).toHaveTextContent("Payment waiting to be sent · 1 month unpaid");
+  });
+
   it("shows nothing about another account's payments", async () => {
     kept("theirs", { account: 8 });
     renderSignedIn();

@@ -31,7 +31,7 @@ every change: a commit message is enough for those.
 | [0014](0014-free-months-stay-free.md) | Months that were free stay free, and a free student pays nothing | Accepted |
 | [0015](0015-correcting-a-join-date.md) | A mistyped join date can be corrected, until something depends on it | Accepted |
 | [0016](0016-deploy-from-github-actions.md) | GitHub Actions deploys main, after the tests, and waits until it is live | Accepted |
-| [0017](0017-record-payments-offline.md) | Payments can be recorded offline, kept on the phone and sent later | Accepted, being built |
+| [0017](0017-record-payments-offline.md) | Payments can be recorded offline, kept on the phone and sent later | Accepted |
 
 ## Template
 

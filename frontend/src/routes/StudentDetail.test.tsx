@@ -250,7 +250,10 @@ describe("StudentDetail correcting a payment", () => {
     expect(await screen.findByText(/including 1 month kept on the phone/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^record november 2026$/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^record october 2026$/i })).toBeNull();
-    // October's tile says what was kept, rather than "not paid yet".
+    // October's tile says it is on its way, not owed; November stays owed.
+    expect(screen.getByRole("button", { name: "October 2026 · paid, waiting to be sent" })).toHaveTextContent("waiting");
+    expect(screen.getByRole("button", { name: "November 2026 · to pay" })).toBeInTheDocument();
+    // Its details say what was kept, rather than "not paid yet".
     await userEvent.click(screen.getByRole("button", { name: /^October 2026/ }));
     expect(screen.getByText(/payment kept on the phone: 200\sDH, paid on nov 14, 2026/i)).toBeInTheDocument();
     expect(screen.queryByText(/not paid yet/i)).toBeNull();

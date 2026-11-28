@@ -8,6 +8,8 @@ import { ChevronRightIcon, SignOutIcon } from "../components/icons";
 import { Avatar } from "../components/people";
 import { lastWarmup, WARMED_EVENT } from "../lib/offlineWarmup";
 import { formatDate, localIso } from "../lib/dates";
+import { useOutbox } from "../lib/outbox";
+import { ConfirmBox } from "../components/ui";
 
 /**
  * Everything set up once and rarely touched: classes, the price grid, language, appearance, and
@@ -16,6 +18,8 @@ import { formatDate, localIso } from "../lib/dates";
 export function Settings() {
   const { t, i18n } = useTranslation();
   const { user, signOut } = useAuth();
+  const waitingCount = useOutbox().filter((e) => user && e.account === user.id && !e.refused).length;
+  const [askingSignOut, setAskingSignOut] = useState(false);
   const { preference, setPreference } = useTheme();
 
   return (
@@ -69,14 +73,25 @@ export function Settings() {
         </div>
       </Group>
 
-      <button
-        type="button"
-        onClick={() => void signOut()}
-        className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-surface font-bold text-bad hover:bg-bad-soft"
-      >
-        <SignOutIcon className="h-5 w-5" />
-        {t("auth.signOut")}
-      </button>
+      {askingSignOut ? (
+        <ConfirmBox
+          messages={[t("outbox.signOutAsk", { count: waitingCount }), t("outbox.signOutQuestion")]}
+          confirmLabel={t("outbox.signOutYes")}
+          onConfirm={() => void signOut()}
+          onCancel={() => setAskingSignOut(false)}
+        />
+      ) : (
+        <button
+          type="button"
+          // Payments waiting on the phone stay there, tagged with this account, and go once it
+          // signs in again (decision 0017): worth a question, not a refusal.
+          onClick={() => (waitingCount > 0 ? setAskingSignOut(true) : void signOut())}
+          className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-surface font-bold text-bad hover:bg-bad-soft"
+        >
+          <SignOutIcon className="h-5 w-5" />
+          {t("auth.signOut")}
+        </button>
+      )}
     </div>
   );
 }

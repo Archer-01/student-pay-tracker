@@ -12,6 +12,7 @@ import { StudentRow, StudentRows } from "../components/StudentRow";
 import { CheckIcon, ChevronRightIcon, PlusIcon } from "../components/icons";
 import { Figure } from "../components/report";
 import { OutboxSummary } from "../components/OutboxSummary";
+import { useWaitingCounts } from "../lib/outbox";
 
 /**
  * Accueil: this month's money, one button to take a payment, then who to chase, worst first.
@@ -24,6 +25,7 @@ export function Dashboard() {
   const { t } = useTranslation();
   const payments = usePaymentSheet();
   const state = useApi(() => getDashboardSummary({ limit: 100 }), [payments.version]);
+  const waitingCounts = useWaitingCounts();
 
   return (
     <>
@@ -93,6 +95,9 @@ export function Dashboard() {
                     to={`/students/${d.student_id}`}
                     name={d.name}
                     facts={[
+                      // First, so it isn't the part cut off: the figures don't count it yet.
+                      waitingCounts.has(d.student_id) &&
+                        t("outbox.rowWaiting", { count: waitingCounts.get(d.student_id) }),
                       // No lateness here: it pushed the class off a phone's line, and
                       // Ponctualité on the student says it better.
                       d.months_overdue > 0 && t("owed.monthsUnpaid", { count: d.months_overdue }),

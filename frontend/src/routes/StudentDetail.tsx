@@ -154,6 +154,7 @@ export function StudentDetail() {
               <YearTiles
                 detail={detail}
                 ledger={ledger}
+                waiting={waitingMonths}
                 enrolled={enrolled}
                 shownYear={shownYear}
                 onYear={setShownYear}
@@ -393,6 +394,9 @@ const tileStyles: Record<MonthTile["state"], string> = {
   none: "border-transparent bg-transparent text-placeholder",
 };
 
+/** A month whose payment waits on the phone (decision 0017): not owed any more, not recorded yet. */
+const keptStyle = "border-dashed border-brand bg-brand-soft text-brand";
+
 /**
  * The school year as twelve tiles, with arrows to earlier (or prepaid later) years. Opens on the
  * current year; the page holds the year shown, so a link to a month can turn to its year.
@@ -400,6 +404,7 @@ const tileStyles: Record<MonthTile["state"], string> = {
 function YearTiles({
   detail,
   ledger,
+  waiting,
   enrolled,
   shownYear,
   onYear: setYear,
@@ -407,6 +412,7 @@ function YearTiles({
 }: {
   detail: StudentDetailOut;
   ledger: LedgerOut;
+  waiting: Map<string, OutboxEntry>;
   enrolled: boolean;
   shownYear: number | null;
   onYear: (year: number) => void;
@@ -428,6 +434,8 @@ function YearTiles({
     free: detail.price_status === "free",
   });
   const index = years.indexOf(year);
+  // The server's figures still count it owed; the phone knows a payment for it is on its way.
+  const isKept = (tile: MonthTile) => (tile.state === "due" || tile.state === "upcoming") && waiting.has(tile.month);
   const shortMonth = (month: string) =>
     new Intl.DateTimeFormat(i18n.language, { month: "short" })
       .format(new Date(`${month}-01T00:00:00`))
@@ -454,7 +462,13 @@ function YearTiles({
       </div>
       <ol className="grid grid-cols-4 gap-2 sm:grid-cols-6">
         {tiles.map((tile) => (
-          <Tile key={tile.month} tile={tile} shortMonth={shortMonth(tile.month)} onClick={() => onTile(tile)} />
+          <Tile
+            key={tile.month}
+            tile={tile}
+            kept={isKept(tile)}
+            shortMonth={shortMonth(tile.month)}
+            onClick={() => onTile(tile)}
+          />
         ))}
       </ol>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
@@ -464,14 +478,30 @@ function YearTiles({
             {t(`tiles.state.${state}`)}
           </li>
         ))}
+        {tiles.some(isKept) && (
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className={`h-3 w-3 rounded border-2 ${keptStyle}`} />
+            {t("tiles.state.kept")}
+          </li>
+        )}
       </ul>
     </section>
   );
 }
 
-function Tile({ tile, shortMonth, onClick }: { tile: MonthTile; shortMonth: string; onClick: () => void }) {
+function Tile({
+  tile,
+  kept,
+  shortMonth,
+  onClick,
+}: {
+  tile: MonthTile;
+  kept: boolean;
+  shortMonth: string;
+  onClick: () => void;
+}) {
   const { t } = useTranslation();
-  const { flashing, done } = useFlashOnChange(tile.state);
+  const { flashing, done } = useFlashOnChange(kept ? "kept" : tile.state);
   return (
     <li>
       <button
@@ -479,14 +509,16 @@ function Tile({ tile, shortMonth, onClick }: { tile: MonthTile; shortMonth: stri
         disabled={tile.state === "none"}
         onClick={onClick}
         onAnimationEnd={done}
-        aria-label={`${formatMonthTitle(tile.month)} · ${t(`tiles.state.${tile.state}`)}`}
-        className={`flex min-h-16 w-full flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-1 py-2 text-sm font-bold transition-colors active:scale-[0.97] disabled:cursor-default ${tileStyles[tile.state]} ${
+        aria-label={`${formatMonthTitle(tile.month)} · ${t(kept ? "tiles.state.kept" : `tiles.state.${tile.state}`)}`}
+        className={`flex min-h-16 w-full flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-1 py-2 text-sm font-bold transition-colors active:scale-[0.97] disabled:cursor-default ${kept ? keptStyle : tileStyles[tile.state]} ${
           flashing ? "animate-paid-pop" : ""
         }`}
       >
         <span className="capitalize">{shortMonth}</span>
         <span className="text-xs">
-          {tile.state === "late"
+          {kept
+            ? t("tiles.short.kept")
+            : tile.state === "late"
             ? t("tiles.late", { count: tile.entry?.days_late ?? 0 })
             : tile.state === "none"
               ? "\u00a0"

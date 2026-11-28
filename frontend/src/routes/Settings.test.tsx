@@ -8,6 +8,7 @@ import { ThemeProvider } from "../lib/theme";
 import { THEME_STORAGE_KEY } from "../lib/themeContext";
 import { WARMUP_STORAGE_KEY } from "../lib/offlineData";
 import { WARMED_EVENT } from "../lib/offlineWarmup";
+import { queuePayment } from "../lib/outbox";
 
 const teacher = { id: 1, username: "aymen", display_name: "Aymen Haddani" };
 
@@ -32,6 +33,39 @@ function renderSettings(overrides: Partial<AuthContextValue> = {}) {
   );
   return value;
 }
+
+describe("signing out with payments waiting on the phone (decision 0017)", () => {
+  function keep() {
+    queuePayment({
+      key: "a", account: teacher.id, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10",
+      amount: "200", paidDate: "2026-10-20",
+    });
+  }
+
+  it("asks first, saying they stay on the phone, and signs out only once confirmed", async () => {
+    keep();
+    const auth = renderSettings();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(screen.getByText(/stays on this phone and will be sent when you sign back in/i)).toBeInTheDocument();
+    expect(screen.getByText("Sign out anyway?")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /no, go back/i }));
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, sign out" }));
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  it("signs out straight away when nothing waits, or only another account's", async () => {
+    queuePayment({
+      key: "b", account: teacher.id + 1, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10",
+      amount: "200", paidDate: "2026-10-20",
+    });
+    const auth = renderSettings();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+});
 
 /** What the teacher would have after a round of `warmOfflineData`. */
 function storeWarmup(at: string) {

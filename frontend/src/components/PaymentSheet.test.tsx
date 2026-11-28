@@ -262,6 +262,21 @@ describe("taking a payment without a connection (decision 0017)", () => {
     expect(endpoints.recordPayment).not.toHaveBeenCalled();
   });
 
+  it("marks in the list who already has a payment waiting on the phone", async () => {
+    kept("a"); // Amina, student 13
+    act(() => reportOffline());
+    vi.spyOn(endpoints, "listStudents").mockResolvedValue([student] as never);
+    renderWithProviders(
+      <SignedIn>
+        <PaymentSheetProvider>
+          <OpenPicker />
+        </PaymentSheetProvider>
+      </SignedIn>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Pick someone" }));
+    expect(await screen.findByRole("button", { name: /Amina Benali.*Payment waiting to be sent/ })).toBeInTheDocument();
+  });
+
   it("searches the stored list of students, so it works offline, without case or accents", async () => {
     const user = userEvent.setup();
     vi.spyOn(endpoints, "listStudents").mockResolvedValue([

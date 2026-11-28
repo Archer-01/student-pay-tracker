@@ -199,6 +199,18 @@ export function useWaitingMonths(studentId: number): Map<string, OutboxEntry> {
   );
 }
 
+/** How many payments wait on the phone for each student, for the signed-in account. */
+export function useWaitingCounts(): Map<number, number> {
+  const entries = useOutbox();
+  const user = useContext(AuthContext)?.user;
+  const counts = new Map<number, number>();
+  if (!user) return counts;
+  for (const e of entries) {
+    if (e.account === user.id && !e.refused) counts.set(e.studentId, (counts.get(e.studentId) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /** For tests: forget what was read, as a fresh page load would. */
 export function resetOutboxForTests(): void {
   snapshot = null;

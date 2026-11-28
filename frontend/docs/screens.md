@@ -55,7 +55,8 @@ Top to bottom:
    (`?month=YYYY-MM`) so a typo is one tap from Modifier;
 7. anything needing attention ("À vérifier", including last month's school share still to hand
    over);
-8. **À relancer** (months unpaid and class only);
+8. **À relancer** (months unpaid and class only; « Paiement en attente d'envoi » first when one
+   waits on the phone for that student);
 9. **Cette semaine**: the unpaid dues of the next seven days, soonest first, said as
    "aujourd'hui", "demain" or the day (hidden when empty);
 10. the link to former students who left owing.
@@ -113,7 +114,8 @@ sheet says why: deleted, it would be recorded again once the phone sends it (dec
 Nor is paying that month again: an unpaid month's tile shows the payment kept (amount, date) in
 place of « Pas encore payé », and the status card at the top, whose figures are the server's,
 adds « Dont N mois gardés sur le téléphone » and offers the first month that is really still to
-pay, or no button when there is none.
+pay, or no button when there is none. Its tile reads « en attente » (tinted, dashed edge) rather
+than « à payer », with its own entry in the legend.
 
 **Ponctualité** (one row in Détails, and a chip on the students list, latest payers first): the
 server's `average_days_late` over the student's last six payments, read as À l'heure (0–2 days),
@@ -160,7 +162,8 @@ the share is 0 %.
 ## Réglages
 
 Classes and packs (`/settings/classes`, `/settings/packs`), language, appearance, **Hors ligne**
-(when the last full offline copy was made) and sign-out.
+(when the last full offline copy was made) and sign-out, which asks first while payments wait on
+the phone (they stay there and go once that account signs in again).
 
 **A pack is one name at one level**, listed and edited on its own (`routes/PacksList.tsx`).
 There is no grouping of packs across levels any more: the teacher names each pack for its level

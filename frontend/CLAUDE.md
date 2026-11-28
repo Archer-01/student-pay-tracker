@@ -173,7 +173,12 @@ the phone and sent later (decision 0017, below).
   recorded payment can't be corrected or deleted while one waits (deleted, it would be recorded
   again). A refused one holds nothing, so it can be typed again while its card still shows it.
   Waiting payments are never added into the server's figures. Accueil shows them even when it
-  has nothing stored itself.
+  has nothing stored itself. Where a screen shows the server's view of a student, it also says
+  what waits (`useWaitingMonths`, `useWaitingCounts`): the month tile reads « en attente », the
+  status card « Dont N mois gardés », and « À relancer » and the picker say « Paiement en attente
+  d'envoi ».
+- **Signing out** with payments waiting asks first (Réglages): they stay on the phone, tagged
+  with the account, and go once it signs in again. Asked, not refused: nothing is lost.
 - Everything else that saves stays disabled offline (`useReadOnly()`).
 
 ## Look and feel
