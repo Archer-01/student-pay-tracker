@@ -53,7 +53,12 @@ compare against at the end.
    saying the payment stays on the phone), sign back in as `dev`, online: it is sent.
 9. **A new version.** After the next deploy, open Ardoise once online, close it, go offline,
    reopen: every screen still opens, and a payment can still be taken.
-10. **Days without use.** Leave Ardoise unopened for three or four days, then open it offline:
+10. **Tasks.** Airplane mode on. In À faire, add a task about a student, tick it, and tick
+    another task that was already there. Both read « En attente d'envoi »; the new one can't be
+    opened to edit. Swipe Ardoise away and reopen it (still offline): both still there, ticked.
+    Airplane mode off with the app open: within a minute the label goes, and on a computer the
+    new task exists once, done today, and the other is done today.
+11. **Days without use.** Leave Ardoise unopened for three or four days, then open it offline:
     it still opens on the stored screens, and Réglages still says when the last copy was made.
 
 ## After

@@ -1,19 +1,22 @@
 import { useTranslation } from "react-i18next";
-import type { Task } from "../../api/types";
+import type { ShownTask } from "../../lib/tasks";
 import { formatDate, todayIso } from "../../lib/dates";
 
 type Props = {
-  task: Task;
+  task: ShownTask;
   /** Done as the teacher sees it: ticked at once, before the server answers. */
   done: boolean;
   /** The server refused the last tick: said here, on the task. */
   error?: string;
-  /** Offline (until tasks can be kept on the phone): nothing can be ticked or edited. */
+  /**
+   * Offline, or created here and not sent yet: it can be ticked (kept on the phone, decision
+   * 0018), not edited or deleted.
+   */
   readOnly: boolean;
   /** On a student's page, that student goes without saying: only the others are named. */
   hideStudentId?: number;
-  onToggle: (task: Task) => void;
-  onEdit: (task: Task) => void;
+  onToggle: (task: ShownTask) => void;
+  onEdit: (task: ShownTask) => void;
 };
 
 /**
@@ -33,10 +36,16 @@ export function TaskRow({ task, done: isDone, error, readOnly, hideStudentId, on
       </span>
       {(who !== "" || isDone) && (
         <span className="block text-sm text-muted">
-          {[who, isDone && t("tasks.doneOn", { date: formatDate(task.done_on ?? todayIso()) })]
-            .filter(Boolean)
-            .join(" · ")}
+          {who}
+          {who !== "" && isDone && " · "}
+          {isDone && (
+            <span className="whitespace-nowrap">{t("tasks.doneOn", { date: formatDate(task.done_on ?? todayIso()) })}</span>
+          )}
         </span>
+      )}
+      {/* On its own line, in the brand colour like a waiting payment: what isn't sent stands out. */}
+      {task.waiting && (
+        <span className="block text-sm font-bold text-brand">{t(task.keptKey ? "tasks.waitingKept" : "tasks.waiting")}</span>
       )}
       {error && <span className="block text-sm font-bold text-bad">{error}</span>}
     </>
@@ -48,13 +57,12 @@ export function TaskRow({ task, done: isDone, error, readOnly, hideStudentId, on
         <input
           type="checkbox"
           checked={isDone}
-          disabled={readOnly}
           onChange={() => onToggle(task)}
           aria-label={t(isDone ? "tasks.untick" : "tasks.tick", { text: task.text })}
-          className="h-5 w-5 accent-brand disabled:cursor-not-allowed"
+          className="h-5 w-5 accent-brand"
         />
       </label>
-      {readOnly ? (
+      {readOnly || task.keptKey ? (
         <div className="min-w-0 flex-1 py-2.5">{body}</div>
       ) : (
         <button

@@ -6,7 +6,7 @@ import { useTheme, type ThemePreference } from "../lib/themeContext";
 import { SUPPORTED_LOCALES, type Locale } from "../i18n";
 import { ChevronRightIcon, SignOutIcon } from "../components/icons";
 import { Avatar } from "../components/people";
-import { useOutbox } from "../lib/outbox";
+import { useOutboxAll } from "../lib/outbox";
 import { ConfirmBox } from "../components/ui";
 import { OfflineHealth } from "../components/OfflineHealth";
 
@@ -17,7 +17,9 @@ import { OfflineHealth } from "../components/OfflineHealth";
 export function Settings() {
   const { t, i18n } = useTranslation();
   const { user, signOut } = useAuth();
-  const waitingCount = useOutbox().filter((e) => user && e.account === user.id && !e.refused).length;
+  const waiting = useOutboxAll().filter((e) => user && e.account === user.id && !e.refused);
+  const waitingPayments = waiting.filter((e) => e.kind === "payment").length;
+  const waitingCount = waiting.length;
   const [askingSignOut, setAskingSignOut] = useState(false);
   const { preference, setPreference } = useTheme();
 
@@ -74,7 +76,11 @@ export function Settings() {
 
       {askingSignOut ? (
         <ConfirmBox
-          messages={[t("outbox.signOutAsk", { count: waitingCount }), t("outbox.signOutQuestion")]}
+          messages={[
+            waitingPayments > 0 && t("outbox.signOutAsk", { count: waitingPayments }),
+            waitingCount > waitingPayments && t("outbox.signOutAskTasks", { count: waitingCount - waitingPayments }),
+            t("outbox.signOutQuestion"),
+          ].filter((m): m is string => Boolean(m))}
           confirmLabel={t("outbox.signOutYes")}
           onConfirm={() => void signOut()}
           onCancel={() => setAskingSignOut(false)}
@@ -82,8 +88,8 @@ export function Settings() {
       ) : (
         <button
           type="button"
-          // Payments waiting on the phone stay there, tagged with this account, and go once it
-          // signs in again (decision 0017): worth a question, not a refusal.
+          // Payments, tasks and ticks waiting on the phone stay there, tagged with this account,
+          // and go once it signs in again (decisions 0017, 0018): worth a question, not a refusal.
           onClick={() => (waitingCount > 0 ? setAskingSignOut(true) : void signOut())}
           className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-surface font-bold text-bad hover:bg-bad-soft"
         >

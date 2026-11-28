@@ -5,7 +5,17 @@ import { renderWithProviders } from "../test/render";
 import * as endpoints from "../api/endpoints";
 import { reportOffline } from "../lib/connectivity";
 import { ApiError } from "../api/client";
+import { markRefused, OUTBOX_KEY, queueTask, queueTick, removeEntry } from "../lib/outbox";
+import { SignedIn } from "../test/auth";
 import { Tasks } from "./Tasks";
+
+const stored = () => JSON.parse(localStorage.getItem(OUTBOX_KEY) ?? "[]");
+const renderSignedIn = () =>
+  renderWithProviders(
+    <SignedIn>
+      <Tasks />
+    </SignedIn>,
+  );
 
 const today = (() => {
   const now = new Date();
@@ -88,7 +98,11 @@ describe("Tasks", () => {
     // Picked by mistake: taken off again.
     await userEvent.click(dialog().getByRole("button", { name: "Remove Amina Benali" }));
     await userEvent.click(dialog().getByRole("button", { name: "Add task" }));
-    expect(endpoints.createTask).toHaveBeenCalledWith({ text: "Vérifier les paiements", student_ids: [15] });
+    expect(endpoints.createTask).toHaveBeenCalledWith({
+      text: "Vérifier les paiements",
+      student_ids: [15],
+      idempotency_key: expect.any(String),
+    });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -115,7 +129,7 @@ describe("Tasks", () => {
     await userEvent.type(search, "karim");
     await dialog().findByRole("button", { name: /Karim Bennis/ });
     await userEvent.click(dialog().getByRole("button", { name: "Add task" }));
-    expect(endpoints.createTask).toHaveBeenCalledWith({ text: "Appeler", student_ids: [14] });
+    expect(endpoints.createTask).toHaveBeenCalledWith(expect.objectContaining({ text: "Appeler", student_ids: [14] }));
   });
 
   it("ticks at once, keeps the task in place to be unticked, and says a refusal on the task", async () => {
@@ -158,12 +172,104 @@ describe("Tasks", () => {
     expect(endpoints.deleteTask).toHaveBeenCalledWith(3);
   });
 
-  it("offline, reads the list but changes nothing (until tasks can be kept on the phone)", async () => {
-    renderWithProviders(<Tasks />);
+  it("offline, edits and deletes nothing, but adds and ticks on the phone (decision 0018)", async () => {
+    renderSignedIn();
     await screen.findByText("Appeler le propriétaire");
     act(() => reportOffline());
-    expect(screen.getByRole("button", { name: "New task" })).toBeDisabled();
-    expect(screen.getByRole("checkbox", { name: "Mark as done: Appeler le propriétaire" })).toBeDisabled();
+    // Editing needs a connection: the text no longer opens the task.
     expect(screen.queryByRole("button", { name: /Appeler le propriétaire/ })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "New task" }));
+    expect(dialog().getByText(/this task will be kept on the phone/)).toBeInTheDocument();
+    await userEvent.type(dialog().getByLabelText("What needs doing"), "Rappeler Karim");
+    await userEvent.click(dialog().getByRole("button", { name: "Add task" }));
+    expect(endpoints.createTask).not.toHaveBeenCalled();
+    // On top, said to be waiting, and not editable until sent.
+    const first = within(openList().getAllByRole("listitem")[0]!);
+    expect(first.getByText("Rappeler Karim")).toBeInTheDocument();
+    expect(first.getByText(/Waiting to be sent/)).toBeInTheDocument();
+    expect(first.queryByRole("button")).toBeNull();
+
+    // Ticking it goes into the task itself; ticking a server task keeps a tick.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Mark as done: Rappeler Karim" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Mark as done: Appeler le propriétaire" }));
+    expect(endpoints.setTaskDone).not.toHaveBeenCalled();
+    expect(stored()).toEqual([
+      expect.objectContaining({ kind: "task", account: 7, text: "Rappeler Karim", doneOn: today, attempted: false }),
+      expect.objectContaining({ kind: "tick", account: 7, taskId: 3, done: true, on: today }),
+    ]);
+  });
+
+  it("shows what waits on the phone after the app is reopened, ticks folded in", async () => {
+    queueTask({ key: "k1", account: 7, text: "Rappeler Karim", students: [], doneOn: null });
+    queueTick({ account: 7, taskId: 1, text: "Demander le bon numéro", done: false, on: today });
+    queueTick({ account: 8, taskId: 3, text: "Appeler le propriétaire", done: true, on: today }); // another account's
+    renderSignedIn();
+    await screen.findByText("Appeler le propriétaire");
+    expect(openList().getByText("Rappeler Karim")).toBeInTheDocument();
+    // Unticked on the phone: back in the list to do, waiting to be sent.
+    expect(screen.getByRole("checkbox", { name: "Mark as done: Demander le bon numéro" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Mark as done: Appeler le propriétaire" })).not.toBeChecked();
+  });
+
+  it("keeps a task the server couldn't be reached for, with the key it was sent with", async () => {
+    vi.mocked(endpoints.createTask).mockRejectedValueOnce(new ApiError(0, "Network error"));
+    renderSignedIn();
+    await userEvent.click(await screen.findByRole("button", { name: "New task" }));
+    await userEvent.type(dialog().getByLabelText("What needs doing"), "Rappeler Karim");
+    await userEvent.click(dialog().getByRole("button", { name: "Add task" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const sentKey = vi.mocked(endpoints.createTask).mock.calls[0]![0].idempotency_key;
+    expect(vi.mocked(endpoints.createTask).mock.calls[0]![0].account_id).toBe(7);
+    expect(stored()).toEqual([expect.objectContaining({ kind: "task", key: sentKey, attempted: true })]);
+  });
+
+  it("keeps a tick the server couldn't be reached for, and still says a real refusal on the task", async () => {
+    vi.mocked(endpoints.setTaskDone).mockRejectedValueOnce(new ApiError(503, "Unavailable"));
+    renderSignedIn();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Mark as done: Appeler le propriétaire" }));
+    await waitFor(() => expect(stored()).toEqual([expect.objectContaining({ kind: "tick", taskId: 3, done: true })]));
+    expect(screen.getByRole("checkbox", { name: "Mark as to do: Appeler le propriétaire" })).toBeChecked();
+  });
+
+  it("never lets a late failure of an older tap override a newer one", async () => {
+    let fail!: (err: unknown) => void;
+    vi.mocked(endpoints.setTaskDone).mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+    renderSignedIn();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Mark as done: Appeler le propriétaire" }));
+    // The signal drops; the teacher unticks: kept on the phone.
+    act(() => reportOffline());
+    await userEvent.click(screen.getByRole("checkbox", { name: "Mark as to do: Appeler le propriétaire" }));
+    await act(async () => fail(new ApiError(0, "Network error")));
+    expect(stored()).toEqual([expect.objectContaining({ kind: "tick", taskId: 3, done: false })]);
+    expect(screen.getByRole("checkbox", { name: "Mark as done: Appeler le propriétaire" })).not.toBeChecked();
+  });
+
+  it("keeps a task that has just been sent on screen until the list is read again", async () => {
+    queueTask({ key: "k1", account: 7, text: "Rappeler Karim", students: [], doneOn: null });
+    let answer!: (value: never) => void;
+    renderSignedIn();
+    await screen.findByText("Rappeler Karim");
+    vi.mocked(endpoints.listTasks).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    act(() => removeEntry("k1")); // sent by the queue
+    expect(screen.getByText("Rappeler Karim")).toBeInTheDocument();
+    await act(async () => answer([task({ id: 9, text: "Rappeler Karim" }), ...tasks] as never));
+    // Now the server's: no longer waiting, and it can be opened.
+    expect(screen.getByRole("button", { name: "Rappeler Karim" })).toBeInTheDocument();
+    expect(screen.queryByText(/Waiting to be sent/)).toBeNull();
+  });
+
+  it("lists what the server refused, with its reason, until checked", async () => {
+    queueTask({ key: "k1", account: 7, text: "Rappeler Karim", students: [], doneOn: null });
+    markRefused("k1", { message: "A student in this task no longer exists." });
+    renderSignedIn();
+    const card = within(await screen.findByRole("region", { name: "1 task not recorded: please check" }));
+    expect(card.getByText("Rappeler Karim")).toBeInTheDocument();
+    expect(card.getByText("A student in this task no longer exists.")).toBeInTheDocument();
+    // Not in the list as if it were waiting.
+    expect(openList().queryByText("Rappeler Karim")).toBeNull();
+    await userEvent.click(card.getByRole("button", { name: "I've checked" }));
+    expect(screen.queryByRole("region", { name: /not recorded/ })).toBeNull();
+    expect(stored()).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import { clearOfflineData } from "./offlineData";
 import {
   OUTBOX_DAMAGED_KEY,
   OUTBOX_KEY,
+  allEntriesOf,
   cancelQueued,
   entriesOf,
   markAttempted,
@@ -13,7 +14,11 @@ import {
   markSent,
   removeEntry,
   queuePayment,
+  queueTask,
+  queueTick,
+  replaceWithTick,
   resendSent,
+  setKeptTaskDone,
   sentOf,
   updateSent,
   resetOutboxForTests,
@@ -232,5 +237,53 @@ describe("the copy follows what is done in the app", () => {
     const stored = JSON.parse(localStorage.getItem("ardoise.outbox.sent")!);
     localStorage.setItem("ardoise.outbox.sent", JSON.stringify([{ ...stored[0], sentAt: "nonsense" }]));
     expect(sentOf(7)).toEqual([]);
+  });
+});
+
+describe("tasks and ticks in the same queue (decision 0018)", () => {
+  const task = (key: string, account = 7) =>
+    queueTask({ key, account, text: "Rappeler Karim", students: [], doneOn: null });
+
+  it("live beside payments: neither kind's writes touch the other", () => {
+    task("t1");
+    keep("p1");
+    queueTick({ account: 7, taskId: 3, text: "Appeler", done: true, on: "2026-11-28" });
+    removeEntry("p1");
+    cancelQueued("nothing");
+    expect(allEntriesOf(7).map((e) => e.kind)).toEqual(["task", "tick"]);
+    expect(entriesOf(7)).toEqual([]); // payment screens see payments only
+    keep("p2");
+    setKeptTaskDone("t1", "2026-11-28");
+    expect(entriesOf(7).map((e) => e.key)).toEqual(["p2"]);
+    resetOutboxForTests(); // a fresh start of the app
+    expect(allEntriesOf(7).map((e) => e.key)).toEqual(["t1", expect.any(String), "p2"]);
+  });
+
+  it("keep only the latest tick of a task, per account", () => {
+    queueTick({ account: 7, taskId: 3, text: "Appeler", done: true, on: "2026-11-27" });
+    queueTick({ account: 8, taskId: 3, text: "Autre", done: true, on: "2026-11-27" });
+    queueTick({ account: 7, taskId: 3, text: "Appeler", done: false, on: "2026-11-28" });
+    expect(allEntriesOf(7)).toEqual([expect.objectContaining({ kind: "tick", done: false, on: "2026-11-28" })]);
+    expect(allEntriesOf(8)).toHaveLength(1);
+  });
+
+  it("fold a tick into a task not sent yet, and say when it has just gone", () => {
+    task("t1");
+    expect(setKeptTaskDone("t1", "2026-11-28")).toBe(true);
+    expect(allEntriesOf(7)[0]).toMatchObject({ doneOn: "2026-11-28" });
+    removeEntry("t1");
+    expect(setKeptTaskDone("t1", null)).toBe(false);
+    expect(allEntriesOf(7)).toEqual([]);
+  });
+
+  it("turn a task into a tick for the id the server gave, in its place", () => {
+    task("t1");
+    keep("p1");
+    setKeptTaskDone("t1", "2026-11-28");
+    const tick = replaceWithTick("t1", 40);
+    expect(allEntriesOf(7)).toEqual([
+      expect.objectContaining({ kind: "tick", key: tick, taskId: 40, done: true, on: "2026-11-28", text: "Rappeler Karim" }),
+      expect.objectContaining({ key: "p1" }),
+    ]);
   });
 });

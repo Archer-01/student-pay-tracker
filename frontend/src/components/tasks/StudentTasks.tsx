@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listTasks } from "../../api/endpoints";
-import type { Task } from "../../api/types";
-import { useApi } from "../../lib/useApi";
 import { useReadOnly } from "../../lib/connectivity";
-import { tasksOf } from "../../lib/tasks";
+import { newestFirst, rowKey, tasksOf, type ShownTask } from "../../lib/tasks";
+import { useTaskList } from "../../lib/useTaskList";
 import { useTaskTicks } from "../../lib/useTaskTicks";
 import { PlusIcon } from "../icons";
 import { TaskRow } from "./TaskRow";
@@ -12,19 +10,17 @@ import { TaskSheet } from "./TaskSheet";
 
 /**
  * A student's page: the tasks about them still to do (alone or with others), and adding one with
- * them already picked. The whole list is read and filtered here, so it works offline too. With
+ * them already picked (offline too: kept on the phone). The whole list is read and filtered here,
+ * so it reads offline too. With
  * none, only a quiet « + Ajouter une tâche », like the note's.
  */
 export function StudentTasks({ studentId, studentName }: { studentId: number; studentName: string }) {
   const { t } = useTranslation();
-  const state = useApi(() => listTasks(), []);
+  const { state, tasks: shown } = useTaskList();
   const readOnly = useReadOnly();
-  const [sheet, setSheet] = useState<{ task?: Task } | null>(null);
+  const [sheet, setSheet] = useState<{ task?: ShownTask } | null>(null);
   const ticks = useTaskTicks(state.reload);
-  const tasks =
-    state.status === "success"
-      ? tasksOf(state.data, studentId).filter(ticks.stillListed).sort((a, b) => b.id - a.id)
-      : [];
+  const tasks = shown ? tasksOf(shown, studentId).filter(ticks.stillListed).sort(newestFirst) : [];
 
   const sheetView = sheet && (
     <TaskSheet
@@ -39,7 +35,6 @@ export function StudentTasks({ studentId, studentName }: { studentId: number; st
   );
 
   if (tasks.length === 0) {
-    if (readOnly) return null;
     return (
       <>
         <button
@@ -61,21 +56,19 @@ export function StudentTasks({ studentId, studentName }: { studentId: number; st
         <h2 id="student-tasks" className="text-lg font-bold">
           {t("tasks.title")}
         </h2>
-        {!readOnly && (
-          <button
-            type="button"
-            onClick={() => setSheet({})}
-            className="-mr-2 flex min-h-11 items-center gap-1 rounded-xl px-2 font-bold text-brand hover:bg-brand-soft"
-          >
-            <PlusIcon className="h-5 w-5" />
-            {t("tasks.addShort")}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setSheet({})}
+          className="-mr-2 flex min-h-11 items-center gap-1 rounded-xl px-2 font-bold text-brand hover:bg-brand-soft"
+        >
+          <PlusIcon className="h-5 w-5" />
+          {t("tasks.addShort")}
+        </button>
       </div>
       <ul aria-label={t("tasks.title")} className="divide-y divide-line rounded-2xl border border-line bg-surface">
         {tasks.map((task) => (
           <TaskRow
-            key={task.id}
+            key={rowKey(task)}
             task={task}
             done={ticks.isDone(task)}
             error={ticks.errorFor(task)}

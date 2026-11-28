@@ -22,6 +22,14 @@ export type AuthContextValue = {
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * The signed-in account's id, or null. Optional, unlike `useAuth`: a screen rendered on its own
+ * (tests) still works online, and only keeping something on the phone needs the account.
+ */
+export function useAccount(): number | null {
+  return useContext(AuthContext)?.user?.id ?? null;
+}
+
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within an AuthProvider");

@@ -554,6 +554,6 @@ describe("StudentDetail, the student's tasks", () => {
     expect(sheet.getByRole("button", { name: "Remove Fatima Zahra" })).toBeInTheDocument();
     await userEvent.type(sheet.getByLabelText("What needs doing"), "Demander le bon numéro");
     await userEvent.click(sheet.getByRole("button", { name: "Add task" }));
-    expect(create).toHaveBeenCalledWith({ text: "Demander le bon numéro", student_ids: [5] });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ text: "Demander le bon numéro", student_ids: [5] }));
   });
 });

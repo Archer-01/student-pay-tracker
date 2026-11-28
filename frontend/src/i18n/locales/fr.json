@@ -543,7 +543,11 @@
       "weekday": "En attente depuis {{day}}.",
       "date": "En attente depuis le {{date}}.",
       "openOnline": "Ouvrez Ardoise avec du réseau pour les envoyer."
-    }
+    },
+    "taskRefusedToast_one": "Une tâche en attente n'a pas pu être enregistrée : voir À faire",
+    "taskRefusedToast_other": "{{count}} tâches en attente n'ont pas pu être enregistrées : voir À faire",
+    "signOutAskTasks_one": "Un changement dans vos tâches n'a pas encore été envoyé. Il reste sur ce téléphone et sera envoyé quand vous vous reconnecterez à ce compte.",
+    "signOutAskTasks_other": "{{count}} changements dans vos tâches n'ont pas encore été envoyés. Ils restent sur ce téléphone et seront envoyés quand vous vous reconnecterez à ce compte."
   },
   "tasks": {
     "title": "À faire",
@@ -578,7 +582,19 @@
     },
     "noStudentFound": "Aucun élève trouvé.",
     "addForStudent": "Ajouter une tâche",
-    "with": "avec {{names}}"
+    "with": "avec {{names}}",
+    "waiting": "En attente d'envoi",
+    "formOffline": "Hors ligne : cette tâche sera gardée sur le téléphone et envoyée plus tard.",
+    "notKept": "La tâche n'a pas pu être gardée sur le téléphone. Notez-la ailleurs et réessayez plus tard.",
+    "sentMeanwhile": "Cette tâche vient d'être envoyée : touchez à nouveau la case.",
+    "refusedTitle_one": "{{count}} tâche non enregistrée, à vérifier",
+    "refusedTitle_other": "{{count}} tâches non enregistrées, à vérifier",
+    "refusedCreate": "Ajoutée sur le téléphone",
+    "refusedTick": "Cochée sur le téléphone",
+    "refusedUntick": "Décochée sur le téléphone",
+    "tickNotKept": "Ce changement n'a pas pu être gardé sur le téléphone. Réessayez plus tard.",
+    "kept": "Tâche gardée sur le téléphone",
+    "waitingKept": "En attente d'envoi, modifiable une fois envoyée"
   },
   "health": {
     "installed": "Installée sur l'écran d'accueil",

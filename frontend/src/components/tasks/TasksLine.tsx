@@ -1,15 +1,15 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { listTasks } from "../../api/endpoints";
-import { useApi } from "../../lib/useApi";
 import { toDo } from "../../lib/tasks";
+import { useTaskList } from "../../lib/useTaskList";
 import { ChevronRightIcon, TasksIcon } from "../icons";
 
 /** Accueil's word on the to-do list: how many tasks are left, one tap from the tab. Quiet when none. */
 export function TasksLine() {
   const { t } = useTranslation();
-  const state = useApi(() => listTasks(), []);
-  const count = state.status === "success" ? toDo(state.data).length : 0;
+  // Tasks added or ticked on the phone count already: the teacher sees what they did.
+  const { tasks } = useTaskList();
+  const count = tasks ? toDo(tasks).length : 0;
   if (count === 0) return null;
   return (
     <Link

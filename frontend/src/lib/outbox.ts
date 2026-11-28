@@ -57,8 +57,57 @@ export type OutboxEntry = {
   refused?: { message: string; code?: string };
 };
 
+/**
+ * A task created on the phone (decision 0018), `kind: "task", v: 1`: what was typed, who it is
+ * about, and the done state the teacher wants (every tick on it is folded in here). Sent as a
+ * create with its key; if the server answers with another done state (a resend of a create
+ * already stored), the entry becomes a `tick` for the id the server gave.
+ */
+export type TaskEntry = {
+  kind: "task";
+  v: 1;
+  key: string;
+  account: number;
+  text: string;
+  students: { id: number; full_name: string }[];
+  /** `YYYY-MM-DD` it was ticked on the phone, or null while to do. */
+  doneOn: string | null;
+  /**
+   * Ticked or unticked on the phone after a sending was tried: the server may hold the task as
+   * first sent, so a different done state in its answer is the phone's to send as a tick.
+   * Absent (false) otherwise: a difference then comes from another device, and is left alone.
+   */
+  changedAfterTry?: boolean;
+  queuedAt: string;
+  attempted: boolean;
+  refused?: { message: string; code?: string };
+};
+
+/**
+ * A tick of a task the server already has, `kind: "tick", v: 1`: done (on the phone's day) or not.
+ * Only the latest per task is kept: sent twice it changes nothing more, and the last one wins.
+ */
+export type TickEntry = {
+  kind: "tick";
+  v: 1;
+  key: string;
+  account: number;
+  taskId: number;
+  /** For the list of what couldn't be sent: the tick itself has no text. */
+  text: string;
+  done: boolean;
+  on: string;
+  queuedAt: string;
+  attempted: boolean;
+  refused?: { message: string; code?: string };
+};
+
+/** Everything the queue can hold: payments, tasks created here, ticks. */
+export type KeptEntry = OutboxEntry | TaskEntry | TickEntry;
+
 const listeners = new Set<() => void>();
 let snapshot: OutboxEntry[] | null = null;
+let allSnapshot: KeptEntry[] | null = null;
 
 /**
  * A payment as this version knows it: `kind: "payment", v: 1`, or the first entries, written
@@ -76,6 +125,30 @@ function asPayment(raw: unknown): OutboxEntry | null {
 
 /** The stored list can't be read and couldn't be set aside: nothing may be written over it. */
 class OutboxBlocked extends Error {}
+
+function asTask(raw: unknown): TaskEntry | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as Record<string, unknown>;
+  if (e.kind !== "task" || e.v !== 1) return null;
+  if (typeof e.key !== "string" || typeof e.account !== "number" || typeof e.text !== "string") return null;
+  if (!Array.isArray(e.students) || typeof e.queuedAt !== "string") return null;
+  if (e.doneOn !== null && typeof e.doneOn !== "string") return null;
+  return { ...(e as unknown as TaskEntry), attempted: e.attempted === true };
+}
+
+function asTick(raw: unknown): TickEntry | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as Record<string, unknown>;
+  if (e.kind !== "tick" || e.v !== 1) return null;
+  if (typeof e.key !== "string" || typeof e.account !== "number" || typeof e.taskId !== "number") return null;
+  if (typeof e.done !== "boolean" || typeof e.on !== "string" || typeof e.queuedAt !== "string") return null;
+  return { ...(e as unknown as TickEntry), text: typeof e.text === "string" ? e.text : "", attempted: e.attempted === true };
+}
+
+/** Any entry this version knows, of any kind. */
+function asKept(raw: unknown): KeptEntry | null {
+  return asPayment(raw) ?? asTask(raw) ?? asTick(raw);
+}
 
 /**
  * Everything storage holds now, as stored, whatever this tab last saw: entries this version
@@ -147,20 +220,34 @@ function fresh(): OutboxEntry[] {
     .filter((e): e is OutboxEntry => e !== null);
 }
 
+/** Every entry of every kind this version knows, as storage holds them now. */
+function freshAll(): KeptEntry[] {
+  return stored()
+    .entries.map(asKept)
+    .filter((e): e is KeptEntry => e !== null);
+}
+
 /** For rendering: the same array until something changes, as React needs. */
 function read(): OutboxEntry[] {
   snapshot ??= fresh();
   return snapshot;
 }
 
+function readAll(): KeptEntry[] {
+  allSnapshot ??= freshAll();
+  return allSnapshot;
+}
+
 /** Throws when storage is blocked or full: the caller must not say the payment is kept. */
 function write(next: unknown[]): void {
   localStorage.setItem(OUTBOX_KEY, JSON.stringify(next));
   snapshot = next.map(asPayment).filter((e): e is OutboxEntry => e !== null);
+  allSnapshot = next.map(asKept).filter((e): e is KeptEntry => e !== null);
   listeners.forEach((listener) => listener());
 }
 
-const keyOf = (raw: unknown) => asPayment(raw)?.key;
+/** The key of any entry this version knows (keys are UUIDs: no two kinds share one). */
+const keyOf = (raw: unknown) => asKept(raw)?.key;
 
 /**
  * Every payment, every account's, as storage holds them now: only for code that filters by
@@ -190,8 +277,72 @@ export function queuePayment(
   return kept;
 }
 
-function update(key: string, change: (e: OutboxEntry) => OutboxEntry): void {
-  write(writable().map((raw) => (keyOf(raw) === key ? change(asPayment(raw)!) : raw)));
+function update(key: string, change: <E extends KeptEntry>(e: E) => E): void {
+  write(writable().map((raw) => (keyOf(raw) === key ? change(asKept(raw)!) : raw)));
+}
+
+/**
+ * One account's entries of every kind, in the order they were kept: what the sender goes
+ * through. Payment screens read payments only (`entriesOf`, `useOutbox`).
+ */
+export function allEntriesOf(account: number): KeptEntry[] {
+  return freshAll().filter((e) => e.account === account);
+}
+
+/** Keep a task created on the phone (decision 0018). Throws if it couldn't be stored. */
+export function queueTask(
+  entry: Omit<TaskEntry, "queuedAt" | "attempted" | "kind" | "v">,
+  { attempted = false, now = new Date() }: { attempted?: boolean; now?: Date } = {},
+): TaskEntry {
+  const kept: TaskEntry = { kind: "task", v: 1, ...entry, queuedAt: now.toISOString(), attempted };
+  write([...writable(), kept]);
+  askToKeepStorage();
+  return kept;
+}
+
+/**
+ * Keep a tick of a task the server has. Any earlier tick of the same task by the same account is
+ * replaced: only the latest counts. Throws if it couldn't be stored.
+ */
+export function queueTick(
+  tick: { account: number; taskId: number; text: string; done: boolean; on: string },
+  now = new Date(),
+): TickEntry {
+  const kept: TickEntry = { kind: "tick", v: 1, key: newPaymentKey(), ...tick, queuedAt: now.toISOString(), attempted: false };
+  const others = writable().filter((raw) => {
+    const e = asTick(raw);
+    return !(e && e.account === tick.account && e.taskId === tick.taskId);
+  });
+  write([...others, kept]);
+  askToKeepStorage();
+  return kept;
+}
+
+/**
+ * A tick of a task created here and not sent yet: folded into it, whether tried or not. False
+ * when it has just been sent (the screen hasn't caught up): tick it again once it shows.
+ */
+export function setKeptTaskDone(key: string, doneOn: string | null): boolean {
+  if (!writable().some((raw) => asTask(raw)?.key === key)) return false;
+  update(key, (e) => ({ ...e, doneOn, ...(e.attempted ? { changedAfterTry: true } : {}) }));
+  return true;
+}
+
+/**
+ * A task created here, accepted by the server with another done state than the teacher's (a
+ * resend of a create stored before the tick): in one write, the task becomes a tick for the id
+ * the server gave, sent next. Returns the tick's key.
+ */
+export function replaceWithTick(key: string, taskId: number): string | null {
+  const entry = asTask(writable().find((raw) => keyOf(raw) === key));
+  if (!entry) return null;
+  const tick: TickEntry = {
+    kind: "tick", v: 1, key: newPaymentKey(), account: entry.account, taskId, text: entry.text,
+    done: entry.doneOn !== null, on: entry.doneOn ?? entry.queuedAt.slice(0, 10),
+    queuedAt: entry.queuedAt, attempted: false,
+  };
+  write(writable().map((raw) => (keyOf(raw) === key ? tick : raw)));
+  return tick.key;
 }
 
 export function markAttempted(key: string): void {
@@ -381,6 +532,7 @@ function askToKeepStorage(): void {
 function onStorage(event: StorageEvent): void {
   if (event.key !== OUTBOX_KEY && event.key !== OUTBOX_SENT_KEY && event.key !== null) return;
   snapshot = null;
+  allSnapshot = null;
   listeners.forEach((listener) => listener());
 }
 
@@ -393,9 +545,14 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** Every entry, re-rendering when one is added, sent, refused or removed. */
+/** Every payment, re-rendering when one is added, sent, refused or removed. */
 export function useOutbox(): OutboxEntry[] {
   return useSyncExternalStore(subscribe, read);
+}
+
+/** Every entry of every kind (tasks and ticks too), re-rendering on any change. */
+export function useOutboxAll(): KeptEntry[] {
+  return useSyncExternalStore(subscribe, readAll);
 }
 
 /**
@@ -433,4 +590,5 @@ export function useWaitingCounts(): Map<number, number> {
 /** For tests: forget what was read, as a fresh page load would. */
 export function resetOutboxForTests(): void {
   snapshot = null;
+  allSnapshot = null;
 }

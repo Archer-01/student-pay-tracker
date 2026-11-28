@@ -1,15 +1,29 @@
 import { ApiError } from "../api/client";
-import { recordPayment } from "../api/endpoints";
+import { createTask, recordPayment, setTaskDone } from "../api/endpoints";
 import i18n from "../i18n";
 import { resolveErrorMessage } from "./errors";
-import { entriesOf, isHeldHere, markAttempted, markRefused, markSent } from "./outbox";
+import {
+  allEntriesOf,
+  isHeldHere,
+  markAttempted,
+  markRefused,
+  markSent,
+  removeEntry,
+  replaceWithTick,
+  type KeptEntry,
+  type TaskEntry,
+} from "./outbox";
 import { recordSend, type LastSend } from "./offlineHealth";
 
 export type SendResult = {
-  /** Accepted by the server, and gone from the phone. */
+  /** Payments accepted by the server, and gone from the queue. */
   sent: number;
-  /** Refused by the server, and kept apart to be checked. */
+  /** Payments refused by the server, and kept apart to be checked. */
   refused: number;
+  /** Tasks and ticks accepted (decision 0018). Optional: payments-only runs leave it out. */
+  tasksSent?: number;
+  /** Tasks and ticks refused, kept apart in À faire. */
+  tasksRefused?: number;
 };
 
 /**
@@ -32,16 +46,18 @@ export function later(err: unknown): boolean {
   if (!(err instanceof ApiError)) return false;
   // Not Ardoise's answer (a Wi-Fi login page, a proxy): it says nothing about the payment.
   if (!err.fromServer) return true;
-  return [401, 408, 429].includes(err.status) || err.code === "payment_for_another_account";
+  return [401, 408, 429].includes(err.status) || Boolean(err.code?.endsWith("_for_another_account"));
 }
 
 let running: { account: number; result: Promise<SendResult> } | null = null;
 
 /**
- * Refused by the server, but the refusal couldn't be noted (storage full): left alone for the rest
- * of this session, so it doesn't hold up every payment behind it. Still kept on the phone.
+ * Answered by the server, but the answer couldn't be noted on the phone (storage full): a refusal
+ * that couldn't be marked, or an accepted one that couldn't be removed or turned into a tick. Left
+ * alone for the rest of this session, so it doesn't hold up every payment behind it, and sent
+ * again (safely, by its key) next time. Still kept on the phone.
  */
-const refusedUnnoted = new Set<string>();
+const unnoted = new Set<string>();
 
 /**
  * Send this account's waiting payments, oldest first, one at a time. Only an accepted answer
@@ -72,31 +88,83 @@ function stopReason(err: unknown): NonNullable<LastSend["stopped"]> {
   return "server";
 }
 
+/**
+ * Send one entry, by its kind. Resolves when the server accepted it, with what is then to note on
+ * the phone: kept apart, so a phone out of space is told from a refusal.
+ */
+async function sendOne(entry: KeptEntry): Promise<() => void> {
+  // The server refuses any of them if another account is signed in by now (another tab, a sign-in
+  // while this ran): never written into another teacher's file.
+  if (entry.kind === "payment") {
+    await recordPayment(entry.studentId, {
+      paid_date: entry.paidDate,
+      amount: entry.amount,
+      for_month: entry.forMonth,
+      idempotency_key: entry.key,
+      ...(entry.studentCreatedAt ? { student_created_at: entry.studentCreatedAt } : {}),
+      account_id: entry.account,
+    });
+    // Kept 30 more days, in case a server backup is restored (« Renvoyer » in Réglages).
+    return () => markSent(entry.key);
+  }
+  if (entry.kind === "task") {
+    const created = await createTask({
+      text: entry.text,
+      student_ids: entry.students.map((s) => s.id),
+      done_on: entry.doneOn,
+      idempotency_key: entry.key,
+      account_id: entry.account,
+    });
+    return () => {
+      // Ticked or unticked on the phone since a try (a resend of a create comes back as first
+      // stored, decision 0018, and a tick folded in while this was on its way isn't in what was
+      // sent): the teacher's tick then goes on its own, to the id the server gave. Not when only
+      // another device changed it: the phone has nothing to say about that.
+      const now = allEntriesOf(entry.account).find((e): e is TaskEntry => e.kind === "task" && e.key === entry.key);
+      if (now?.changedAfterTry && (created.done_on ?? null) !== now.doneOn) replaceWithTick(entry.key, created.id);
+      else removeEntry(entry.key);
+    };
+  }
+  {
+    try {
+      await setTaskDone(entry.taskId, { done: entry.done, on: entry.on, account_id: entry.account });
+    } catch (err) {
+      // Deleted meanwhile: the tick has nothing left to say.
+      if (!(err instanceof ApiError && err.code === "task_not_found")) throw err;
+    }
+    return () => removeEntry(entry.key);
+  }
+}
+
 async function send(account: number): Promise<SendResult> {
-  const result: SendResult = { sent: 0, refused: 0 };
+  const result = { sent: 0, refused: 0, tasksSent: 0, tasksRefused: 0 };
   let stopped: LastSend["stopped"];
   let tried = false;
-  for (const { key } of entriesOf(account)) {
+  const keys = allEntriesOf(account).map((e) => e.key);
+  for (let i = 0; i < keys.length; i++) {
     // Read again just before it goes: taken back on the phone meanwhile, or refused by another
     // run, it isn't sent. From here on it counts as tried, so it can't be taken back.
-    const entry = entriesOf(account).find((e) => e.key === key);
-    if (!entry || entry.refused || isHeldHere(entry.key) || refusedUnnoted.has(entry.key)) continue;
-    tried = true;
+    const entry = allEntriesOf(account).find((e) => e.key === keys[i]);
+    if (!entry || entry.refused || isHeldHere(entry.key) || unnoted.has(entry.key)) continue;
+    const isPayment = entry.kind === "payment";
+    if (isPayment) tried = true;
     markAttempted(entry.key);
     try {
-      await recordPayment(entry.studentId, {
-        paid_date: entry.paidDate,
-        amount: entry.amount,
-        for_month: entry.forMonth,
-        idempotency_key: entry.key,
-        ...(entry.studentCreatedAt ? { student_created_at: entry.studentCreatedAt } : {}),
-        // The server refuses it if another account is signed in by now (another tab, a sign-in
-        // while this ran): it never lands in another teacher's file.
-        account_id: entry.account,
-      });
-      // Kept 30 more days, in case a server backup is restored (« Renvoyer » in Réglages).
-      markSent(entry.key);
-      result.sent += 1;
+      const note = await sendOne(entry);
+      if (isPayment) result.sent += 1;
+      else result.tasksSent += 1;
+      try {
+        note();
+      } catch {
+        // Accepted, but storage refuses the bookkeeping: skipped for this session rather than
+        // sent (and stopped on) again every minute; its key makes next time's sending harmless.
+        unnoted.add(entry.key);
+        stopped = "other";
+        continue;
+      }
+      // A task that became a tick goes in this same run.
+      const tick = allEntriesOf(account).find((e) => e.kind === "tick" && !keys.includes(e.key));
+      if (tick) keys.push(tick.key);
     } catch (err) {
       if (later(err)) {
         stopped = stopReason(err);
@@ -107,22 +175,31 @@ async function send(account: number): Promise<SendResult> {
       } catch {
         // Storage full or blocked: it can't be marked, so it would be sent (and refused) again
         // every minute. Skipped from now on in this session; it stays kept on the phone.
-        refusedUnnoted.add(entry.key);
+        unnoted.add(entry.key);
         stopped = "other";
         continue;
       }
-      result.refused += 1;
+      if (isPayment) result.refused += 1;
+      else result.tasksRefused += 1;
     }
   }
-  // Only when something was tried: an empty queue says nothing about the last real sending.
-  if (tried) recordSend({ account, at: new Date().toISOString(), ...result, ...(stopped ? { stopped } : {}) });
-  return result;
+  // The health panel's « Dernier envoi » speaks of payments: recorded when one was tried, or when
+  // a task stopped the run with payments waiting behind it.
+  if (tried || (stopped && allEntriesOf(account).some((e) => e.kind === "payment" && !e.refused))) {
+    recordSend({ account, at: new Date().toISOString(), sent: result.sent, refused: result.refused, ...(stopped ? { stopped } : {}) });
+  }
+  return {
+    sent: result.sent,
+    refused: result.refused,
+    ...(result.tasksSent ? { tasksSent: result.tasksSent } : {}),
+    ...(result.tasksRefused ? { tasksRefused: result.tasksRefused } : {}),
+  };
 }
 
 /** For tests: forget a sending still in flight from a test that ended early. */
 export function resetOutboxSenderForTests(): void {
   running = null;
-  refusedUnnoted.clear();
+  unnoted.clear();
 }
 
 /** The server's own sentence when it gave one; a request it couldn't read (422) gets ours. */

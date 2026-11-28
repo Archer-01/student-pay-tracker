@@ -1,6 +1,6 @@
 # 0018. A to-do list: tasks about no student, one or several, kept on the phone offline too
 
-- Status: Accepted, being built (steps 1–2 of 3 done: the server, the screens)
+- Status: Accepted (built in three steps: the server, the screens, offline)
 - Decided: 2026-11-28 · Recorded: 2026-11-28
 
 ## Context
@@ -25,6 +25,11 @@ several, some about none (issue #3). He often notices them in class, where there
   computer ends as the phone's tick when it arrives. Accepted with the developer: it is a
   to-do list.
 - **Done tasks stay**, listed apart with their date, until deleted.
+- **Everything else offline goes through a task** (settled with the developer): offline mode is
+  reading every screen, taking payments and adding or ticking tasks, nothing more. A change that
+  needs a connection (a new student, a departure, a price) is noted as a task in class and done
+  at home. A shortcut « Noter pour plus tard » on those disabled actions is in the backlog
+  (issue #8).
 - **A task is a reminder only**: it never touches payments, drift, prices or groups, and never
   appears on a PDF (those go to parents).
 
@@ -37,13 +42,34 @@ several, some about none (issue #3). He often notices them in class, where there
   stored copy, blank offline until the warmup copied it (the Élèves search lesson).
 - **Due dates:** not asked for yet; easy to add as a nullable column.
 - **Merging concurrent changes:** a to-do list doesn't need it.
+- **Every action offline** (enrolling, departures, prices, corrections): each would need its
+  own kept shape, its own conflict rules and its own drill, for actions Aymen rarely does in
+  class. A task does the job: noted on the spot, done at home.
+- **A second queue for tasks:** one queue (`ardoise.outbox`, new kinds `task` and `tick`) keeps
+  one sender, one order and one set of storage rules (unknown entries untouched, damaged text set
+  aside, writes blocked) that payments already proved.
 
 ## Consequences
 - **A resend comes back as stored, without a tick folded in since.** If a create's answer was
   lost and the teacher ticks (or unticks) the task before it goes again, the server returns the
   task as first stored. The phone must then compare: when the returned `done_on` differs from
   its own, it sends the tick to the returned id (`PUT /tasks/{id}/done`), and only then drops the
-  entry. Never fold a tick into a create that was already tried.
+  entry. A tick on a task still on the phone is folded into its entry even after a try: the
+  compare is made against the entry as it stands once the create is answered, so a tick folded
+  in while the create was on its way is sent too. Only a change made on the phone after a try
+  (`changedAfterTry`) is sent that way: when the answer differs because the task was ticked on
+  another device meanwhile, the phone has nothing to say and leaves it.
+- **On the phone** (`lib/outbox.ts`): a task is `kind: "task", v: 1` (key, account, text, the
+  students with their names, `doneOn`); a tick of a task the server has is `kind: "tick", v: 1`
+  (task id, done, day, and the text for the refused list). Only the latest tick per task and
+  account is kept. A task created here can't be edited or deleted until it is sent. A tick
+  online goes through the queue too when one is already waiting for that task, so an older one
+  never arrives last. A tick for a task deleted meanwhile is dropped quietly (404
+  `task_not_found`); any other refusal is listed in À faire with its reason until « J'ai
+  vérifié ».
+- **A student number reused after a delete is accepted for tasks**: unlike payments (0017,
+  `student_created_at`), a task names the wrong student at worst, which the teacher sees and
+  edits. Students are never deleted in the app anyway.
 - **Task ids are never reused** (`AUTOINCREMENT`): a tick queued for a task deleted meanwhile is
   a 404 `task_not_found`, never a tick on a newer task that took its number.
 - A key reused for a different task returns the first one: only a phone fault can do that, and

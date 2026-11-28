@@ -2,13 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as endpoints from "../api/endpoints";
 import { ApiError } from "../api/client";
 import {
+  allEntriesOf,
   cancelQueued,
   holdWhileSending,
+  markAttempted,
   outboxEntries,
   queuePayment,
+  queueTask,
+  queueTick,
   releaseHold,
   resetOutboxForTests,
   sentOf,
+  setKeptTaskDone,
 } from "./outbox";
 import { sendOutbox } from "./outboxSender";
 import { lastSend } from "./offlineHealth";
@@ -213,5 +218,114 @@ describe("answers that don't come from Ardoise, and a phone out of space", () =>
     // Not sent again (and refused again) every minute.
     await sendOutbox(7);
     expect(endpoints.recordPayment).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("tasks and ticks kept on the phone (decision 0018)", () => {
+  const task = (key: string, doneOn: string | null = null, account = 7) =>
+    queueTask({ key, account, text: "Rappeler Karim", students: [{ id: 14, full_name: "Karim Bennis" }], doneOn });
+  const stored = () => allEntriesOf(7);
+
+  beforeEach(() => {
+    vi.spyOn(endpoints, "createTask").mockImplementation(async (body) => ({ id: 40, done_on: body.done_on ?? null }) as never);
+    vi.spyOn(endpoints, "setTaskDone").mockResolvedValue({} as never);
+  });
+
+  it("are sent even when no payment waits, in the order they were kept, with key and account", async () => {
+    task("t1", "2026-11-28");
+    queueTick({ account: 7, taskId: 3, text: "Appeler", done: true, on: "2026-11-28" });
+    expect(await sendOutbox(7)).toEqual({ sent: 0, refused: 0, tasksSent: 2 });
+    expect(endpoints.createTask).toHaveBeenCalledWith({
+      text: "Rappeler Karim", student_ids: [14], done_on: "2026-11-28", idempotency_key: "t1", account_id: 7,
+    });
+    expect(endpoints.setTaskDone).toHaveBeenCalledWith(3, { done: true, on: "2026-11-28", account_id: 7 });
+    expect(stored()).toEqual([]);
+    // The health panel's « Dernier envoi » speaks of payments only.
+    expect(lastSend(7)).toBeNull();
+  });
+
+  it("send the teacher's tick on its own when a resend comes back as first stored", async () => {
+    task("t1");
+    markAttempted("t1"); // tried, the answer lost
+    setKeptTaskDone("t1", "2026-11-28");
+    vi.mocked(endpoints.createTask).mockResolvedValueOnce({ id: 40, done_on: null } as never);
+    await sendOutbox(7);
+    expect(endpoints.setTaskDone).toHaveBeenCalledWith(40, { done: true, on: "2026-11-28", account_id: 7 });
+    expect(stored()).toEqual([]);
+  });
+
+  it("leave alone a tick made on another device meanwhile: the phone changed nothing", async () => {
+    task("t1");
+    markAttempted("t1"); // tried, the answer lost; then ticked on a computer
+    vi.mocked(endpoints.createTask).mockResolvedValueOnce({ id: 40, done_on: "2026-11-27" } as never);
+    expect(await sendOutbox(7)).toEqual({ sent: 0, refused: 0, tasksSent: 1 });
+    expect(endpoints.setTaskDone).not.toHaveBeenCalled();
+    expect(stored()).toEqual([]);
+  });
+
+  it("never let a create or a tick that doesn't answer hold up the payments behind it", async () => {
+    vi.useFakeTimers();
+    task("t1");
+    keep("p1");
+    // No answer at all: the request is given up (a status 0 ApiError, as the client throws it).
+    vi.mocked(endpoints.createTask).mockImplementationOnce(
+      () => new Promise((_, reject) => setTimeout(() => reject(new ApiError(0, "Timed out")), 15_000)),
+    );
+    const run = sendOutbox(7);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await run).toEqual({ sent: 0, refused: 0 });
+    // Kept, with its key, and the next run sends both.
+    expect(await sendOutbox(7)).toEqual({ sent: 1, refused: 0, tasksSent: 1 });
+    vi.useRealTimers();
+  });
+
+  it("go on with the rest when the phone can't note what the server accepted", async () => {
+    task("t1");
+    keep("p1");
+    markAttempted("t1");
+    setKeptTaskDone("t1", "2026-11-28");
+    vi.mocked(endpoints.createTask).mockResolvedValue({ id: 40, done_on: null } as never);
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key: string, value: string) {
+      if (value.includes('"kind":"tick"')) throw new Error("QuotaExceededError");
+      real.call(this, key, value);
+    });
+    await sendOutbox(7);
+    await sendOutbox(7);
+    // Sent once, skipped afterwards in this session; the payment behind it went.
+    expect(endpoints.createTask).toHaveBeenCalledTimes(1);
+    expect(endpoints.recordPayment).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it("don't lose a tick folded into a task while its create was on its way", async () => {
+    task("t1");
+    vi.mocked(endpoints.createTask).mockImplementationOnce(async () => {
+      setKeptTaskDone("t1", "2026-11-28");
+      return { id: 40, done_on: null } as never;
+    });
+    await sendOutbox(7);
+    expect(endpoints.setTaskDone).toHaveBeenCalledWith(40, { done: true, on: "2026-11-28", account_id: 7 });
+  });
+
+  it("drop a tick for a task deleted meanwhile, and keep a refused task apart", async () => {
+    queueTick({ account: 7, taskId: 3, text: "Appeler", done: true, on: "2026-11-28" });
+    task("t1");
+    vi.mocked(endpoints.setTaskDone).mockRejectedValueOnce(new ApiError(404, "Deleted.", "task_not_found"));
+    vi.mocked(endpoints.createTask).mockRejectedValueOnce(new ApiError(404, "No such student.", "student_not_found"));
+    expect(await sendOutbox(7)).toEqual({ sent: 0, refused: 0, tasksSent: 1, tasksRefused: 1 });
+    expect(stored()).toEqual([expect.objectContaining({ key: "t1", refused: { message: "No such student.", code: "student_not_found" } })]);
+  });
+
+  it("stay kept, with payments, when the server can't be reached", async () => {
+    task("t1");
+    keep("p1");
+    vi.mocked(endpoints.createTask).mockRejectedValueOnce(new ApiError(0, "Network error"));
+    expect(await sendOutbox(7)).toEqual({ sent: 0, refused: 0 });
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+    expect(stored().map((e) => [e.key, e.attempted])).toEqual([
+      ["t1", true],
+      ["p1", false],
+    ]);
   });
 });

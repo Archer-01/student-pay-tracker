@@ -131,11 +131,12 @@ chrome:
   drawing as `components/Logo.tsx`: change them together. `src/installable.test.ts` checks the
   manifest.
 
-## Offline (read only, except taking a payment)
+## Offline (read only, except payments and tasks)
 
 The app opens without a connection and shows the last data the server gave for any screen, with a
-banner saying how old it is. Taking a payment is the one thing that works offline: it is kept on
-the phone and sent later (decision 0017, below).
+banner saying how old it is. Taking a payment, and adding or ticking a task, work offline: kept on
+the phone and sent later (decisions 0017 and 0018, below). Anything else is noted as a task and
+done online; don't add another offline action without a decision record.
 
 - **Service worker**: `sw/service-worker.js`, built into `dist/sw.js` by a plugin in
   `vite.config.ts`, registered in `main.tsx` for production builds only (`vite dev` and tests have
@@ -193,10 +194,12 @@ the phone and sent later (decision 0017, below).
   Ardoise's own answer can refuse one (`ApiError.fromServer`: a JSON body with `detail`): other
   4xx from the server mark it refused with the reason (shown on Accueil, with what was typed,
   until « J'ai vérifié »); no network, 5xx, 401, 408, 429, another account, or a 4xx page that
-  isn't Ardoise's (a Wi-Fi login page) stop there and keep everything. A payment unanswered
-  after 15 s (`WRITE_TIMEOUT_MS`, `recordPayment` only: other writes have no key and would be
-  typed twice) counts as no network. A refusal that can't even be noted (storage full) leaves the
-  payment kept, skipped for the rest of the session so it doesn't block the others. Tried on connectivity turning live, `visibilitychange`, `online`, and every
+  isn't Ardoise's (a Wi-Fi login page) stop there and keep everything. A write the queue sends
+  unanswered after 15 s (`WRITE_TIMEOUT_MS`: `recordPayment`, `createTask`, `setTaskDone`, all
+  safe to send again; other writes have no key and would be typed twice) counts as no network,
+  so nothing hung holds up the payments behind it. An answer that can't even be noted (storage
+  full: a refusal to mark, or an accepted one to remove) leaves the entry kept, skipped for the
+  rest of the session so it doesn't block the others. Tried on connectivity turning live, `visibilitychange`, `online`, and every
   minute while some wait (iOS has no Background Sync). An entry is `attempted` before its first
   sending: from then on it can't be taken back on the phone alone.
 - **Sent payments are kept 30 more days** (`ardoise.outbox.sent`, `markSent`), against a server
@@ -215,11 +218,29 @@ the phone and sent later (decision 0017, below).
   what waits (`useWaitingMonths`, `useWaitingCounts`): the month tile reads « en attente », the
   status card « Dont N mois gardés », and « À relancer » and the picker say « Paiement en attente
   d'envoi ».
-- **Signing out** with payments waiting asks first (Réglages): they stay on the phone, tagged
-  with the account, and go once it signs in again. Asked, not refused: nothing is lost.
-- Everything else that saves stays disabled offline (`useReadOnly()`).
+- **Signing out** with payments or tasks waiting asks first (Réglages): they stay on the phone,
+  tagged with the account, and go once it signs in again. Asked, not refused: nothing is lost.
+- Everything else that saves stays disabled offline (`useReadOnly()`); tasks' editing and
+  deleting too.
 - **Tasks** (decision 0018) are one read, `GET /tasks`, that every screen filters (`lib/tasks.ts`),
-  never a per-student address, so all of them read offline from one copy.
+  never a per-student address, so all of them read offline from one copy. `useTaskList()` reloads
+  it on the payments `version` and folds in what waits on the phone (`withKept`): tasks added
+  here (`keptKey`, not editable until sent) and the latest tick per task.
+- **Tasks and ticks share the payments' queue**: kinds `task` v1 and `tick` v1 in
+  `ardoise.outbox`, same rules (unknown kept untouched, damaged set aside, only a 2xx removes,
+  `later()` keeps). Payment readers (`entriesOf`, `useOutbox`, the sent copy, the health panel's
+  last send) see payments only; the sender and `useOutboxSending` see every kind
+  (`allEntriesOf`, `useOutboxAll`). A create goes with its key and `account_id`; offline or on a
+  `later()` answer it is kept (`attempted` once tried, same key). A tick on a task still kept is
+  folded into it (`setKeptTaskDone`); otherwise kept as a `tick`, replacing an earlier one for
+  that task, and sent through the queue whenever one already waits for it. A tick folded in after a
+  try marks the entry `changedAfterTry`; the sender compares a create's answer with the entry *as
+  it stands then* and, only if the phone changed it and the done state differs, turns it into a
+  tick for the returned id (`replaceWithTick`): a difference made on another device is left
+  alone. Online ticks number their taps, so a late failure of an older tap never keeps a tick
+  over a newer one. A task or tick that leaves the queue stays on screen until the list is read
+  again (`useTaskList`), or it would vanish while payments behind it are sent, and be typed twice. Refused ones are listed in À faire
+  (`RefusedTasks`) until « J'ai vérifié ».
 
 ## Look and feel
 

@@ -243,17 +243,21 @@ export function listTasks() {
   return apiRequest<Task[]>("/tasks");
 }
 
+/** Given up after 15 s without an answer: safe to send again, by its idempotency key. */
 export function createTask(body: TaskCreate) {
-  return apiRequest<Task>("/tasks", { method: "POST", body });
+  return apiRequest<Task>("/tasks", { method: "POST", body, timeoutMs: WRITE_TIMEOUT_MS });
 }
 
 export function updateTask(id: number, body: TaskUpdate) {
   return apiRequest<Task>(`/tasks/${id}`, { method: "PATCH", body });
 }
 
-/** Tick (`done: true`, on the phone's day) or untick. Sending it twice changes nothing more. */
+/**
+ * Tick (`done: true`, on the phone's day) or untick. Sending it twice changes nothing more, so it
+ * is given up after 15 s without an answer, like a payment.
+ */
 export function setTaskDone(id: number, body: TaskDone) {
-  return apiRequest<Task>(`/tasks/${id}/done`, { method: "PUT", body });
+  return apiRequest<Task>(`/tasks/${id}/done`, { method: "PUT", body, timeoutMs: WRITE_TIMEOUT_MS });
 }
 
 export function deleteTask(id: number) {

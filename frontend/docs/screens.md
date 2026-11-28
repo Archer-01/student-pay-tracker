@@ -105,14 +105,20 @@ away below (« Voir les tâches faites (n) »), struck through with the day each
 be unticked. « Nouvelle tâche » and tapping a task open one sheet: the text (500 characters at
 most) and, optionally, students found by typing a name (none, one or several; each taken off
 with its ×); editing also offers « Supprimer la tâche », asked first in the sheet. The whole
-list is one read (`GET /tasks`), filtered on the phone for every screen, so it reads offline;
-adding, ticking and editing need a connection until step 3 of 0018.
+list is one read (`GET /tasks`), filtered on the phone for every screen, so it reads offline.
+
+Offline (or when the server can't be reached), adding and ticking still work: they are kept on
+the phone and sent later (0018), and the task says « En attente d'envoi ». The sheet says so
+first (« Hors ligne : la tâche sera gardée… »). A task added here can't be opened to edit until
+it is sent; editing and deleting need a connection. What the server refused is listed at the
+top, in red (« N tâche(s) non enregistrée(s) : à vérifier »), with the text, what was done on the
+phone and the reason, until « J'ai vérifié ».
 
 ## The student page
 
 An « À faire » section under the note: the tasks still to do about this student (alone or with
-others, naming only the others), and « Ajouter » with the student already picked. Hidden offline
-when there are none.
+others, naming only the others), and « Ajouter » with the student already picked, offline too.
+With none, only « + Ajouter une tâche ».
 
 The school year is twelve tiles, September to August (`src/lib/schoolYear.ts`, with its own
 tests): paid, paid late, owed, away (not owed), not yet due, or nothing expected (before joining,

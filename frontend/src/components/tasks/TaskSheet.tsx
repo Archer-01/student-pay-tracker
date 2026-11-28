@@ -1,8 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useContext, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { createTask, deleteTask, listStudents, updateTask } from "../../api/endpoints";
 import type { Task } from "../../api/types";
 import { useApi } from "../../lib/useApi";
+import { useAccount } from "../../lib/authContext";
+import { useReadOnly } from "../../lib/connectivity";
+import { newPaymentKey, queueTask } from "../../lib/outbox";
+import { later } from "../../lib/outboxSender";
+import { PaymentSheetContext } from "../../lib/paymentSheetContext";
 import { useMutation } from "../../lib/useMutation";
 import { resolveErrorMessage } from "../../lib/errors";
 import { matchesName } from "../../lib/search";
@@ -16,6 +21,9 @@ const SUGGESTIONS = 5;
 
 type Picked = { id: number; full_name: string };
 
+/** The phone couldn't keep a task (storage full or blocked): said as such, not as a server error. */
+class NotKept extends Error {}
+
 type Props = {
   /** The task to edit; none to create one. */
   task?: Task;
@@ -28,6 +36,10 @@ type Props = {
 /**
  * Adding or editing a task: what there is to do, and, if it is about anyone, which students
  * (none, one or several, decision 0018), found by typing a name. Editing also offers deleting.
+ *
+ * A new task is sent with its own key and account. Offline, or when the server can't be reached,
+ * it is kept on the phone and sent later (with the same key: if the first try did arrive, the
+ * server answers with what it has). Editing and deleting need a connection.
  */
 export function TaskSheet({ task, presetStudents = [], onDone, onClose }: Props) {
   const { t } = useTranslation();
@@ -36,9 +48,33 @@ export function TaskSheet({ task, presetStudents = [], onDone, onClose }: Props)
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [askingDelete, setAskingDelete] = useState(false);
-  const save = useMutation(async (studentIds: number[]) => {
-    const body = { text: text.trim(), student_ids: studentIds };
-    return task ? updateTask(task.id, body) : createTask(body);
+  const account = useAccount();
+  const readOnly = useReadOnly();
+  // The app's one toast (optional: the sheet renders on its own in tests).
+  const announce = useContext(PaymentSheetContext)?.changed;
+  const save = useMutation(async (students: Picked[]) => {
+    const body = { text: text.trim(), student_ids: students.map((s) => s.id) };
+    if (task) {
+      await updateTask(task.id, body);
+      return;
+    }
+    const key = newPaymentKey();
+    const keep = (attempted: boolean) => {
+      try {
+        if (account === null) throw new Error("signed out");
+        queueTask({ key, account, text: body.text, students, doneOn: null }, { attempted });
+        announce?.(t("tasks.kept"));
+      } catch {
+        throw new NotKept();
+      }
+    };
+    if (readOnly) return keep(false);
+    try {
+      await createTask({ ...body, idempotency_key: key, ...(account !== null ? { account_id: account } : {}) });
+    } catch (err) {
+      if (!later(err)) throw err;
+      keep(true);
+    }
   });
   const remove = useMutation(deleteTask);
   // The stored list of current students (the same address as the offline copy), searched here.
@@ -61,12 +97,12 @@ export function TaskSheet({ task, presetStudents = [], onDone, onClose }: Props)
     }
     // A name typed that finds one student, but not tapped: picked anyway, rather than silently
     // dropped (the keyboard often hides the suggestion).
-    const typed = matches.length === 1 ? [matches[0]!.id] : [];
+    const typed = matches.length === 1 ? [{ id: matches[0]!.id, full_name: matches[0]!.full_name }] : [];
     try {
-      await save.mutate([...picked.map((s) => s.id), ...typed]);
+      await save.mutate([...picked, ...typed]);
       onDone();
     } catch (err) {
-      setError(resolveErrorMessage(err, t));
+      setError(err instanceof NotKept ? t("tasks.notKept") : resolveErrorMessage(err, t));
     }
   }
 
@@ -149,6 +185,8 @@ export function TaskSheet({ task, presetStudents = [], onDone, onClose }: Props)
             </ul>
           )}
         </fieldset>
+
+        {readOnly && !task && <p className="text-sm text-muted">{t("tasks.formOffline")}</p>}
 
         {askingDelete ? (
           <ConfirmBox

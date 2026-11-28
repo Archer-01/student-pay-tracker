@@ -8,7 +8,7 @@ import { formatMoney } from "../lib/money";
 import { PaymentSheetContext } from "../lib/paymentSheetContext";
 import { connectivity, useConnectivity, useReadOnly } from "../lib/connectivity";
 import { AuthContext } from "../lib/authContext";
-import { cancelQueued, entriesOf, forgetSent, useOutbox, useWaitingCounts } from "../lib/outbox";
+import { allEntriesOf, cancelQueued, forgetSent, useOutboxAll, useWaitingCounts } from "../lib/outbox";
 import { sendOutbox } from "../lib/outboxSender";
 import { resolveErrorMessage } from "../lib/errors";
 import { matchesName } from "../lib/search";
@@ -181,18 +181,19 @@ function useOutboxSending(show: (toast: Omit<Toast, "id" | "leaving">) => void, 
   const user = useContext(AuthContext)?.user;
   const account = user ? user.id : null;
   const live = useConnectivity().mode === "live";
-  const waiting = useOutbox().some((e) => e.account === account && !e.refused);
+  // Payments, and tasks and ticks kept on the phone (decision 0018).
+  const waiting = useOutboxAll().some((e) => e.account === account && !e.refused);
 
   const flush = useCallback(async () => {
-    if (account === null || !entriesOf(account).some((e) => !e.refused)) return;
-    const { sent, refused } = await sendOutbox(account);
-    if (sent === 0 && refused === 0) return;
+    if (account === null || !allEntriesOf(account).some((e) => !e.refused)) return;
+    const { sent, refused, tasksSent = 0, tasksRefused = 0 } = await sendOutbox(account);
+    if (sent + refused + tasksSent + tasksRefused === 0) return;
+    // Every screen reloads, tasks' included: what was sent leaves the queue first.
     setVersion((v) => v + 1);
-    show(
-      refused > 0
-        ? { message: t("outbox.refusedToast", { count: refused }), failed: true }
-        : { message: t("outbox.sent", { count: sent }) },
-    );
+    // Tasks go quietly; only a payment sent, or anything refused, is worth a word.
+    if (refused > 0) show({ message: t("outbox.refusedToast", { count: refused }), failed: true });
+    else if (tasksRefused > 0) show({ message: t("outbox.taskRefusedToast", { count: tasksRefused }), failed: true });
+    else if (sent > 0) show({ message: t("outbox.sent", { count: sent }) });
   }, [account, setVersion, show, t]);
 
   // On opening, on signing in, and each time the server is reached again.

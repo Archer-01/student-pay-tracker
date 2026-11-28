@@ -543,7 +543,11 @@
       "weekday": "Waiting since {{day}}.",
       "date": "Waiting since {{date}}.",
       "openOnline": "Open Ardoise with a connection to send them."
-    }
+    },
+    "taskRefusedToast_one": "A waiting task couldn't be recorded: see To do",
+    "taskRefusedToast_other": "{{count}} waiting tasks couldn't be recorded: see To do",
+    "signOutAskTasks_one": "A change to your tasks hasn't been sent yet. It stays on this phone and will be sent when you sign back in to this account.",
+    "signOutAskTasks_other": "{{count}} changes to your tasks haven't been sent yet. They stay on this phone and will be sent when you sign back in to this account."
   },
   "tasks": {
     "title": "To do",
@@ -578,7 +582,19 @@
     },
     "noStudentFound": "No student found.",
     "addForStudent": "Add a task",
-    "with": "with {{names}}"
+    "with": "with {{names}}",
+    "waiting": "Waiting to be sent",
+    "formOffline": "Offline: this task will be kept on the phone and sent later.",
+    "notKept": "The task couldn't be kept on the phone. Note it elsewhere and try again later.",
+    "sentMeanwhile": "This task has just been sent: tap the box again.",
+    "refusedTitle_one": "{{count}} task not recorded: please check",
+    "refusedTitle_other": "{{count}} tasks not recorded: please check",
+    "refusedCreate": "Added on the phone",
+    "refusedTick": "Ticked on the phone",
+    "refusedUntick": "Unticked on the phone",
+    "tickNotKept": "This change couldn't be kept on the phone. Try again later.",
+    "kept": "Task kept on the phone",
+    "waitingKept": "Waiting to be sent, editable once sent"
   },
   "health": {
     "installed": "Installed on the home screen",
