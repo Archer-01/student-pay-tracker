@@ -20,8 +20,12 @@ const rows = [
   student({ id: 4, full_name: "Zineb Nouri", average_days_late: null }),
 ];
 
+const former = [student({ id: 9, full_name: "Mehdi Alaoui", status: "inactive", months_overdue: 1, amount_owed: "240.00" })];
+
 beforeEach(() => {
-  vi.spyOn(endpoints, "listStudents").mockResolvedValue(rows as never);
+  vi.spyOn(endpoints, "listStudents").mockImplementation(
+    async (params = {}) => (params.status === "inactive" ? former : rows) as never,
+  );
   vi.spyOn(endpoints, "listClasses").mockResolvedValue([{ id: 5, level: "2BAC", name: "Groupe A" }] as never);
 });
 
@@ -84,8 +88,33 @@ describe("StudentsList", () => {
     await waitFor(() => expect(screen.queryByText("Karim Bennis")).not.toBeInTheDocument());
     expect(list().getAllByRole("link").map((a) => a.textContent)).toEqual([expect.stringMatching(/Youssef El Amrani/)]);
     for (const [params] of vi.mocked(endpoints.listStudents).mock.calls) {
-      expect(params).toEqual({ status: "active" }); // the stored copy's exact address
+      // The stored copies' exact addresses: never a search of its own.
+      expect([{ status: "active" }, { status: "inactive" }]).toContainEqual(params);
     }
+  });
+
+  it("finds former students too when a name is typed, after the current ones, marked as left", async () => {
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Karim Bennis");
+    expect(screen.queryByText("Mehdi Alaoui")).toBeNull(); // not in the plain list
+    await userEvent.type(screen.getByRole("searchbox"), "al");
+    await waitFor(() => expect(list().getAllByRole("link")).toHaveLength(2));
+    const [current, left] = list().getAllByRole("link");
+    expect(current).toHaveTextContent("Amina Benali");
+    expect(current).not.toHaveTextContent("Left");
+    expect(left).toHaveTextContent("Mehdi Alaoui");
+    expect(left).toHaveTextContent(/^MAMehdi AlaouiLeft/);
+    expect(left).toHaveAttribute("href", "/students/9");
+    // The chips still count current students only.
+    expect(screen.getByRole("radio", { name: "All · 1" })).toBeInTheDocument();
+  });
+
+  it("keeps the other chips to current students, search or not", async () => {
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Karim Bennis");
+    await userEvent.click(screen.getByRole("radio", { name: /^Unpaid/ }));
+    await userEvent.type(screen.getByRole("searchbox"), "mehdi");
+    expect(await screen.findByText("Everyone is up to date.")).toBeInTheDocument();
   });
 
   it("filters by class on the phone, without asking the server again", async () => {

@@ -47,10 +47,18 @@ export function StudentsList() {
   // Former students only once "Anciens" is picked. Until then this resolves to null, which reads
   // as still loading, so a first tap never flashes "no students" before the rows arrive.
   const showingLeft = filter === "left";
+  // A name typed under « Tous » finds former students too: the teacher looks for a name, not for
+  // whether they still come (and a former student who owes is often who they look for).
+  const searchingAll = filter === "all" && q !== "";
+  const needFormer = showingLeft || searchingAll;
   const former = useApi(
-    () => (showingLeft ? listStudents({ status: "inactive" }) : Promise.resolve(null)),
-    [showingLeft, paymentsVersion],
+    () => (needFormer ? listStudents({ status: "inactive" }) : Promise.resolve(null)),
+    [needFormer, paymentsVersion],
   );
+  const formerFound =
+    searchingAll && former.status === "success" && former.data
+      ? former.data.filter((s) => matchesName(s.full_name, q)).sort((a, b) => a.full_name.localeCompare(b.full_name))
+      : [];
   const state = showingLeft ? asLoaded(former) : current;
   // Class chips. A failure here must not blank the page; the chips simply don't appear.
   const classes = useApi(() => listClasses(), []);
@@ -127,17 +135,19 @@ export function StudentsList() {
       <AsyncView
         state={state}
         onRetry={state.reload}
-        isEmpty={(rows) => shown(rows, filter, q).length === 0}
+        isEmpty={(rows) => shown(rows, filter, q).length === 0 && formerFound.length === 0}
         emptyMessage={t(filter === "owing" ? "home.allPaid" : "students.empty")}
       >
         {(rows) => (
           <StudentRows label={t("pages.students")}>
-            {shown(rows, filter, q).map((s) => (
+            {[...shown(rows, filter, q), ...formerFound].map((s) => (
               <StudentRow
                 key={s.id}
                 to={`/students/${s.id}`}
                 name={s.full_name}
                 facts={[
+                  // Said first when a search mixes them in with current students.
+                  searchingAll && s.status === "inactive" && t("student.leftTitle"),
                   ...(filter === "punctuality" && s.average_days_late !== null
                     ? [punctualityText(s.average_days_late)]
                     : moneyFacts({ monthsOverdue: s.months_overdue, drift: s.cumulative_drift })),

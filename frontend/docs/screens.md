@@ -69,7 +69,9 @@ from the same override-aware schedule as the student page.
 The filters sit on wrapping rows, all visible on a phone: "Tous · n", "Impayés · n",
 "Ponctualité", then the classes and "Anciens". Active students are fetched once and filtered by
 class here, so the counts don't depend on the chip selected. The search filters them here too
-(no case, no accents), so it works offline.
+(no case, no accents), so it works offline. Under « Tous », a typed name also finds former
+students (the stored « Anciens » list), after the current ones and marked « Parti »; the chips
+keep counting current students, and the other chips stay current students only.
 
 Enrolling a student pre-selects the pack when the chosen class's level has exactly one offered
 pack ("Choisi d'après la classe"), until the teacher touches the pack field.
