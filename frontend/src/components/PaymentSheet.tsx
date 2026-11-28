@@ -11,6 +11,7 @@ import { AuthContext } from "../lib/authContext";
 import { cancelQueued, entriesOf, useOutbox, useWaitingCounts } from "../lib/outbox";
 import { sendOutbox } from "../lib/outboxSender";
 import { resolveErrorMessage } from "../lib/errors";
+import { matchesName } from "../lib/search";
 import { AsyncView, Modal } from "./ui";
 import { Avatar, OwedPill } from "./people";
 import { SearchIcon } from "./icons";
@@ -286,12 +287,6 @@ function StudentPicker({ onPick }: { onPick: (id: number) => void }) {
       </AsyncView>
     </div>
   );
-}
-
-/** Without case or accents, anywhere in the name: "sela" finds Mehdi Sélami, "BEN" Salma Benali. */
-function matchesName(fullName: string, query: string): boolean {
-  const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
-  return query === "" || fold(fullName).includes(fold(query));
 }
 
 /**

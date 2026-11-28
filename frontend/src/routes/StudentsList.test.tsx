@@ -68,14 +68,24 @@ describe("StudentsList", () => {
   });
 
   it("counts only the students the search finds", async () => {
-    vi.mocked(endpoints.listStudents).mockImplementation(async (params) =>
-      rows.filter((s) => !params?.q || s.full_name.includes(params.q)) as never,
-    );
     renderWithProviders(<StudentsList />);
     await screen.findByRole("radio", { name: "All · 4" });
     await userEvent.type(screen.getByRole("searchbox"), "Karim");
     expect(await screen.findByRole("radio", { name: "All · 1" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Unpaid · 1" })).toBeInTheDocument();
+  });
+
+  it("searches on the phone, so it works offline, without case or accents", async () => {
+    // A search sent to the server has an address of its own, never copied for offline use: the
+    // teacher in class got « Pas encore disponible hors ligne » for typing a name.
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Karim Bennis");
+    await userEvent.type(screen.getByRole("searchbox"), "AMRÂNI");
+    await waitFor(() => expect(screen.queryByText("Karim Bennis")).not.toBeInTheDocument());
+    expect(list().getAllByRole("link").map((a) => a.textContent)).toEqual([expect.stringMatching(/Youssef El Amrani/)]);
+    for (const [params] of vi.mocked(endpoints.listStudents).mock.calls) {
+      expect(params).toEqual({ status: "active" }); // the stored copy's exact address
+    }
   });
 
   it("filters by class on the phone, without asking the server again", async () => {

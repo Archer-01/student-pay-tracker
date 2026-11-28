@@ -148,6 +148,9 @@ the phone and sent later (decision 0017, below).
   `useOfflineWarmup` in `Layout`): while online and on screen, at most every 15 minutes, it calls
   the same `endpoints.ts` functions **with the same arguments** as the screens, because a stored
   copy is found by its exact address. A new screen's reads need adding there.
+- **Search on the phone, never through the server** (`lib/search.ts`): a search sent as `q` has
+  an address of its own that is never copied, so it shows « Pas encore disponible hors ligne ».
+  Élèves and the payment sheet's picker load the whole list and filter it locally.
 - **Wiped** on sign-in, sign-out and an expired session (`lib/offlineData.ts`), so one account's
   students never show for another. Who is signed in (`/auth/me`) is copied too, or the app opened
   offline after a fresh sign-in would show the login page.

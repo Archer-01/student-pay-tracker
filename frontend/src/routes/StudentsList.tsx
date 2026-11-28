@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { listClasses, listStudents } from "../api/endpoints";
+import { matchesName } from "../lib/search";
 import type { StudentListItem } from "../api/types";
 import { useApi, type AsyncState } from "../lib/useApi";
 import { useDebounced } from "../lib/useDebounced";
@@ -38,14 +39,16 @@ export function StudentsList() {
   // Refreshes after a payment taken from the shared sheet, wherever it was opened.
   const paymentsVersion = usePaymentsVersion();
   // The current students, fetched once whichever chip is picked: the chips count them, and a
-  // class is filtered here rather than by the server so the counts stay put.
-  const current = useApi(() => listStudents({ status: "active", q: q || undefined }), [q, paymentsVersion]);
+  // class is filtered here rather than by the server so the counts stay put. Searched here too,
+  // not by the server: the same address as the offline copy, so a search works without a
+  // connection (`offlineWarmup.ts`).
+  const current = useApi(() => listStudents({ status: "active" }), [paymentsVersion]);
   // Former students only once "Anciens" is picked. Until then this resolves to null, which reads
   // as still loading, so a first tap never flashes "no students" before the rows arrive.
   const showingLeft = filter === "left";
   const former = useApi(
-    () => (showingLeft ? listStudents({ status: "inactive", q: q || undefined }) : Promise.resolve(null)),
-    [showingLeft, q, paymentsVersion],
+    () => (showingLeft ? listStudents({ status: "inactive" }) : Promise.resolve(null)),
+    [showingLeft, paymentsVersion],
   );
   const state = showingLeft ? asLoaded(former) : current;
   // Class chips. A failure here must not blank the page; the chips simply don't appear.
@@ -53,7 +56,7 @@ export function StudentsList() {
 
   const counted = (key: "allCount" | "owingCount", plain: "all" | "owing") =>
     current.status === "success"
-      ? t(`students.filters.${key}`, { count: shown(current.data, plain).length })
+      ? t(`students.filters.${key}`, { count: shown(current.data, plain, q).length })
       : t(`students.filters.${plain}`);
   const firstRow: { value: Filter; label: string }[] = [
     { value: "all", label: counted("allCount", "all") },
@@ -85,7 +88,7 @@ export function StudentsList() {
         <h1 className="font-display text-3xl font-extrabold tracking-tight">
           {t("pages.students")}
           {state.status === "success" && (
-            <span className="ml-2 text-lg font-bold text-muted">{shown(state.data, filter).length}</span>
+            <span className="ml-2 text-lg font-bold text-muted">{shown(state.data, filter, q).length}</span>
           )}
         </h1>
         {/* On a phone this is the floating button below. Neither shows offline (read only). */}
@@ -123,12 +126,12 @@ export function StudentsList() {
       <AsyncView
         state={state}
         onRetry={state.reload}
-        isEmpty={(rows) => shown(rows, filter).length === 0}
+        isEmpty={(rows) => shown(rows, filter, q).length === 0}
         emptyMessage={t(filter === "owing" ? "home.allPaid" : "students.empty")}
       >
         {(rows) => (
           <StudentRows label={t("pages.students")}>
-            {shown(rows, filter).map((s) => (
+            {shown(rows, filter, q).map((s) => (
               <StudentRow
                 key={s.id}
                 to={`/students/${s.id}`}
@@ -177,7 +180,8 @@ export function StudentsList() {
  * students for a class, alphabetical otherwise. `Number` only compares amounts; nothing is
  * computed from them.
  */
-function shown(rows: StudentListItem[], filter: Filter): StudentListItem[] {
+function shown(all: StudentListItem[], filter: Filter, query: string): StudentListItem[] {
+  const rows = all.filter((s) => matchesName(s.full_name, query));
   if (typeof filter === "number") {
     return rows
       .filter((s) => s.school_class?.id === filter)
