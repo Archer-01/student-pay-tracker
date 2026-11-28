@@ -79,9 +79,10 @@ function timeout(promise, ms) {
 }
 
 /**
- * The network first; the stored copy only when the network fails or is too slow. A response
- * from the server, even a 401 or a 500, is always passed on as is: old data must never hide an
- * expired session or a server error. Successful reads are stored, stamped with when.
+ * The network first; the stored copy when the network fails, is too slow, or the server answers
+ * with an error of its own (5xx). Any other answer, a 401 above all, is passed on as is: old
+ * data must never hide an expired session. Successful reads are stored, stamped with when, and
+ * the banner says how old a stored copy is.
  */
 async function networkFirstData(event, request) {
   const cache = await caches.open(DATA);
@@ -98,7 +99,12 @@ async function networkFirstData(event, request) {
   event.waitUntil(network.catch(() => undefined));
 
   try {
-    return await timeout(network, TIMEOUT_MS);
+    const response = await timeout(network, TIMEOUT_MS);
+    if (response.status < 500) return response;
+    // The server is there but failing (down, restarting during a deploy): the stored copy, as
+    // with no answer at all, rather than an error page or the login screen. A 401 is below 500
+    // and always gets through, so an expired session is never hidden.
+    return (await cache.match(request)) ?? response;
   } catch {
     const stored = await cache.match(request);
     if (stored) return stored;

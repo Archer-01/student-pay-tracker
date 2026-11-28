@@ -137,9 +137,10 @@ the phone and sent later (decision 0017, below).
 
 - **Service worker**: `sw/service-worker.js`, built into `dist/sw.js` by a plugin in
   `vite.config.ts`, registered in `main.tsx` for production builds only (`vite dev` and tests have
-  none). Data is **network first**; the stored copy is used only when the network fails or takes
-  over 4 s. A server answer, even a 401 or 500, always reaches the app unchanged, so old data never
-  hides an expired session. Only successful GETs under `/api/v1/` are stored (not PDFs), stamped
+  none). Data is **network first**; the stored copy is used when the network fails, takes over
+  4 s, or the server answers with an error of its own (5xx: down, restarting during a deploy).
+  Any other answer, a 401 above all, reaches the app unchanged, so old data never hides an
+  expired session. Only successful GETs under `/api/v1/` are stored (not PDFs), stamped
   `x-ardoise-saved-at`; a read with nothing stored gets a 503 with code `offline`.
 - **The app's side**: `api/client.ts` reports into `lib/connectivity.ts`; `OfflineBanner` shows
   the age and `useReadOnly()` disables every button that would save something. Screens refetch on
@@ -154,6 +155,10 @@ the phone and sent later (decision 0017, below).
 - **Wiped** on sign-in, sign-out and an expired session (`lib/offlineData.ts`), so one account's
   students never show for another. Who is signed in (`/auth/me`) is copied too, or the app opened
   offline after a fresh sign-in would show the login page.
+- **Only a 401 means signed out** (`lib/auth.tsx`). When the opening probe fails any other way
+  (no signal and nothing stored, a 5xx, a Wi-Fi login page answering), the app keeps the last
+  account signed in on this device (`ardoise.lastUser`, forgotten on sign-out and on a 401) and
+  opens on the stored screens; the login page would be wrong, and signing in couldn't work.
 - **Testing it** needs `npm run build`, serving `dist`, and stopping the server; browser "offline"
   switches (Playwright's included) don't reach the worker's own requests.
 - **Payments kept on the phone** (`lib/outbox.ts`, decision 0017): in `localStorage` under

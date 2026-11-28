@@ -64,6 +64,61 @@ describe("AuthProvider", () => {
     await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("signed-out"));
   });
 
+  describe("when the server can't say who is signed in", () => {
+    // Ardoise opened while the server is failing (a deploy restarting it): the login page would
+    // be a lie, and signing in couldn't work anyway.
+    it("keeps whoever was last signed in on this device, through a server error", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(TEACHER)); // an earlier opening
+      const first = renderProbe();
+      await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("Aymen"));
+      first.unmount();
+
+      vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "Service Unavailable" }, 503));
+      renderProbe();
+      await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("Aymen"));
+    });
+
+    it("and through no signal with nothing stored", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(TEACHER));
+      renderProbe().unmount();
+      await waitFor(() => expect(localStorage.getItem("ardoise.lastUser")).not.toBeNull());
+
+      vi.mocked(fetch).mockRejectedValueOnce(new TypeError("Load failed"));
+      renderProbe();
+      await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("Aymen"));
+    });
+
+    it("shows the login page when nobody was signed in here", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "Bad Gateway" }, 502));
+      renderProbe();
+      await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("signed-out"));
+    });
+
+    it("forgets the account once the server really says signed out", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(TEACHER));
+      renderProbe().unmount();
+      await waitFor(() => expect(localStorage.getItem("ardoise.lastUser")).not.toBeNull());
+
+      vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "no", code: "not_authenticated" }, 401));
+      const second = renderProbe();
+      await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("signed-out"));
+      second.unmount();
+      // Next time the server fails, there is nobody to fall back on.
+      vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "Bad Gateway" }, 502));
+      renderProbe();
+      await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("signed-out"));
+    });
+
+    it("forgets the account on signing out", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(TEACHER)).mockResolvedValueOnce(new Response(null, { status: 204 }));
+      renderProbe();
+      await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("Aymen"));
+      await userEvent.click(screen.getByText("out"));
+      await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("signed-out"));
+      expect(localStorage.getItem("ardoise.lastUser")).toBeNull();
+    });
+  });
+
   it("signs in and keeps the returned user", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonResponse({ detail: "no" }, 401)) // the mount probe
