@@ -2,7 +2,7 @@ import { ApiError } from "../api/client";
 import { recordPayment } from "../api/endpoints";
 import i18n from "../i18n";
 import { resolveErrorMessage } from "./errors";
-import { entriesOf, markAttempted, markRefused, removeEntry } from "./outbox";
+import { entriesOf, isHeldHere, markAttempted, markRefused, removeEntry } from "./outbox";
 import { recordSend, type LastSend } from "./offlineHealth";
 
 export type SendResult = {
@@ -25,8 +25,9 @@ export function unreachable(err: unknown): boolean {
 /**
  * Try again later rather than "no": unreachable, a timeout or too many requests (408, 429), signed
  * out (401, sent once signed back in), or another account signed in now (sent once its own is).
+ * The payment form keeps a payment on exactly these answers too.
  */
-function later(err: unknown): boolean {
+export function later(err: unknown): boolean {
   if (unreachable(err)) return true;
   if (!(err instanceof ApiError)) return false;
   return [401, 408, 429].includes(err.status) || err.code === "payment_for_another_account";
@@ -70,7 +71,7 @@ async function send(account: number): Promise<SendResult> {
     // Read again just before it goes: taken back on the phone meanwhile, or refused by another
     // run, it isn't sent. From here on it counts as tried, so it can't be taken back.
     const entry = entriesOf(account).find((e) => e.key === key);
-    if (!entry || entry.refused) continue;
+    if (!entry || entry.refused || isHeldHere(entry.key)) continue;
     tried = true;
     markAttempted(entry.key);
     try {
@@ -79,6 +80,7 @@ async function send(account: number): Promise<SendResult> {
         amount: entry.amount,
         for_month: entry.forMonth,
         idempotency_key: entry.key,
+        ...(entry.studentCreatedAt ? { student_created_at: entry.studentCreatedAt } : {}),
         // The server refuses it if another account is signed in by now (another tab, a sign-in
         // while this ran): it never lands in another teacher's file.
         account_id: entry.account,

@@ -21,6 +21,11 @@ class PaymentCreate(BaseModel):
             "for the same student and month, it returns the stored payment (decision 0017)."
         ),
     )
+    student_created_at: datetime | None = Field(
+        default=None,
+        description="When the student the phone took it for was created; refused (409) when this "
+        "student was created at another time (the number reused after a delete).",
+    )
     account_id: int | None = Field(
         default=None,
         description=(

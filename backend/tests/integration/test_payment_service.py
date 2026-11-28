@@ -479,3 +479,58 @@ def test_another_key_for_a_paid_month_is_still_a_duplicate(db_session: Session) 
             amount=Decimal("300"),
             idempotency_key="11111111-2222-4333-8444-555555555555",
         )
+
+
+# --------------------------------------------------------------------------- #
+# The student it was taken for (numbers reused after a delete, decision 0017)
+# --------------------------------------------------------------------------- #
+
+
+def test_a_payment_for_a_deleted_students_number_is_refused(db_session: Session) -> None:
+    from datetime import datetime
+
+    from app.services.exceptions import PaymentStudentChangedError
+
+    students = StudentService(db_session)
+    taken_for = students.enroll(
+        first_name="Doublon", phone=None, join_date=date(2023, 3, 5), custom_price=Decimal("300")
+    )
+    taken_for.created_at = datetime(2023, 3, 5, 9, 0)
+    db_session.commit()
+    created_at, number = taken_for.created_at, taken_for.id
+    students.delete(number)
+    newcomer = students.enroll(
+        first_name="Yasmine", phone=None, join_date=date(2023, 3, 5), custom_price=Decimal("300")
+    )
+    newcomer.created_at = datetime(2023, 4, 1, 9, 0)
+    db_session.commit()
+    assert newcomer.id == number  # SQLite gave the number again
+
+    with pytest.raises(PaymentStudentChangedError):
+        _send(db_session, number, student_created_at=created_at)
+    assert _payment_count(db_session) == 0
+    # The same student it was taken for: recorded; no time given (older phones): unchecked.
+    _send(db_session, number, student_created_at=newcomer.created_at)
+    assert _payment_count(db_session) == 1
+
+
+def test_the_key_is_still_checked_first(db_session: Session) -> None:
+    from datetime import datetime
+
+    sid = _student(db_session)
+    first = _send(db_session, sid)
+    # A resend whose student time no longer matches still returns the stored payment.
+    assert _send(db_session, sid, student_created_at=datetime(2000, 1, 1)).id == first.id
+
+
+def test_a_resend_is_never_refused_for_its_student_before_its_key_is_seen(
+    db_session: Session,
+) -> None:
+    from datetime import datetime
+
+    sid = _student(db_session)
+    _send(db_session, sid)
+    # The route checks the student before resolving the month: a payment already stored passes.
+    PaymentService(db_session).check_same_student(
+        sid, student_created_at=datetime(2000, 1, 1), idempotency_key=KEY
+    )

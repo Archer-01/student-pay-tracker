@@ -68,6 +68,12 @@ online-only, as in 0006.
   resend. On the same phone, step 2 rules it out (no delete while it waits); deleted from
   another device in between, it is accepted as rare. A tombstone of deleted keys would cost a
   table for it.
+- **Student numbers can be reused** after a delete (the admin CLI). Each payment carries when its
+  student was created, and the server refuses it when that differs (409
+  `payment_student_changed`), rather than recording it on whoever took the number.
+- **Online, a payment is kept on the phone before it is sent**, and removed once accepted or
+  refused in the form: iOS may kill the app mid-request, and the payment must then be on the
+  phone, never nowhere.
 - A month always falls in the same cycle (overrides only move a due date forward within the
   schedule, and the join date is locked once a payment exists, 0015), so the mismatch refusal
   only catches a fault on the phone.

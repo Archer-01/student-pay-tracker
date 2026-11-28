@@ -41,6 +41,12 @@ export type OutboxEntry = {
   amount: string;
   /** `YYYY-MM-DD`, fixed when it was taken: "today" must not drift to the day it is sent. */
   paidDate: string;
+  /**
+   * When the student it was taken for was created, from the phone's copy: the server refuses it
+   * if that number now belongs to someone else (deleted, then reused). Absent from the first
+   * entries, which are sent unchecked.
+   */
+  studentCreatedAt?: string;
   queuedAt: string;
   /**
    * Set before the first sending. From then on the server may have it, so it can't be cancelled
@@ -192,6 +198,14 @@ export function markAttempted(key: string): void {
   update(key, (e) => ({ ...e, attempted: true }));
 }
 
+/**
+ * Never recorded, for sure (signed out, or another account signed in: refused before anything
+ * is read), so it can be taken back on the phone again.
+ */
+export function markNotAttempted(key: string): void {
+  update(key, (e) => ({ ...e, attempted: false }));
+}
+
 export function markRefused(key: string, refused: NonNullable<OutboxEntry["refused"]>): void {
   update(key, (e) => ({ ...e, refused }));
 }
@@ -199,6 +213,25 @@ export function markRefused(key: string, refused: NonNullable<OutboxEntry["refus
 /** The server has it, or the teacher dismissed a refused one after checking. */
 export function removeEntry(key: string): void {
   write(writable().filter((raw) => keyOf(raw) !== key));
+}
+
+/**
+ * Payments being sent by the form itself right now: the sender leaves them alone meanwhile, so the
+ * same payment isn't sent twice at once (harmless, by its key, but announced twice). In memory
+ * only: if the app is killed mid-request, the entry is no longer held and the sender sends it.
+ */
+const sendingHere = new Set<string>();
+
+export function holdWhileSending(key: string): void {
+  sendingHere.add(key);
+}
+
+export function releaseHold(key: string): void {
+  sendingHere.delete(key);
+}
+
+export function isHeldHere(key: string): boolean {
+  return sendingHere.has(key);
 }
 
 /**

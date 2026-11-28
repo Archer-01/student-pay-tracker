@@ -66,6 +66,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "fr": "Cette tâche vient d'un autre compte\u00a0: connectez-vous à ce compte pour "
         "l'envoyer.",
     },
+    "error.payment_student_changed": {
+        "en": "The student this payment was for has been deleted since: it wasn't recorded. Check "
+        "whose payment it is and enter it again.",
+        "fr": "L'élève de ce paiement a été supprimé depuis\u00a0: il n'a pas été enregistré. "
+        "Vérifiez à qui il revient et ressaisissez-le.",
+    },
     "error.payment_not_found": {
         "en": "No payment recorded for student {student_id}, cycle {cycle_number}",
         "fr": "Aucun paiement enregistré pour l'élève n°\u00a0{student_id}, cycle {cycle_number}",

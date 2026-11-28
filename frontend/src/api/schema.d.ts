@@ -1103,6 +1103,11 @@ export interface components {
              */
             idempotency_key?: string | null;
             /**
+             * Student Created At
+             * @description When the student the phone took it for was created; refused (409) when this student was created at another time (the number reused after a delete).
+             */
+            student_created_at?: string | null;
+            /**
              * Account Id
              * @description The user who took a payment kept on the phone. Refused (409) when another user is signed in, so it never lands in another teacher's file (decision 0017).
              */

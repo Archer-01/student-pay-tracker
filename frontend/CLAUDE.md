@@ -167,11 +167,14 @@ the phone and sent later (decision 0017, below).
   switches (Playwright's included) don't reach the worker's own requests.
 - **Payments kept on the phone** (`lib/outbox.ts`, decision 0017): in `localStorage` under
   `ardoise.outbox`, which the wipe above never touches; each entry has the account that took it,
-  its own key (a UUID, `idempotency_key`), and a date fixed when it was taken. Kept when the app
-  knows it is offline, when sending fails with no network or a 5xx (with the key it was sent
-  with, and marked `attempted`: if it did arrive, the server answers with it), or on a 401 (not
-  recorded; sent once signed back in). Any other refusal shows in the form and keeps nothing;
-  each try has a new key. Every change re-reads storage first, so two tabs don't overwrite each
+  its own key (a UUID, `idempotency_key`), a date fixed when it was taken, and when its student
+  was created (`studentCreatedAt`, sent as `student_created_at`: the server refuses it if that
+  number now belongs to a newer student). Kept straight away when the app knows it is offline.
+  Online, **kept before sending** (`attempted`, held from the sender meanwhile with
+  `holdWhileSending`), so iOS killing the app mid-request never leaves it nowhere; removed on a
+  2xx or on a refusal the form shows; left kept on no network, a 5xx or a 401 (with the key it
+  was sent with: if it did arrive, the server answers with it). Each try has a new key. The form
+  sends `account_id` too, as the sender does. Every change re-reads storage first, so two tabs don't overwrite each
   other.
 - **The kept format outlives the version that wrote it**: `ardoise.outbox` is a JSON array,
   forever, of entries `kind: "payment", v: 1` (the very first had neither and read the same).

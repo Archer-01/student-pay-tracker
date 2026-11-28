@@ -210,6 +210,10 @@ async def record_payment(
     if payload.account_id is not None and payload.account_id != user.id:
         raise PaymentForAnotherAccountError()
     payments = PaymentService(db)
+    key = None if payload.idempotency_key is None else str(payload.idempotency_key)
+    payments.check_same_student(
+        student_id, student_created_at=payload.student_created_at, idempotency_key=key
+    )
     if payload.for_month is not None:
         year, month = map(int, payload.for_month.split("-"))
         try:
@@ -224,7 +228,8 @@ async def record_payment(
         cycle_number=cycle_number,
         paid_date=payload.paid_date,
         amount=payload.amount,
-        idempotency_key=None if payload.idempotency_key is None else str(payload.idempotency_key),
+        idempotency_key=key,
+        student_created_at=payload.student_created_at,
     )
     return PaymentOut.model_validate(payment)
 

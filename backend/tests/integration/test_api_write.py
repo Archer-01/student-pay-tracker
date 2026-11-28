@@ -184,6 +184,45 @@ async def test_a_payment_kept_for_another_account_is_refused(client: AsyncClient
     assert mine.status_code == 201
 
 
+async def test_a_payment_for_another_student_with_that_number_is_409(client: AsyncClient) -> None:
+    sid = await _create_student(client)
+    created = (await client.get(f"/api/v1/students/{sid}")).json()["created_at"]
+    body = {"paid_date": "2023-04-10", "amount": "300", "cycle_number": 1}
+    other = await client.post(
+        f"/api/v1/students/{sid}/payments?lang=fr",
+        json={**body, "student_created_at": "2000-01-01T00:00:00"},
+    )
+    assert other.status_code == 409
+    assert other.json()["code"] == "payment_student_changed"
+    assert other.json()["detail"].startswith("L'élève de ce paiement a été supprimé")
+    # Said for what it is even for a month before this student's schedule (not "no such month").
+    early = await client.post(
+        f"/api/v1/students/{sid}/payments",
+        json={
+            "paid_date": "2023-04-10",
+            "amount": "300",
+            "for_month": "2020-01",
+            "student_created_at": "2000-01-01T00:00:00",
+        },
+    )
+    assert early.json()["code"] == "payment_student_changed"
+    # The same moment written with its zone (UTC) is the same student.
+    zoned = await client.post(
+        f"/api/v1/students/{sid}/payments",
+        json={
+            **body,
+            "cycle_number": 2,
+            "paid_date": "2023-05-10",
+            "student_created_at": created + "Z",
+        },
+    )
+    assert zoned.status_code == 201
+    same = await client.post(
+        f"/api/v1/students/{sid}/payments", json={**body, "student_created_at": created}
+    )
+    assert same.status_code == 201
+
+
 async def test_a_key_sent_for_another_month_is_409_in_french(client: AsyncClient) -> None:
     sid = await _create_student(client)
     key = "0b7e2f4c-9d1a-4c3e-8f5b-2a6d7c8e9f01"

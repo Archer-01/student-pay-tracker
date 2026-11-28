@@ -149,7 +149,11 @@ These must hold for every change:
   `payment_key_mismatch`, never the other payment. Keys are stored as `str(UUID)`. A payment sent
   with `account_id` (the user who took it on the phone) is refused before anything else when
   another user is signed in (409 `payment_for_another_account`, checked in the route, which knows
-  the session): it never lands in another teacher's file.
+  the session): it never lands in another teacher's file. A payment sent with
+  `student_created_at` that doesn't match the student's is a 409 `payment_student_changed`
+  (after the key check, before the month is resolved): the number was reused after a delete, and
+  the payment was for someone else. So **`student.created_at` is an identity**: never rewritten,
+  stored naive in UTC, and copied as is by any migration that rebuilds `student`.
 - **A payment is positive, has at most two decimals, is never dated in the future, and is at
   most the student's monthly price** (`PricingService.price_of`), all enforced in `PaymentService`; an edit checks only a changed amount.
 - **Money is quoted through `PricingService.price_of`**, never `pack.price` at a call site: it

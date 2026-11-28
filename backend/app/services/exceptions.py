@@ -70,6 +70,15 @@ class PaymentKeyMismatchError(DomainError):
         super().__init__("payment_key_mismatch")
 
 
+class PaymentStudentChangedError(DomainError):
+    """The payment was taken for a student created at another time than this one: the student
+    it was for was deleted and their number given to someone else. Refused rather than recorded
+    on the wrong student (decision 0017)."""
+
+    def __init__(self) -> None:
+        super().__init__("payment_student_changed")
+
+
 class PaymentForAnotherAccountError(DomainError):
     """A payment kept on a phone for one account, sent while another is signed in. Refused so it
     is never recorded in the wrong teacher's file; the phone keeps it for later (decision 0017).

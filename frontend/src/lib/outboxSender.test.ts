@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as endpoints from "../api/endpoints";
 import { ApiError } from "../api/client";
-import { cancelQueued, outboxEntries, queuePayment, resetOutboxForTests } from "./outbox";
+import { cancelQueued, holdWhileSending, outboxEntries, queuePayment, releaseHold, resetOutboxForTests } from "./outbox";
 import { sendOutbox } from "./outboxSender";
 import { lastSend } from "./offlineHealth";
 
@@ -152,5 +152,25 @@ describe("payments stored by an earlier version", () => {
     resetOutboxForTests();
     expect(await sendOutbox(7)).toEqual({ sent: 1, refused: 0 });
     expect(endpoints.recordPayment).toHaveBeenCalledWith(13, expect.objectContaining({ idempotency_key: "old" }));
+  });
+});
+
+describe("payments the form is sending itself", () => {
+  it("are left alone while it does", async () => {
+    keep("a");
+    holdWhileSending("a");
+    expect(await sendOutbox(7)).toEqual({ sent: 0, refused: 0 });
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+    releaseHold("a");
+    expect(await sendOutbox(7)).toEqual({ sent: 1, refused: 0 });
+  });
+
+  it("go with the student's creation time when the phone knew it", async () => {
+    queuePayment({
+      key: "b", account: 7, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10", amount: "200",
+      paidDate: "2026-10-20", studentCreatedAt: "2026-09-01T08:00:00",
+    });
+    await sendOutbox(7);
+    expect(endpoints.recordPayment).toHaveBeenCalledWith(13, expect.objectContaining({ student_created_at: "2026-09-01T08:00:00" }));
   });
 });

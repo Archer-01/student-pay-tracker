@@ -6,7 +6,7 @@ import * as endpoints from "../../api/endpoints";
 import { ApiError } from "../../api/client";
 import { SignedIn } from "../../test/auth";
 import { reportOffline } from "../../lib/connectivity";
-import { markRefused, outboxEntries, queuePayment } from "../../lib/outbox";
+import { isHeldHere, markRefused, outboxEntries, queuePayment } from "../../lib/outbox";
 import { RecordPaymentForm } from "./RecordPaymentForm";
 
 const today = (() => {
@@ -18,7 +18,7 @@ const today = (() => {
 function student(over: Partial<Record<string, unknown>> = {}) {
   return {
     id: 13, full_name: "Amina Benali", monthly_price: "250.00", months_overdue: 1,
-    amount_owed: "250.00", next_expected_date: "2026-11-05", ...over,
+    amount_owed: "250.00", next_expected_date: "2026-11-05", created_at: "2026-09-01T08:00:00", ...over,
   };
 }
 
@@ -80,6 +80,9 @@ describe("RecordPaymentForm", () => {
         for_month: "2026-10",
         // So a request lost on the way can be sent again safely (decision 0017).
         idempotency_key: expect.stringMatching(UUID),
+        // Refused under another account (another tab), or for another student with this number.
+        account_id: 7,
+        student_created_at: "2026-09-01T08:00:00",
       }),
     );
     // The cycle comes back with it, so the confirmation can offer to undo exactly this payment.
@@ -192,6 +195,46 @@ describe("RecordPaymentForm without a connection (decision 0017)", () => {
     await userEvent.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
     await waitFor(() => expect(onKept).toHaveBeenCalled());
     expect(outboxEntries()[0]!.attempted).toBe(false); // refused at the door: not recorded
+  });
+
+  it("keeps the payment on the phone before sending it, and forgets it once accepted", async () => {
+    // iOS can kill the app mid-request: the payment must then be on the phone, never nowhere.
+    let answer!: (value: never) => void;
+    vi.mocked(endpoints.recordPayment).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    renderForm();
+    await userEvent.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    await waitFor(() => expect(outboxEntries()).toHaveLength(1));
+    const entry = outboxEntries()[0]!;
+    expect(entry).toMatchObject({ attempted: true, studentCreatedAt: "2026-09-01T08:00:00", forMonth: "2026-10" });
+    expect(isHeldHere(entry.key)).toBe(true); // the sender leaves it alone meanwhile
+    // The month stays on offer under the button while it goes.
+    expect(screen.getByRole("radio", { name: "October 2026" })).toBeChecked();
+    act(() => answer({ student_id: 13, cycle_number: 1, amount: "200.00" } as never));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(outboxEntries()).toEqual([]);
+    expect(isHeldHere(entry.key)).toBe(false);
+  });
+
+  it("forgets the payment kept ahead when the server refuses it in the form", async () => {
+    vi.mocked(endpoints.recordPayment).mockRejectedValue(
+      new ApiError(409, "A payment is already recorded for the month due 5 Oct 2026", "duplicate_payment"),
+    );
+    renderForm();
+    await userEvent.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    expect(await screen.findByText(/already recorded for the month/i)).toBeInTheDocument();
+    expect(outboxEntries()).toEqual([]);
+  });
+
+  it.each([
+    ["another account is signed in", new ApiError(409, "Another account", "payment_for_another_account"), false],
+    ["the server is too busy", new ApiError(429, "Too many"), true],
+  ])("keeps it when %s, as the sender would", async (_case, error, tried) => {
+    vi.mocked(endpoints.recordPayment).mockRejectedValue(error);
+    renderForm();
+    await userEvent.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    await waitFor(() => expect(onKept).toHaveBeenCalled());
+    expect(outboxEntries()).toHaveLength(1);
+    expect(outboxEntries()[0]!.attempted).toBe(tried);
   });
 
   it("refuses more than two decimals before keeping anything", async () => {

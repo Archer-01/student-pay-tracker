@@ -10,8 +10,16 @@ import { formatMonthTitle, todayIso } from "../../lib/dates";
 import { defaultAmount, payableMonths } from "../../lib/paymentDefaults";
 import { connectivity, useConnectivity } from "../../lib/connectivity";
 import { AuthContext } from "../../lib/authContext";
-import { newPaymentKey, queuePayment, useWaitingMonths } from "../../lib/outbox";
-import { unreachable } from "../../lib/outboxSender";
+import {
+  holdWhileSending,
+  markNotAttempted,
+  newPaymentKey,
+  queuePayment,
+  releaseHold,
+  removeEntry,
+  useWaitingMonths,
+} from "../../lib/outbox";
+import { later } from "../../lib/outboxSender";
 import { ApiError } from "../../api/client";
 import { AsyncView, Button, DateField, MoneyField } from "../ui";
 import { Avatar } from "../people";
@@ -77,7 +85,12 @@ function PaymentFields({
   const offline = useConnectivity().mode !== "live";
   // A month with a payment still waiting on the phone can't be paid twice.
   const held = useWaitingMonths(student.id);
-  const months = payableMonths(ledger.entries, student.next_expected_date).filter((m) => !held.has(m.month));
+  // The payment this form is sending right now is kept on the phone too (written ahead): its
+  // month stays on offer until the answer, rather than the sheet changing under the button.
+  const [sendingKey, setSendingKey] = useState<string | null>(null);
+  const months = payableMonths(ledger.entries, student.next_expected_date).filter(
+    (m) => !held.has(m.month) || held.get(m.month)?.key === sendingKey,
+  );
   const hasPaidBefore = ledger.entries.some((e) => e.paid_date !== null);
   const price = student.monthly_price;
   const cap = Number(price) > 0 ? Number(price) : null;
@@ -120,50 +133,97 @@ function PaymentFields({
     // A new key for each try: one refused here is shown and never sent, so the next is a new one.
     const key = newPaymentKey();
     // Known to be offline: kept straight away, rather than waiting on a request that can't go.
-    if (connectivity().mode !== "live") return keep(key, false);
+    if (connectivity().mode !== "live") {
+      if (store(key, false)) onKept(normalized, student.full_name, key);
+      return;
+    }
+    // Online: kept on the phone *before* sending (attempted: the server may get it), so a request
+    // cut off by iOS killing the app leaves the payment on the phone, never nowhere.
+    const keptAhead = store(key, true, { quiet: true });
+    if (keptAhead) {
+      holdWhileSending(key);
+      setSendingKey(key);
+    }
+    const forget = () => {
+      try {
+        removeEntry(key);
+      } catch {
+        // storage blocked: the entry stays, and sending it again returns this same payment
+      }
+    };
     try {
       const payment = await create.mutate(student.id, {
         paid_date: paidDate,
         amount: normalized,
         for_month: forMonth,
         idempotency_key: key,
+        // The server refuses it under another account (another tab) or for another student who
+        // took this number since (decision 0017).
+        ...(user ? { account_id: user.id } : {}),
+        student_created_at: student.created_at,
       });
+      if (keptAhead) forget();
       onSuccess(normalized, student.full_name, payment.cycle_number);
     } catch (err) {
-      // Lost on the way, or the server is down: kept with the same key, so if it did arrive,
+      // Whatever the sender would send again later (lost on the way, the server down or busy,
+      // signed out, another account signed in): kept with the same key, so if it did arrive,
       // sending it again returns that one instead of a second payment.
-      // Tried: the server may have it, so it can't be taken back on the phone alone.
-      if (unreachable(err)) return keep(key, true);
-      // Signed out meanwhile: not recorded, and the app is about to ask to sign in. Kept, so
-      // what was typed isn't lost; sent once signed back in.
-      if (err instanceof ApiError && err.status === 401) return keep(key, false);
+      if (later(err)) {
+        // Refused at the door (signed out, another account): surely not recorded, so it can be
+        // taken back on the phone. Otherwise the server may have it.
+        const notRecorded =
+          err instanceof ApiError && (err.status === 401 || err.code === "payment_for_another_account");
+        if (keptAhead) {
+          if (notRecorded) {
+            try {
+              markNotAttempted(key);
+            } catch {
+              // storage blocked: it stays marked tried, the safe side
+            }
+          }
+          onKept(normalized, student.full_name, key);
+        } else if (store(key, !notRecorded)) {
+          onKept(normalized, student.full_name, key);
+        }
+        return;
+      }
+      // Refused here, and shown here: nothing to keep.
+      if (keptAhead) forget();
       const fields = fieldErrors(err);
       if (Object.keys(fields).length > 0) setErrors(fields);
       else setFormError(resolveErrorMessage(err, t));
+    } finally {
+      releaseHold(key);
+      setSendingKey(null);
     }
   }
 
-  function keep(key: string, attempted: boolean) {
+  /** Keep this payment on the phone; false (and said, unless `quiet`) if it couldn't be. */
+  function store(key: string, attempted: boolean, { quiet = false } = {}): boolean {
     if (!user) {
-      setFormError(t("errors.network"));
-      return;
+      if (!quiet) setFormError(t("errors.network"));
+      return false;
     }
     try {
-      queuePayment({
-        key,
-        account: user.id,
-        studentId: student.id,
-        studentName: student.full_name,
-        forMonth,
-        amount: normalized,
-        paidDate,
-      }, { attempted });
+      queuePayment(
+        {
+          key,
+          account: user.id,
+          studentId: student.id,
+          studentName: student.full_name,
+          forMonth,
+          amount: normalized,
+          paidDate,
+          studentCreatedAt: student.created_at,
+        },
+        { attempted },
+      );
+      return true;
     } catch {
       // Storage blocked or full: it is not kept, so it must not be said to be.
-      setFormError(t("outbox.notKept"));
-      return;
+      if (!quiet) setFormError(t("outbox.notKept"));
+      return false;
     }
-    onKept(normalized, student.full_name, key);
   }
 
   if (months.length === 0) {

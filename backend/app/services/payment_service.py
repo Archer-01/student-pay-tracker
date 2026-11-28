@@ -12,7 +12,7 @@ A payment recorded offline carries a key, and may be sent more than once when an
 the same key for the same student and month returns the stored payment (decision 0017).
 """
 
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -25,6 +25,7 @@ from app.services.exceptions import (
     InvalidPaymentError,
     PaymentKeyMismatchError,
     PaymentNotFoundError,
+    PaymentStudentChangedError,
     StudentNotFoundError,
 )
 from app.services.pricing_service import PricingService
@@ -40,6 +41,11 @@ def _check_paid_date(paid_date: date, today: date | None) -> None:
     """
     if paid_date > (today or date.today()):
         raise InvalidPaymentError("payment_date_in_future", paid_date=paid_date)
+
+
+def _naive_utc(moment: datetime) -> datetime:
+    """`student.created_at` is stored naive, in UTC: a time sent with a zone is compared as UTC."""
+    return moment if moment.tzinfo is None else moment.astimezone(UTC).replace(tzinfo=None)
 
 
 class PaymentService:
@@ -77,6 +83,27 @@ class PaymentService:
                 price=price.quantize(_CENTS),
             )
 
+    def check_same_student(
+        self,
+        student_id: int,
+        *,
+        student_created_at: datetime | None,
+        idempotency_key: str | None = None,
+    ) -> None:
+        """Refuse a payment taken for another student who had this number (deleted, then reused
+        by a newer one): 409 ``payment_student_changed``. A resend of a payment already stored
+        is let through (its key is checked first, in ``record_payment``). Called before the
+        month is resolved too, so the refusal says why rather than "no such month"."""
+        if student_created_at is None:
+            return
+        if idempotency_key is not None and self.payments.get_by_idempotency_key(
+            str(UUID(idempotency_key))
+        ):
+            return
+        student = self._require_student(student_id)
+        if _naive_utc(student_created_at) != student.created_at:
+            raise PaymentStudentChangedError()
+
     def cycle_for_month(self, student_id: int, year: int, month: int) -> int:
         """Resolve a calendar month to its cycle number for a student (override-aware)."""
         student = self.students.get(student_id)
@@ -94,6 +121,7 @@ class PaymentService:
         amount: Decimal,
         today: date | None = None,
         idempotency_key: str | None = None,
+        student_created_at: datetime | None = None,
     ) -> Payment:
         student = self._require_student(student_id)
         if idempotency_key is not None:
@@ -107,6 +135,11 @@ class PaymentService:
                 if sent_before.student_id != student_id or sent_before.cycle_number != cycle_number:
                     raise PaymentKeyMismatchError()
                 return sent_before
+        # Student numbers can be reused after a delete (the admin CLI): the phone says which
+        # student it took the payment for, by when they were created, so it never lands on a
+        # newer student who took the number.
+        if student_created_at is not None and _naive_utc(student_created_at) != student.created_at:
+            raise PaymentStudentChangedError()
         _check_paid_date(paid_date, today)
         if self.pricing.price_status(student) == "free":
             # Their cap is their price, 0 (decision 0014). Corrections to a payment taken before
