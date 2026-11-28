@@ -181,8 +181,19 @@ the share is 0 %.
 ## Réglages
 
 **Niveaux et groupes** and packs (`/settings/classes`, `/settings/packs`), language, appearance, **Hors ligne**
-(when the last full offline copy was made) and sign-out, which asks first while payments wait on
+and sign-out, which asks first while payments wait on
 the phone (they stay there and go once that account signs in again).
+
+**Hors ligne** is the phone's health (`components/OfflineHealth.tsx`, `lib/offlineHealth.ts`),
+said in **one line** for the teacher: « Prêt pour le hors ligne » with when the last copy was made,
+or only the most important problem and what to do, in this order: payments not recorded,
+opened in a browser rather than installed (send waiting payments first: the installed app doesn't
+see Safari's), storage not protected, offline reading not active, no copy yet. « Voir les
+détails » unfolds every check for the developer (installed, service worker, storage and space
+used, last copy, payments waiting or refused and since when, the last sending from
+`ardoise.outboxLastSend`, per account), and « Envoyer ces détails » shares them as text through
+the phone's share menu, or copies them, with the build time and the browser: counts only, never a
+student's name.
 
 **Niveaux et groupes** lists each level (3AC, 2BAC…) as a heading with
 its groups under it, and « Ajouter un groupe » opens the form with that level chosen. What the

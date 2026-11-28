@@ -3,6 +3,7 @@ import * as endpoints from "../api/endpoints";
 import { ApiError } from "../api/client";
 import { cancelQueued, outboxEntries, queuePayment } from "./outbox";
 import { sendOutbox } from "./outboxSender";
+import { lastSend } from "./offlineHealth";
 
 function keep(key: string, { account = 7, forMonth = "2026-10" } = {}) {
   queuePayment({
@@ -118,5 +119,23 @@ describe("sendOutbox", () => {
     const second = sendOutbox(7);
     await Promise.all([first, second]);
     expect(endpoints.recordPayment).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what the last sending leaves for the health panel", () => {
+  it("records how many went, and why it stopped", async () => {
+    keep("a");
+    keep("b", { forMonth: "2026-11" });
+    vi.mocked(endpoints.recordPayment)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(new ApiError(503, "Service Unavailable"));
+    await sendOutbox(7);
+    expect(lastSend(7)).toMatchObject({ account: 7, sent: 1, refused: 0, stopped: "server" });
+    expect(lastSend(8)).toBeNull(); // another account's panel shows nothing
+  });
+
+  it("records nothing when there was nothing to send", async () => {
+    await sendOutbox(7);
+    expect(lastSend(7)).toBeNull();
   });
 });

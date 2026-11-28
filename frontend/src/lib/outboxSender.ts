@@ -3,6 +3,7 @@ import { recordPayment } from "../api/endpoints";
 import i18n from "../i18n";
 import { resolveErrorMessage } from "./errors";
 import { entriesOf, markAttempted, markRefused, removeEntry } from "./outbox";
+import { recordSend, type LastSend } from "./offlineHealth";
 
 export type SendResult = {
   /** Accepted by the server, and gone from the phone. */
@@ -51,13 +52,26 @@ export function sendOutbox(account: number): Promise<SendResult> {
   return result;
 }
 
+/** Why a sending stopped early, for the health panel. */
+function stopReason(err: unknown): NonNullable<LastSend["stopped"]> {
+  if (!(err instanceof ApiError)) return "other"; // not the server's answer: the phone's own trouble
+  if (err.status === 0) return "network";
+  if (err.status === 401) return "signedOut";
+  if (err.code?.endsWith("_for_another_account")) return "otherAccount";
+  if (err.status === 408 || err.status === 429) return "busy";
+  return "server";
+}
+
 async function send(account: number): Promise<SendResult> {
   const result: SendResult = { sent: 0, refused: 0 };
+  let stopped: LastSend["stopped"];
+  let tried = false;
   for (const { key } of entriesOf(account)) {
     // Read again just before it goes: taken back on the phone meanwhile, or refused by another
     // run, it isn't sent. From here on it counts as tried, so it can't be taken back.
     const entry = entriesOf(account).find((e) => e.key === key);
     if (!entry || entry.refused) continue;
+    tried = true;
     markAttempted(entry.key);
     try {
       await recordPayment(entry.studentId, {
@@ -72,11 +86,16 @@ async function send(account: number): Promise<SendResult> {
       removeEntry(entry.key);
       result.sent += 1;
     } catch (err) {
-      if (later(err)) break;
+      if (later(err)) {
+        stopped = stopReason(err);
+        break;
+      }
       markRefused(entry.key, { message: refusalMessage(err), code: err instanceof ApiError ? err.code : undefined });
       result.refused += 1;
     }
   }
+  // Only when something was tried: an empty queue says nothing about the last real sending.
+  if (tried) recordSend({ account, at: new Date().toISOString(), ...result, ...(stopped ? { stopped } : {}) });
   return result;
 }
 

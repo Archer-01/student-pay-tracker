@@ -40,6 +40,8 @@ function serviceWorker(): Plugin {
 // so the same relative code works without CORS or an absolute URL.
 export default defineConfig({
   plugins: [react(), serviceWorker()],
+  // When this version was built, for the health report Réglages can send (OfflineHealth.tsx).
+  define: { __ARDOISE_BUILT_AT__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
   server: {
     proxy: {
       "/api": { target: "http://127.0.0.1:8000", changeOrigin: true },

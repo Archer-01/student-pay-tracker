@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Route, Routes } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
-import { act, renderWithProviders, screen } from "../test/render";
+import { act, renderWithProviders, screen, within } from "../test/render";
 import { Settings } from "./Settings";
 import { AuthContext, type AuthContextValue } from "../lib/authContext";
 import { ThemeProvider } from "../lib/theme";
 import { THEME_STORAGE_KEY } from "../lib/themeContext";
 import { WARMUP_STORAGE_KEY } from "../lib/offlineData";
 import { WARMED_EVENT } from "../lib/offlineWarmup";
-import { queuePayment } from "../lib/outbox";
+import { markRefused, queuePayment } from "../lib/outbox";
+import { recordSend } from "../lib/offlineHealth";
 
 const teacher = { id: 1, username: "aymen", display_name: "Aymen Haddani" };
 
@@ -155,38 +156,149 @@ describe("Settings", () => {
 });
 
 describe("Settings › Offline", () => {
-  it("says nothing has been copied yet, and how it will happen", () => {
-    renderSettings();
-    expect(screen.getByRole("heading", { name: "Offline" })).toBeInTheDocument();
-    expect(screen.getByText("Not copied for offline use yet")).toBeInTheDocument();
-    expect(
-      screen.getByText("It happens on its own once Ardoise is installed and online for a moment."),
-    ).toBeInTheDocument();
-  });
+  function keep(key: string, over: Record<string, unknown> = {}) {
+    queuePayment({
+      key, account: teacher.id, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10",
+      amount: "200", paidDate: "2026-10-20", ...over,
+    });
+  }
+  const installed = () =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(display-mode: standalone)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  const workerOn = () =>
+    vi.stubGlobal("navigator", { ...navigator, serviceWorker: { controller: {} } });
+  const openDetails = () => userEvent.click(screen.getByRole("button", { name: "Show details" }));
+  const detailsList = () => within(screen.getByRole("list", { name: "Offline details" }));
 
-  it("says when the last copy was made", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says in one line that all is ready, with when the copy was made", () => {
+    installed();
+    workerOn();
     storeWarmup("2026-11-20T12:00:00.000Z");
     renderSettings();
-    expect(screen.getByText("Every screen can be read without a connection")).toBeInTheDocument();
+    expect(screen.getByText("All set for offline use")).toBeInTheDocument();
     expect(screen.getByText(/^Copied on Nov 20, 2026 at /)).toBeInTheDocument();
+    // The rest stays folded away for the teacher.
+    expect(screen.queryByRole("list", { name: "Offline details" })).toBeNull();
   });
 
-  it("updates as soon as a round finishes, without leaving the screen", () => {
-    renderSettings();
-    expect(screen.getByText("Not copied for offline use yet")).toBeInTheDocument();
+  it("says only the most important problem first: a refused payment before anything else", () => {
+    keep("a");
+    markRefused("a", { message: "Refused" });
+    renderSettings(); // also not installed, offline helper off, no copy
+    expect(screen.getByText("1 payment not recorded: please check")).toBeInTheDocument();
+    expect(screen.getByText("Fix it from Home.")).toBeInTheDocument();
+    expect(screen.queryByText("Opened in the browser")).toBeNull();
+  });
 
+  it("then a browser tab, with how to install", () => {
+    renderSettings();
+    expect(screen.getByText("Opened in the browser")).toBeInTheDocument();
+    expect(screen.getByText(/^In Safari: Share, then/)).toBeInTheDocument();
+  });
+
+  it("says to send waiting payments before installing: the installed app won't see them", () => {
+    keep("a");
+    renderSettings();
+    expect(screen.getByText(/^First send the waiting payments/)).toBeInTheDocument();
+  });
+
+  it("shows every check in the details, the copy updating without leaving the screen", async () => {
+    renderSettings();
+    await openDetails();
+    expect(detailsList().getByText("Opened in the browser")).toBeInTheDocument();
+    expect(detailsList().getByText("Offline reading not on yet")).toBeInTheDocument();
+    expect(detailsList().getByText("Not copied for offline use yet")).toBeInTheDocument();
+    expect(detailsList().getByText("No payment waiting")).toBeInTheDocument();
     act(() => {
       storeWarmup("2026-11-21T09:00:00.000Z");
       window.dispatchEvent(new Event(WARMED_EVENT));
     });
-
-    expect(screen.getByText("Every screen can be read without a connection")).toBeInTheDocument();
-    expect(screen.getByText(/^Copied on Nov 21, 2026 at /)).toBeInTheDocument();
+    expect(detailsList().getByText(/^Copied on Nov 21, 2026 at /)).toBeInTheDocument();
   });
 
-  it("treats an unreadable record as no copy rather than breaking the screen", () => {
+  it("treats an unreadable copy record as no copy rather than breaking the screen", async () => {
     localStorage.setItem(WARMUP_STORAGE_KEY, "{not json");
     renderSettings();
-    expect(screen.getByText("Not copied for offline use yet")).toBeInTheDocument();
+    await openDetails();
+    expect(detailsList().getByText("Not copied for offline use yet")).toBeInTheDocument();
+  });
+
+  it("says whether the phone agreed to keep the storage, and how much is used", async () => {
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      storage: {
+        persisted: () => Promise.resolve(false),
+        estimate: () => Promise.resolve({ usage: 1.2 * 1024 * 1024 }),
+      },
+    });
+    renderSettings();
+    await openDetails();
+    expect(await detailsList().findByText("Storage not protected")).toBeInTheDocument();
+    // In a browser tab, installing is the fix.
+    expect(
+      detailsList().getByText("Installed on the home screen, Ardoise is better protected. Space used: 1.2 MB."),
+    ).toBeInTheDocument();
+  });
+
+  it("counts waiting and refused payments for this account only, and since when", async () => {
+    keep("a");
+    keep("b", { forMonth: "2026-11" });
+    keep("c", { account: teacher.id + 1 });
+    markRefused("b", { message: "Refused" });
+    renderSettings();
+    await openDetails();
+    expect(detailsList().getByText("1 payment waiting to be sent · 1 not recorded")).toBeInTheDocument();
+    expect(detailsList().getByText(/^Waiting since .*Fix it from Home\.$/)).toBeInTheDocument();
+  });
+
+  it("says how this account's last sending went", async () => {
+    recordSend({ account: teacher.id, at: "2026-11-28T14:40:00.000Z", sent: 2, refused: 0, stopped: "network" });
+    renderSettings();
+    await openDetails();
+    expect(detailsList().getByText(/^Last sent on Nov 28, 2026 at /)).toBeInTheDocument();
+    expect(
+      detailsList().getByText("2 payments sent. Stopped for lack of network: the rest will go once online."),
+    ).toBeInTheDocument();
+  });
+
+  it("never shows another account's last sending on a shared phone, nor a damaged record", async () => {
+    recordSend({ account: teacher.id + 1, at: "2026-11-28T14:40:00.000Z", sent: 2, refused: 1 });
+    renderSettings();
+    await openDetails();
+    expect(detailsList().queryByText(/^Last sent/)).toBeNull();
+    localStorage.setItem("ardoise.outboxLastSend", JSON.stringify({ account: teacher.id, sent: 1 }));
+    await userEvent.click(screen.getByRole("button", { name: "Hide details" }));
+    await openDetails();
+    expect(detailsList().queryByText(/^Last sent/)).toBeNull();
+  });
+
+  it("sends the details as text through the phone's share menu, without any student's name", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, share });
+    keep("a");
+    renderSettings();
+    await openDetails();
+    await userEvent.click(screen.getByRole("button", { name: "Send these details" }));
+    const text = share.mock.calls[0]![0].text as string;
+    expect(text).toMatch(/^Ardoise, offline, on .* at /);
+    expect(text).toContain("! Opened in the browser");
+    expect(text).toContain("1 payment waiting to be sent");
+    expect(text).toMatch(/Version /);
+    expect(text).not.toContain("Amina");
+  });
+
+  it("copies them when the phone can't share, and says so", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, share: undefined, clipboard: { writeText } });
+    renderSettings();
+    await openDetails();
+    await userEvent.click(screen.getByRole("button", { name: "Send these details" }));
+    expect(writeText).toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent("Details copied");
   });
 });
