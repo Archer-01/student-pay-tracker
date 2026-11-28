@@ -3,7 +3,12 @@ import { useTranslation } from "react-i18next";
 import { AuthContext } from "../lib/authContext";
 import { lastWarmup, WARMED_EVENT } from "../lib/offlineWarmup";
 import { isInstalled, lastSend, useStorageHealth, workerActive, type LastSend } from "../lib/offlineHealth";
-import { outboxDamaged, useOutbox } from "../lib/outbox";
+import { outboxDamaged, resendSent, sentOf, useOutbox, type SentEntry } from "../lib/outbox";
+import { useReadOnly } from "../lib/connectivity";
+import { formatMoney } from "../lib/money";
+import { formatMonthTitle } from "../lib/dates";
+import { sendOutbox } from "../lib/outboxSender";
+import { Button } from "./ui";
 import { formatDate, localIso } from "../lib/dates";
 import { CheckIcon } from "./icons";
 
@@ -37,6 +42,10 @@ export function OfflineHealth() {
   const [send, setSend] = useState(() => lastSend(account));
   const [details, setDetails] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
+  const [askingResend, setAskingResend] = useState(false);
+  const [resent, setResent] = useState<string | null>(null);
+  const sent = account === null ? [] : sentOf(account);
+  const readOnly = useReadOnly();
   useEffect(() => {
     // Read again when the queue changes (a sending just ran) and after each copy.
     setSend(lastSend(account));
@@ -136,6 +145,18 @@ export function OfflineHealth() {
     hint: warmup ? t("offlineCopy.madeAt", when(warmup.at)) : "",
   };
 
+  function resend(keys: string[]) {
+    if (account === null) return;
+    setAskingResend(false);
+    try {
+      const count = resendSent(account, keys);
+      setResent(t("health.resent", { count }));
+      void sendOutbox(account);
+    } catch {
+      setResent(t("outbox.notKept"));
+    }
+  }
+
   async function shareDetails() {
     setShared(null);
     const now = new Date().toISOString();
@@ -184,6 +205,31 @@ export function OfflineHealth() {
               <Line key={c.key} check={c} />
             ))}
           </ul>
+          {/* Online only: sent offline it would only pile up as « en attente ». */}
+          {sent.length > 0 && !readOnly && (
+            <div className="flex flex-col gap-2 border-t border-line p-4">
+              <p className="text-sm text-muted">{t("health.sentKept", { count: sent.length })}</p>
+              {askingResend ? (
+                <ResendList sent={sent} onResend={resend} onCancel={() => setAskingResend(false)} />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResent(null);
+                    setAskingResend(true);
+                  }}
+                  className="flex min-h-11 items-center justify-center rounded-xl border-2 border-line px-4 font-bold text-brand hover:bg-brand-soft"
+                >
+                  {t("health.resend")}
+                </button>
+              )}
+            </div>
+          )}
+          {resent && (
+            <p role="status" className="border-t border-line p-4 text-sm font-bold text-ink">
+              {resent}
+            </p>
+          )}
           <div className="flex flex-col gap-2 border-t border-line p-4">
             <p className="text-sm text-muted">{t("health.shareHint")}</p>
             <button
@@ -201,6 +247,61 @@ export function OfflineHealth() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * What « Renvoyer » would send, every one ticked: a payment deleted on purpose from another device
+ * since would come back, so the developer unticks those first (decision 0017).
+ */
+function ResendList({
+  sent,
+  onResend,
+  onCancel,
+}: {
+  sent: SentEntry[];
+  onResend: (keys: string[]) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [ticked, setTicked] = useState<Set<string>>(() => new Set(sent.map((e) => e.key)));
+  const toggle = (key: string) =>
+    setTicked((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl bg-warn-soft p-4">
+      <p className="font-bold text-ink">{t("health.resendWarning")}</p>
+      <ul className="flex flex-col">
+        {sent.map((e) => (
+          <li key={e.key}>
+            <label className="flex min-h-11 cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                checked={ticked.has(e.key)}
+                onChange={() => toggle(e.key)}
+                className="h-5 w-5 shrink-0 accent-brand"
+              />
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="font-bold">{e.studentName}</span> · {formatMonthTitle(e.forMonth)} ·{" "}
+                {formatMoney(e.amount)}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          {t("common.noGoBack")}
+        </Button>
+        <Button type="button" disabled={ticked.size === 0} onClick={() => onResend([...ticked])} className="min-h-12">
+          {t("health.resendYes", { count: ticked.size })}
+        </Button>
+      </div>
     </div>
   );
 }

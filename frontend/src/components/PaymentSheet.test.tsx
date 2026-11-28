@@ -5,7 +5,7 @@ import { renderWithProviders } from "../test/render";
 import * as endpoints from "../api/endpoints";
 import { ApiError } from "../api/client";
 import { reportOffline, reportStored, resetConnectivity } from "../lib/connectivity";
-import { outboxEntries, queuePayment } from "../lib/outbox";
+import { outboxEntries, queuePayment, sentOf } from "../lib/outbox";
 import { SignedIn } from "../test/auth";
 import { usePaymentSheet } from "../lib/paymentSheetContext";
 import { PaymentSheetProvider } from "./PaymentSheet";
@@ -202,6 +202,18 @@ describe("taking a payment without a connection (decision 0017)", () => {
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(await screen.findByText(/already been sent: delete it from the student's page/i)).toBeInTheDocument();
     expect(outboxEntries()).toHaveLength(1);
+  });
+
+  it("forgets the phone's copy of a payment taken back with Undo", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    await user.click(screen.getByRole("button", { name: "Take a payment" }));
+    await user.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    await screen.findByText(/payment recorded: 200\sDH for Amina Benali/i);
+    expect(sentOf(7)).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await screen.findByText("Payment undone");
+    expect(sentOf(7)).toEqual([]);
   });
 
   it("sends what waits as soon as the server answers, and refreshes every screen", async () => {

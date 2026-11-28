@@ -8,7 +8,7 @@ import { formatMoney } from "../lib/money";
 import { PaymentSheetContext } from "../lib/paymentSheetContext";
 import { connectivity, useConnectivity, useReadOnly } from "../lib/connectivity";
 import { AuthContext } from "../lib/authContext";
-import { cancelQueued, entriesOf, useOutbox, useWaitingCounts } from "../lib/outbox";
+import { cancelQueued, entriesOf, forgetSent, useOutbox, useWaitingCounts } from "../lib/outbox";
 import { sendOutbox } from "../lib/outboxSender";
 import { resolveErrorMessage } from "../lib/errors";
 import { matchesName } from "../lib/search";
@@ -29,7 +29,7 @@ type Toast = {
    * The payment just recorded, while it can still be taken back: from the server, or, when it
    * was only kept on the phone, from the phone.
    */
-  undo?: { studentId: number; cycleNumber: number } | { queuedKey: string };
+  undo?: { studentId: number; cycleNumber: number; sentKey: string } | { queuedKey: string };
   /** The undo is on its way: the message stays until the server has answered. */
   undoing?: boolean;
   leaving: boolean;
@@ -77,11 +77,13 @@ export function PaymentSheetProvider({ children }: { children: ReactNode }) {
         show(cancelQueued(taken.queuedKey) ? { message: t("pay.undone") } : { message: t("outbox.alreadySent"), failed: true });
         return;
       }
-      const { studentId, cycleNumber } = taken;
+      const { studentId, cycleNumber, sentKey } = taken;
       if (connectivity().mode !== "live") return;
       setToast((current) => current && { ...current, undoing: true, leaving: false });
       try {
         await deletePayment(studentId, cycleNumber);
+        // Taken back on purpose: never sent again by « Renvoyer ».
+        forgetSent({ key: sentKey });
         changed(t("pay.undone"));
       } catch (err) {
         // Nothing changed, so nothing to refresh: just say why.
@@ -118,10 +120,10 @@ export function PaymentSheetProvider({ children }: { children: ReactNode }) {
               initialMonth={sheet.month}
               onCancel={close}
               onChangeStudent={sheet.pickedHere ? () => setSheet({ open: true, pickedHere: true }) : undefined}
-              onSuccess={(amount, name, cycleNumber) => {
+              onSuccess={(amount, name, cycleNumber, sentKey) => {
                 const studentId = sheet.studentId!;
                 close();
-                announce(t("pay.done", { amount: formatMoney(amount), name }), { studentId, cycleNumber });
+                announce(t("pay.done", { amount: formatMoney(amount), name }), { studentId, cycleNumber, sentKey });
               }}
               onKept={(amount, name, key) => {
                 close();

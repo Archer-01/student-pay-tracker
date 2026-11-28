@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
+import { useContext, useEffect, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { deletePayment, getLedger, getStudent, listPeriods, downloadLedgerPdf } from "../api/endpoints";
@@ -13,7 +13,8 @@ import { payableMonths } from "../lib/paymentDefaults";
 import { monthTiles, schoolYearStart, schoolYears, type MonthTile } from "../lib/schoolYear";
 import { usePaymentSheet } from "../lib/paymentSheetContext";
 import { useReadOnly } from "../lib/connectivity";
-import { useWaitingMonths, type OutboxEntry } from "../lib/outbox";
+import { forgetSent, useWaitingMonths, type OutboxEntry } from "../lib/outbox";
+import { AuthContext } from "../lib/authContext";
 import { StudentTasks } from "../components/tasks/StudentTasks";
 import { useFlashOnChange } from "../lib/useFlashOnChange";
 import { useMutation } from "../lib/useMutation";
@@ -585,6 +586,8 @@ function TileDetails({
   onChanged: (message: string) => void;
 }) {
   const { t } = useTranslation();
+  const user = useContext(AuthContext)?.user;
+  const account = user ? user.id : null;
   const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
   const remove = useMutation(deletePayment);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -600,6 +603,8 @@ function TileDetails({
     setDeleteError(null);
     try {
       await remove.mutate(studentId, paid.cycle_number);
+      // Deleted on purpose: never sent again by « Renvoyer » (decision 0017).
+      if (account !== null) forgetSent({ account, studentId, forMonth: tile.month });
       onChanged(t("payment.deleted", { month }));
     } catch (err) {
       setDeleteError(resolveErrorMessage(err, t));

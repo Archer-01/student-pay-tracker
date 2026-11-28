@@ -86,6 +86,14 @@ If the script's code changes later, edit it in the Apps Script project and « De
    on your laptop `base64 -i restored/tenant-1.db | pbcopy`, and in the shell
    `base64 -d > /data/tenant-1.db` followed by a paste and Ctrl-D. Delete any `-wal`/`-shm`
    file left beside a replaced database, then restart the service from the dashboard.
+5. **Get back the payments recorded since the backup.** The server has forgotten them, but the
+   teacher's phone keeps a copy of every payment it sent in the last 30 days (decision 0017).
+   Ask the teacher to open Ardoise, online: Réglages › Hors ligne › « Voir les détails » ›
+   « Renvoyer ces paiements » › « Oui, renvoyer ». The server records the ones it lost and
+   ignores, by their keys, the ones it still has. Before confirming, untick any payment deleted
+   on purpose from a computer since it was taken: it would come back. Payments entered from a
+   computer since the backup are not on the phone, and those of students enrolled after the
+   backup are refused (that student no longer exists): enter them again by hand.
 
 `ardoise db backup --to DIR` still makes a plain local copy on the same disk, for a quick safety
 copy before a risky change; it is not an off-site backup.

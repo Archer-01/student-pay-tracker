@@ -2,7 +2,7 @@ import { ApiError } from "../api/client";
 import { recordPayment } from "../api/endpoints";
 import i18n from "../i18n";
 import { resolveErrorMessage } from "./errors";
-import { entriesOf, isHeldHere, markAttempted, markRefused, removeEntry } from "./outbox";
+import { entriesOf, isHeldHere, markAttempted, markRefused, markSent } from "./outbox";
 import { recordSend, type LastSend } from "./offlineHealth";
 
 export type SendResult = {
@@ -85,7 +85,8 @@ async function send(account: number): Promise<SendResult> {
         // while this ran): it never lands in another teacher's file.
         account_id: entry.account,
       });
-      removeEntry(entry.key);
+      // Kept 30 more days, in case a server backup is restored (« Renvoyer » in Réglages).
+      markSent(entry.key);
       result.sent += 1;
     } catch (err) {
       if (later(err)) {

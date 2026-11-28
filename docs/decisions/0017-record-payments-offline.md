@@ -68,6 +68,12 @@ online-only, as in 0006.
   resend. On the same phone, step 2 rules it out (no delete while it waits); deleted from
   another device in between, it is accepted as rare. A tombstone of deleted keys would cost a
   table for it.
+- **A restored server backup forgets the payments sent since**, and the phone had removed them
+  once accepted. So the phone keeps every payment it sent for 30 more days, and « Renvoyer » in
+  Réglages sends them again on request, from a list to untick (never by itself: a payment deleted
+  on purpose would come back; deleting one on this phone forgets its copy, a correction updates
+  it, but one deleted from another device must be unticked by hand). Restoring a backup now has a step 5 in
+  `docs/backups.md`.
 - **Student numbers can be reused** after a delete (the admin CLI). Each payment carries when its
   student was created, and the server refuses it when that differs (409
   `payment_student_changed`), rather than recording it on whoever took the number.

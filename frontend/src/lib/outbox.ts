@@ -216,6 +216,102 @@ export function removeEntry(key: string): void {
 }
 
 /**
+ * Payments the server accepted, kept 30 more days (decision 0017): if a server backup is restored,
+ * the payments recorded since are gone from the server, and only the phone still has them.
+ * « Renvoyer » in Réglages sends them all again; their keys make the server keep the ones it has
+ * and record the ones it lost. Never sent again by itself: a payment deleted on purpose would come
+ * back, which is also why deleting one in the app forgets it here (`forgetSent`).
+ *
+ * A JSON array of payment entries with the day they were accepted (`sentAt`), like the queue.
+ */
+export const OUTBOX_SENT_KEY = "ardoise.outbox.sent";
+const KEEP_SENT_MS = 30 * 24 * 60 * 60 * 1000;
+
+export type SentEntry = OutboxEntry & { sentAt: string };
+
+function sentList(now = Date.now()): SentEntry[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(OUTBOX_SENT_KEY) ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((raw: unknown) => {
+      const entry = asPayment(raw);
+      const sentAt = (raw as { sentAt?: unknown }).sentAt;
+      if (!entry || typeof sentAt !== "string") return [];
+      // An unreadable date counts as expired, never as kept forever.
+      if (!(now - Date.parse(sentAt) <= KEEP_SENT_MS)) return [];
+      return [{ ...entry, sentAt }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+function writeSent(next: SentEntry[]): void {
+  try {
+    localStorage.setItem(OUTBOX_SENT_KEY, JSON.stringify(next));
+  } catch {
+    // storage full: only the copy kept against a restored backup is lost
+  }
+  listeners.forEach((listener) => listener());
+}
+
+/**
+ * The server accepted it: out of the queue, into the 30-day copy. Throws only if the queue
+ * can't be written, like `removeEntry` (sending it again would then return this same payment).
+ */
+export function markSent(key: string, now = new Date()): void {
+  const entry = fresh().find((e) => e.key === key);
+  if (entry) {
+    const kept: SentEntry = { ...entry, attempted: true, refused: undefined, sentAt: now.toISOString() };
+    writeSent([...sentList(now.getTime()).filter((e) => e.key !== key), kept]);
+  }
+  removeEntry(key);
+}
+
+/** One account's payments accepted in the last 30 days, kept against a restored backup. */
+export function sentOf(account: number): SentEntry[] {
+  return sentList().filter((e) => e.account === account);
+}
+
+type Month = { account: number; studentId: number; forMonth: string };
+const sameMonth = (e: SentEntry, m: Month) =>
+  e.account === m.account && e.studentId === m.studentId && e.forMonth === m.forMonth;
+
+/**
+ * A payment deleted on purpose here (undone, or « Supprimer ce paiement »): never sent back. By
+ * key, or by account, student and month (student numbers repeat between accounts).
+ */
+export function forgetSent(match: { key: string } | Month): void {
+  writeSent(sentList().filter((e) => ("key" in match ? e.key !== match.key : !sameMonth(e, match))));
+}
+
+/** A payment corrected here (« Modifier ce paiement »): the copy follows, so a resend isn't the typo. */
+export function updateSent(match: Month, change: { amount?: string; paidDate?: string }): void {
+  writeSent(sentList().map((e) => (sameMonth(e, match) ? { ...e, ...change } : e)));
+}
+
+/**
+ * « Renvoyer »: the payments ticked among this account's last 30 days (`keys`) go back in the
+ * queue, with their own keys (the server keeps what it has, records what it lost; one deleted
+ * elsewhere would come back, hence the list to untick). Returns how many.
+ */
+export function resendSent(account: number, keys: string[]): number {
+  const chosen = new Set(keys);
+  const mine = sentOf(account).filter((e) => chosen.has(e.key));
+  const queued = new Set(fresh().map((e) => e.key));
+  const again = mine
+    .filter((e) => !queued.has(e.key))
+    .map((e): OutboxEntry => {
+      const entry: Partial<SentEntry> = { ...e, attempted: true, refused: undefined };
+      delete entry.sentAt;
+      return entry as OutboxEntry;
+    });
+  write([...writable(), ...again]);
+  writeSent(sentList().filter((e) => !(e.account === account && chosen.has(e.key))));
+  return again.length;
+}
+
+/**
  * Payments being sent by the form itself right now: the sender leaves them alone meanwhile, so the
  * same payment isn't sent twice at once (harmless, by its key, but announced twice). In memory
  * only: if the app is killed mid-request, the entry is no longer held and the sender sends it.
@@ -283,7 +379,7 @@ function askToKeepStorage(): void {
 
 /** Another tab changed it. */
 function onStorage(event: StorageEvent): void {
-  if (event.key !== OUTBOX_KEY && event.key !== null) return;
+  if (event.key !== OUTBOX_KEY && event.key !== OUTBOX_SENT_KEY && event.key !== null) return;
   snapshot = null;
   listeners.forEach((listener) => listener());
 }

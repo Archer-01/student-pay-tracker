@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Route, Routes } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
-import { act, renderWithProviders, screen, within } from "../test/render";
+import { act, renderWithProviders, screen, waitFor, within } from "../test/render";
 import { Settings } from "./Settings";
 import { AuthContext, type AuthContextValue } from "../lib/authContext";
 import { ThemeProvider } from "../lib/theme";
 import { THEME_STORAGE_KEY } from "../lib/themeContext";
 import { WARMUP_STORAGE_KEY } from "../lib/offlineData";
 import { WARMED_EVENT } from "../lib/offlineWarmup";
-import { markRefused, queuePayment } from "../lib/outbox";
+import { markRefused, markSent, queuePayment } from "../lib/outbox";
+import { reportOffline } from "../lib/connectivity";
+import * as endpoints from "../api/endpoints";
 import { recordSend } from "../lib/offlineHealth";
 
 const teacher = { id: 1, username: "aymen", display_name: "Aymen Haddani" };
@@ -290,6 +292,35 @@ describe("Settings › Offline", () => {
     expect(text).toContain("1 payment waiting to be sent");
     expect(text).toMatch(/Version /);
     expect(text).not.toContain("Amina");
+  });
+
+  it("sends again only the payments left ticked, once confirmed", async () => {
+    const record = vi.spyOn(endpoints, "recordPayment").mockResolvedValue({} as never);
+    keep("a");
+    keep("b", { forMonth: "2026-11", studentName: "Karim Bennis" });
+    markSent("a");
+    markSent("b");
+    renderSettings();
+    await openDetails();
+    expect(screen.getByText(/^2 payments sent from this phone in the last 30 days/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send these payments again" }));
+    expect(screen.getByText(/deleted on purpose from another device would come back: untick it/)).toBeInTheDocument();
+    expect(record).not.toHaveBeenCalled();
+    // Deleted on purpose from the laptop: unticked.
+    await userEvent.click(screen.getByRole("checkbox", { name: /Karim Bennis/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Send 1 payment again" }));
+    expect(screen.getByRole("status")).toHaveTextContent("1 payment back in the queue to be sent.");
+    await waitFor(() => expect(record).toHaveBeenCalledWith(13, expect.objectContaining({ idempotency_key: "a" })));
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no resending offline", async () => {
+    keep("a");
+    markSent("a");
+    renderSettings();
+    await openDetails();
+    act(() => reportOffline());
+    expect(screen.queryByRole("button", { name: "Send these payments again" })).toBeNull();
   });
 
   it("copies them when the phone can't share, and says so", async () => {

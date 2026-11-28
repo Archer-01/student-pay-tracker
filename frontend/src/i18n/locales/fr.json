@@ -624,6 +624,14 @@
     "notShared": "Impossible de partager ou de copier les détails. Faites plutôt une capture d'écran.",
     "reportTitle": "Ardoise, hors ligne, le {{date}} à {{time}}",
     "damaged": "Liste d'attente illisible, mise de côté",
-    "damagedHint": "Des paiements gardés n'ont peut-être pas été envoyés. Envoyez ces détails au développeur."
+    "damagedHint": "Des paiements gardés n'ont peut-être pas été envoyés. Envoyez ces détails au développeur.",
+    "sentKept_one": "{{count}} paiement envoyé depuis ce téléphone ces 30 derniers jours est gardé en copie, au cas où le serveur reviendrait à une ancienne sauvegarde.",
+    "sentKept_other": "{{count}} paiements envoyés depuis ce téléphone ces 30 derniers jours sont gardés en copie, au cas où le serveur reviendrait à une ancienne sauvegarde.",
+    "resend": "Renvoyer ces paiements",
+    "resendWarning": "À faire seulement si le développeur le demande. Un paiement supprimé exprès depuis un autre appareil reviendrait : décochez-le.",
+    "resent_one": "{{count}} paiement remis en attente d'envoi.",
+    "resent_other": "{{count}} paiements remis en attente d'envoi.",
+    "resendYes_one": "Renvoyer {{count}} paiement",
+    "resendYes_other": "Renvoyer {{count}} paiements"
   }
 }

@@ -194,6 +194,14 @@ the phone and sent later (decision 0017, below).
   vérifié »); no network, 5xx, 401, 408, 429 or another account stop there and keep everything. Tried on connectivity turning live, `visibilitychange`, `online`, and every
   minute while some wait (iOS has no Background Sync). An entry is `attempted` before its first
   sending: from then on it can't be taken back on the phone alone.
+- **Sent payments are kept 30 more days** (`ardoise.outbox.sent`, `markSent`), against a server
+  backup restored after they went: Réglages › Hors ligne › « Voir les détails » › « Renvoyer ces
+  paiements » lists them, all ticked, and puts the ticked ones back in the queue with their own
+  keys (the server keeps what it has, records what it lost; `docs/backups.md`, step 5). Online
+  only, never by itself. A payment deleted from another device would come back, hence the list
+  to untick; one deleted on purpose here (« Supprimer ce paiement », the toast's « Annuler ») is
+  forgotten (`forgetSent`, by key or by account, student and month), and a correction here
+  updates the copy (`updateSent`).
 - **Never twice**: a month with a payment waiting on the phone isn't offered to pay again, and its
   recorded payment can't be corrected or deleted while one waits (deleted, it would be recorded
   again). A refused one holds nothing, so it can be typed again while its card still shows it.

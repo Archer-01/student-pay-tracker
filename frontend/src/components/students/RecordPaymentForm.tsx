@@ -15,6 +15,7 @@ import {
   markNotAttempted,
   newPaymentKey,
   queuePayment,
+  markSent,
   releaseHold,
   removeEntry,
   useWaitingMonths,
@@ -33,7 +34,7 @@ type Props = {
    * Called with the amount actually sent and the student's name, for the confirmation, and the
    * cycle the payment was recorded against, so it can be undone.
    */
-  onSuccess: (amount: string, studentName: string, cycleNumber: number) => void;
+  onSuccess: (amount: string, studentName: string, cycleNumber: number, key: string) => void;
   /**
    * The server couldn't be reached, so the payment was kept on the phone, to be sent later
    * (decision 0017). With its key, so it can be taken back while never sent.
@@ -162,8 +163,15 @@ function PaymentFields({
         ...(user ? { account_id: user.id } : {}),
         student_created_at: student.created_at,
       });
-      if (keptAhead) forget();
-      onSuccess(normalized, student.full_name, payment.cycle_number);
+      if (keptAhead) {
+        try {
+          // Kept 30 more days, in case a server backup is restored (« Renvoyer » in Réglages).
+          markSent(key);
+        } catch {
+          // storage blocked: the entry stays, and sending it again returns this same payment
+        }
+      }
+      onSuccess(normalized, student.full_name, payment.cycle_number, key);
     } catch (err) {
       // Whatever the sender would send again later (lost on the way, the server down or busy,
       // signed out, another account signed in): kept with the same key, so if it did arrive,

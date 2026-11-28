@@ -6,7 +6,7 @@ import * as endpoints from "../../api/endpoints";
 import { ApiError } from "../../api/client";
 import { SignedIn } from "../../test/auth";
 import { reportOffline } from "../../lib/connectivity";
-import { isHeldHere, markRefused, outboxEntries, queuePayment } from "../../lib/outbox";
+import { isHeldHere, markRefused, outboxEntries, queuePayment, sentOf } from "../../lib/outbox";
 import { RecordPaymentForm } from "./RecordPaymentForm";
 
 const today = (() => {
@@ -86,7 +86,7 @@ describe("RecordPaymentForm", () => {
       }),
     );
     // The cycle comes back with it, so the confirmation can offer to undo exactly this payment.
-    expect(onSuccess).toHaveBeenCalledWith("200", "Amina Benali", 1);
+    expect(onSuccess).toHaveBeenCalledWith("200", "Amina Benali", 1, expect.stringMatching(UUID));
   });
 
   it("offers the next month in advance, after the months owed", async () => {
@@ -212,6 +212,8 @@ describe("RecordPaymentForm without a connection (decision 0017)", () => {
     act(() => answer({ student_id: 13, cycle_number: 1, amount: "200.00" } as never));
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(outboxEntries()).toEqual([]);
+    // Kept 30 more days, in case a server backup is restored.
+    expect(sentOf(7).map((e) => e.key)).toEqual([entry.key]);
     expect(isHeldHere(entry.key)).toBe(false);
   });
 

@@ -9,8 +9,13 @@ import {
   newPaymentKey,
   outboxDamaged,
   outboxEntries,
+  forgetSent,
+  markSent,
   removeEntry,
   queuePayment,
+  resendSent,
+  sentOf,
+  updateSent,
   resetOutboxForTests,
   sumAmounts,
 } from "./outbox";
@@ -163,5 +168,69 @@ describe("the stored format (it must outlive the version that wrote it)", () => 
     expect(() => keep("a")).toThrow();
     expect(localStorage.getItem(OUTBOX_KEY)).toBe(newer);
     expect(setAside()).toEqual([]);
+  });
+});
+
+describe("the 30-day copy of sent payments (against a restored server backup)", () => {
+  it("keeps a sent payment out of the queue, for 30 days", () => {
+    keep("a");
+    markSent("a", new Date("2026-11-01T10:00:00Z"));
+    expect(outboxEntries()).toEqual([]);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-20T10:00:00Z"));
+    expect(sentOf(7).map((e) => e.key)).toEqual(["a"]);
+    vi.setSystemTime(new Date("2026-12-02T10:00:00Z"));
+    expect(sentOf(7)).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it("sends them all again with their own keys, never twice in the queue, for this account only", () => {
+    keep("a");
+    keep("b", 8);
+    markSent("a");
+    markSent("b");
+    keep("a2");
+    expect(resendSent(7, ["a", "b"])).toBe(1); // "b" is account 8's: never this account's to send
+    expect(outboxEntries().map((e) => [e.key, e.attempted])).toEqual([
+      ["a2", false],
+      ["a", true],
+    ]);
+    expect(sentOf(7)).toEqual([]);
+    expect(sentOf(8).map((e) => e.key)).toEqual(["b"]);
+  });
+
+  it("forgets a payment deleted on purpose, by its key or its student and month", () => {
+    keep("a");
+    queuePayment({
+      key: "b", account: 7, studentId: 14, studentName: "Karim", forMonth: "2026-11", amount: "200", paidDate: "2026-11-20",
+    });
+    markSent("a");
+    markSent("b");
+    forgetSent({ key: "a" });
+    forgetSent({ account: 7, studentId: 14, forMonth: "2026-11" });
+    expect(sentOf(7)).toEqual([]);
+  });
+});
+
+describe("the copy follows what is done in the app", () => {
+  it("follows a correction, and forgets only this account's month", () => {
+    keep("a");
+    keep("b", 9); // another account, same student number and month
+    markSent("a");
+    markSent("b");
+    updateSent({ account: 7, studentId: 13, forMonth: "2026-10" }, { amount: "300", paidDate: "2026-10-21" });
+    expect(sentOf(7)[0]).toMatchObject({ amount: "300", paidDate: "2026-10-21" });
+    expect(sentOf(9)[0]).toMatchObject({ amount: "200" });
+    forgetSent({ account: 9, studentId: 13, forMonth: "2026-10" });
+    expect(sentOf(7)).toHaveLength(1);
+    expect(sentOf(9)).toEqual([]);
+  });
+
+  it("treats an unreadable sending date as expired, never as kept forever", () => {
+    keep("a");
+    markSent("a");
+    const stored = JSON.parse(localStorage.getItem("ardoise.outbox.sent")!);
+    localStorage.setItem("ardoise.outbox.sent", JSON.stringify([{ ...stored[0], sentAt: "nonsense" }]));
+    expect(sentOf(7)).toEqual([]);
   });
 });

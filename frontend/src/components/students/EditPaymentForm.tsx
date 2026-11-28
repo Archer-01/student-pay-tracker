@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useContext, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { updatePayment } from "../../api/endpoints";
 import type { LedgerEntry, PaymentUpdate } from "../../api/types";
@@ -6,6 +6,8 @@ import { useMutation } from "../../lib/useMutation";
 import { fieldErrors, resolveErrorMessage } from "../../lib/errors";
 import { formatMoney } from "../../lib/money";
 import { todayIso } from "../../lib/dates";
+import { AuthContext } from "../../lib/authContext";
+import { updateSent } from "../../lib/outbox";
 import { Button, DateField, MoneyField } from "../ui";
 
 type Props = {
@@ -26,6 +28,7 @@ type Props = {
  * made before a price cut can be above today's price, and that is not an error).
  */
 export function EditPaymentForm({ studentId, entry, monthlyPrice, onSuccess, onCancel }: Props) {
+  const user = useContext(AuthContext)?.user;
   const { t } = useTranslation();
   const update = useMutation(updatePayment);
   const originalAmount = entry.amount.replace(/\.0+$/, "");
@@ -66,6 +69,13 @@ export function EditPaymentForm({ studentId, entry, monthlyPrice, onSuccess, onC
     if (dateChanged) body.paid_date = paidDate;
     try {
       await update.mutate(studentId, entry.cycle_number, body);
+      // The phone's 30-day copy follows the correction, so « Renvoyer » never sends the typo.
+      if (user) {
+        updateSent(
+          { account: user.id, studentId, forMonth: entry.expected_due_date.slice(0, 7) },
+          { ...(amountChanged ? { amount: normalized } : {}), ...(dateChanged ? { paidDate } : {}) },
+        );
+      }
       onSuccess();
     } catch (err) {
       const fields = fieldErrors(err);

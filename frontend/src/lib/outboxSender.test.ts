@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as endpoints from "../api/endpoints";
 import { ApiError } from "../api/client";
-import { cancelQueued, holdWhileSending, outboxEntries, queuePayment, releaseHold, resetOutboxForTests } from "./outbox";
+import {
+  cancelQueued,
+  holdWhileSending,
+  outboxEntries,
+  queuePayment,
+  releaseHold,
+  resetOutboxForTests,
+  sentOf,
+} from "./outbox";
 import { sendOutbox } from "./outboxSender";
 import { lastSend } from "./offlineHealth";
 
@@ -26,6 +34,7 @@ describe("sendOutbox", () => {
       account_id: 7,
     });
     expect(outboxEntries()).toEqual([]);
+    expect(sentOf(7).map((e) => e.key)).toEqual(["a", "b"]); // kept 30 days, against a restored backup
   });
 
   it("only sends the signed-in account's payments: student numbers repeat between teachers", async () => {

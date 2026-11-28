@@ -624,6 +624,14 @@
     "notShared": "Couldn't share or copy the details. Take a screenshot instead.",
     "reportTitle": "Ardoise, offline, on {{date}} at {{time}}",
     "damaged": "Unreadable waiting list, set aside",
-    "damagedHint": "Kept payments may not have been sent. Send these details to the developer."
+    "damagedHint": "Kept payments may not have been sent. Send these details to the developer.",
+    "sentKept_one": "{{count}} payment sent from this phone in the last 30 days is kept as a copy, in case the server goes back to an older backup.",
+    "sentKept_other": "{{count}} payments sent from this phone in the last 30 days are kept as a copy, in case the server goes back to an older backup.",
+    "resend": "Send these payments again",
+    "resendWarning": "Only if the developer asks for it. A payment deleted on purpose from another device would come back: untick it.",
+    "resent_one": "{{count}} payment back in the queue to be sent.",
+    "resent_other": "{{count}} payments back in the queue to be sent.",
+    "resendYes_one": "Send {{count}} payment again",
+    "resendYes_other": "Send {{count}} payments again"
   }
 }

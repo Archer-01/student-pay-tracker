@@ -7,7 +7,7 @@ import * as endpoints from "../api/endpoints";
 import { PaymentSheetProvider } from "../components/PaymentSheet";
 import { StudentDetail } from "./StudentDetail";
 import { reportStored, resetConnectivity } from "../lib/connectivity";
-import { queuePayment } from "../lib/outbox";
+import { markSent, queuePayment, sentOf } from "../lib/outbox";
 import { SignedIn } from "../test/auth";
 
 function student(over: Partial<Record<string, unknown>> = {}) {
@@ -324,6 +324,34 @@ describe("StudentDetail correcting a payment", () => {
     await userEvent.click(screen.getByRole("button", { name: /^delete$/i }));
     expect(remove).toHaveBeenCalledWith(5, 1);
     expect(await screen.findByText(/payment deleted: october 2026/i)).toBeInTheDocument();
+  });
+
+  it("forgets the phone's copy of a payment deleted on purpose, so « Renvoyer » never brings it back", async () => {
+    vi.spyOn(endpoints, "deletePayment").mockResolvedValue(undefined as never);
+    queuePayment({
+      key: "oct", account: 7, studentId: 5, studentName: "Fatima Zahra", forMonth: "2026-10", amount: "200",
+      paidDate: "2026-10-10",
+    });
+    markSent("oct");
+    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
+    vi.spyOn(endpoints, "getLedger").mockResolvedValue(paidLedger as never);
+    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
+    // Signed in: the copy forgotten is this account's (numbers repeat between accounts).
+    renderWithProviders(
+      <SignedIn>
+        <PaymentSheetProvider>
+          <Routes>
+            <Route path="/students/:id" element={<StudentDetail />} />
+          </Routes>
+        </PaymentSheetProvider>
+      </SignedIn>,
+      { route: "/students/5" },
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /^October 2026 · paid late/ }));
+    await userEvent.click(screen.getByRole("button", { name: /delete this payment/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    await screen.findByText(/payment deleted: october 2026/i);
+    expect(sentOf(7)).toEqual([]);
   });
 
   it("offers no correction while offline", async () => {
