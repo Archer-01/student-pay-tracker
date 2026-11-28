@@ -30,10 +30,18 @@ export function unreachable(err: unknown): boolean {
 export function later(err: unknown): boolean {
   if (unreachable(err)) return true;
   if (!(err instanceof ApiError)) return false;
+  // Not Ardoise's answer (a Wi-Fi login page, a proxy): it says nothing about the payment.
+  if (!err.fromServer) return true;
   return [401, 408, 429].includes(err.status) || err.code === "payment_for_another_account";
 }
 
 let running: { account: number; result: Promise<SendResult> } | null = null;
+
+/**
+ * Refused by the server, but the refusal couldn't be noted (storage full): left alone for the rest
+ * of this session, so it doesn't hold up every payment behind it. Still kept on the phone.
+ */
+const refusedUnnoted = new Set<string>();
 
 /**
  * Send this account's waiting payments, oldest first, one at a time. Only an accepted answer
@@ -56,7 +64,8 @@ export function sendOutbox(account: number): Promise<SendResult> {
 /** Why a sending stopped early, for the health panel. */
 function stopReason(err: unknown): NonNullable<LastSend["stopped"]> {
   if (!(err instanceof ApiError)) return "other"; // not the server's answer: the phone's own trouble
-  if (err.status === 0) return "network";
+  // No answer, or not Ardoise's own (a Wi-Fi login page): the connection isn't really there.
+  if (err.status === 0 || !err.fromServer) return "network";
   if (err.status === 401) return "signedOut";
   if (err.code?.endsWith("_for_another_account")) return "otherAccount";
   if (err.status === 408 || err.status === 429) return "busy";
@@ -71,7 +80,7 @@ async function send(account: number): Promise<SendResult> {
     // Read again just before it goes: taken back on the phone meanwhile, or refused by another
     // run, it isn't sent. From here on it counts as tried, so it can't be taken back.
     const entry = entriesOf(account).find((e) => e.key === key);
-    if (!entry || entry.refused || isHeldHere(entry.key)) continue;
+    if (!entry || entry.refused || isHeldHere(entry.key) || refusedUnnoted.has(entry.key)) continue;
     tried = true;
     markAttempted(entry.key);
     try {
@@ -93,7 +102,15 @@ async function send(account: number): Promise<SendResult> {
         stopped = stopReason(err);
         break;
       }
-      markRefused(entry.key, { message: refusalMessage(err), code: err instanceof ApiError ? err.code : undefined });
+      try {
+        markRefused(entry.key, { message: refusalMessage(err), code: err instanceof ApiError ? err.code : undefined });
+      } catch {
+        // Storage full or blocked: it can't be marked, so it would be sent (and refused) again
+        // every minute. Skipped from now on in this session; it stays kept on the phone.
+        refusedUnnoted.add(entry.key);
+        stopped = "other";
+        continue;
+      }
       result.refused += 1;
     }
   }
@@ -105,6 +122,7 @@ async function send(account: number): Promise<SendResult> {
 /** For tests: forget a sending still in flight from a test that ended early. */
 export function resetOutboxSenderForTests(): void {
   running = null;
+  refusedUnnoted.clear();
 }
 
 /** The server's own sentence when it gave one; a request it couldn't read (422) gets ours. */

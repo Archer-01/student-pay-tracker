@@ -1,4 +1,4 @@
-import { apiRequest, downloadFile } from "./client";
+import { apiRequest, downloadFile, WRITE_TIMEOUT_MS } from "./client";
 import type {
   UserOut,
   LoginRequest,
@@ -66,8 +66,13 @@ export function updateStudent(id: number, body: StudentUpdate) {
   return apiRequest<StudentOut>(`/students/${id}`, { method: "PATCH", body });
 }
 
+/** Given up after 15 s without an answer: safe to send again, by its idempotency key. */
 export function recordPayment(studentId: number, body: PaymentCreate) {
-  return apiRequest<PaymentOut>(`/students/${studentId}/payments`, { method: "POST", body });
+  return apiRequest<PaymentOut>(`/students/${studentId}/payments`, {
+    method: "POST",
+    body,
+    timeoutMs: WRITE_TIMEOUT_MS,
+  });
 }
 
 export function updatePayment(studentId: number, cycleNumber: number, body: PaymentUpdate) {

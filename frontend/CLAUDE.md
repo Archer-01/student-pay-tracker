@@ -189,9 +189,14 @@ the phone and sent later (decision 0017, below).
 - **Sending them** (`lib/outboxSender.ts`, run from `PaymentSheetProvider`): one at a time, in
   order, only the signed-in account's, each re-read from storage just before it goes (taken back
   meanwhile, it isn't sent) and sent with `account_id`, which the server refuses (409
-  `payment_for_another_account`) when another account is signed in. Only a 2xx removes one. Other
-  4xx mark it refused with the reason (shown on Accueil, with what was typed, until « J'ai
-  vérifié »); no network, 5xx, 401, 408, 429 or another account stop there and keep everything. Tried on connectivity turning live, `visibilitychange`, `online`, and every
+  `payment_for_another_account`) when another account is signed in. Only a 2xx removes one. Only
+  Ardoise's own answer can refuse one (`ApiError.fromServer`: a JSON body with `detail`): other
+  4xx from the server mark it refused with the reason (shown on Accueil, with what was typed,
+  until « J'ai vérifié »); no network, 5xx, 401, 408, 429, another account, or a 4xx page that
+  isn't Ardoise's (a Wi-Fi login page) stop there and keep everything. A payment unanswered
+  after 15 s (`WRITE_TIMEOUT_MS`, `recordPayment` only: other writes have no key and would be
+  typed twice) counts as no network. A refusal that can't even be noted (storage full) leaves the
+  payment kept, skipped for the rest of the session so it doesn't block the others. Tried on connectivity turning live, `visibilitychange`, `online`, and every
   minute while some wait (iOS has no Background Sync). An entry is `attempted` before its first
   sending: from then on it can't be taken back on the phone alone.
 - **Sent payments are kept 30 more days** (`ardoise.outbox.sent`, `markSent`), against a server

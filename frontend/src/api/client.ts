@@ -8,6 +8,9 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api/v1";
 
 export type ValidationDetail = { loc: (string | number)[]; msg: string; type: string };
 
+/** How long a payment may go unanswered before it counts as no network (`recordPayment`). */
+export const WRITE_TIMEOUT_MS = 15_000;
+
 /**
  * Called whenever the API answers 401 — i.e. the session cookie is missing, expired, or was
  * revoked. `AuthProvider` registers a handler that drops to the login screen.
@@ -36,12 +39,19 @@ export class ApiError extends Error {
   detail: string | ValidationDetail[];
   /** Stable machine string on domain errors (400/404/409), e.g. "student_not_found". Undefined for 422. */
   code?: string;
+  /**
+   * The answer came from Ardoise's server (a JSON body with `detail`), not from something in
+   * between: a Wi-Fi login page or a proxy answering 403/404 with HTML. Only Ardoise's own
+   * answer can refuse a kept payment (decision 0017).
+   */
+  fromServer: boolean;
 
-  constructor(status: number, detail: string | ValidationDetail[], code?: string) {
+  constructor(status: number, detail: string | ValidationDetail[], code?: string, fromServer = true) {
     super(ApiError.describe(detail));
     this.status = status;
     this.detail = detail;
     this.code = code;
+    this.fromServer = fromServer;
   }
 
   /**
@@ -63,6 +73,12 @@ type RequestOptions = {
   method?: string;
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
+  /**
+   * Give up after this long without an answer, as if the network had failed. Only for a write
+   * that is safe to send again (a payment, by its key): any other write cut off after reaching
+   * the server would be typed twice.
+   */
+  timeoutMs?: number;
 };
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
@@ -76,9 +92,14 @@ function buildUrl(path: string, query?: RequestOptions["query"]): string {
 
 export async function apiRequest<T>(
   path: string,
-  { method = "GET", body, query }: RequestOptions = {},
+  { method = "GET", body, query, timeoutMs }: RequestOptions = {},
 ): Promise<T> {
   let res: Response;
+  // A payment that never answers (a signal too weak to fail) is given up after a while, as if the
+  // network had failed: kept, it goes again later by its key, rather than blocking every sending
+  // behind it.
+  const controller = new AbortController();
+  const timer = timeoutMs === undefined ? undefined : setTimeout(() => controller.abort(), timeoutMs);
   try {
     res = await fetch(buildUrl(path, query), {
       method,
@@ -88,12 +109,15 @@ export async function apiRequest<T>(
         ...(body ? { "Content-Type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
     });
   } catch {
     // No network at all. Reads are answered by the service worker when it can; this is what
     // reaches a write (never stored or replayed) or a read with no worker installed.
     reportOffline();
     throw new ApiError(0, i18n.t("errors.network"), "network");
+  } finally {
+    clearTimeout(timer);
   }
 
   // The service worker stamps a stored copy with when it was saved (sw/service-worker.js).
@@ -109,7 +133,7 @@ export async function apiRequest<T>(
       throw new ApiError(res.status, i18n.t("errors.offline"), "offline");
     }
     if (!savedAt) reportLive();
-    throw new ApiError(res.status, payload?.detail ?? res.statusText, payload?.code);
+    throw new ApiError(res.status, payload?.detail ?? res.statusText, payload?.code, payload?.detail !== undefined);
   }
   if (!savedAt) reportLive();
   // A change the server accepted: the copy kept for offline use is now behind (useOfflineWarmup).

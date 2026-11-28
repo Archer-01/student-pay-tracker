@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiRequest, downloadFile, setUnauthorizedHandler } from "./client";
+import { ApiError, apiRequest, downloadFile, setUnauthorizedHandler, WRITE_TIMEOUT_MS } from "./client";
 import { connectivity, resetConnectivity } from "../lib/connectivity";
 import { DATA_CHANGED_EVENT } from "../lib/offlineData";
 
@@ -191,5 +191,49 @@ describe("telling the offline copy that something changed", () => {
     await apiRequest("/students", { method: "POST", body: {} });
     expect(changed).toHaveBeenCalledTimes(1);
     window.removeEventListener(DATA_CHANGED_EVENT, changed);
+  });
+});
+
+describe("answers that aren't Ardoise's, and writes that never answer", () => {
+  it("tells Ardoise's own refusal from a page in between", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "no", code: "x" }, 409));
+    const ours = await apiRequest("/x", { method: "POST", body: {} }).catch((e: ApiError) => e);
+    expect((ours as ApiError).fromServer).toBe(true);
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("<html>Wi-Fi login</html>", { status: 403, statusText: "Forbidden" }));
+    const portal = await apiRequest("/x", { method: "POST", body: {} }).catch((e: ApiError) => e);
+    expect((portal as ApiError).fromServer).toBe(false);
+  });
+
+  it("gives up on a write after 15 seconds without an answer, as no network", async () => {
+    vi.useFakeTimers();
+    vi.mocked(fetch).mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) =>
+          (init as RequestInit).signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
+        ),
+    );
+    const write = apiRequest("/x", { method: "POST", body: {}, timeoutMs: WRITE_TIMEOUT_MS }).catch((e: ApiError) => e);
+    await vi.advanceTimersByTimeAsync(WRITE_TIMEOUT_MS);
+    const err = (await write) as ApiError;
+    expect(err.status).toBe(0);
+    expect(err.code).toBe("network");
+    vi.useRealTimers();
+  });
+
+  it("never cuts off another write: typed twice, it would be recorded twice", async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    vi.mocked(fetch).mockImplementationOnce(
+      (_url, init) =>
+        new Promise((resolve) => {
+          (init as RequestInit).signal!.addEventListener("abort", () => (aborted = true));
+          setTimeout(() => resolve(jsonResponse({ id: 1 }, 201)), 40_000);
+        }),
+    );
+    const write = apiRequest("/students", { method: "POST", body: {} });
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(await write).toEqual({ id: 1 });
+    expect(aborted).toBe(false);
+    vi.useRealTimers();
   });
 });

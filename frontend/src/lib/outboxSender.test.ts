@@ -183,3 +183,35 @@ describe("payments the form is sending itself", () => {
     expect(endpoints.recordPayment).toHaveBeenCalledWith(13, expect.objectContaining({ student_created_at: "2026-09-01T08:00:00" }));
   });
 });
+
+describe("answers that don't come from Ardoise, and a phone out of space", () => {
+  it("never refuses a payment on a page that isn't Ardoise's (a Wi-Fi login page)", async () => {
+    keep("a");
+    keep("b", { forMonth: "2026-11" });
+    vi.mocked(endpoints.recordPayment).mockRejectedValueOnce(new ApiError(404, "Not Found", undefined, false));
+    expect(await sendOutbox(7)).toEqual({ sent: 0, refused: 0 });
+    expect(outboxEntries().some((e) => e.refused)).toBe(false);
+    expect(lastSend(7)).toMatchObject({ stopped: "network" });
+  });
+
+  it("leaves alone, but keeps, a payment whose refusal can't even be noted, and goes on", async () => {
+    keep("a");
+    keep("b", { forMonth: "2026-11" });
+    vi.mocked(endpoints.recordPayment)
+      .mockRejectedValueOnce(new ApiError(409, "duplicate", "duplicate_payment"))
+      .mockResolvedValue({} as never);
+    const real = Storage.prototype.setItem;
+    let calls = 0;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key: string, value: string) {
+      // markAttempted goes through; the refusal's note finds the phone full.
+      if (key === "ardoise.outbox" && ++calls === 2) throw new Error("QuotaExceededError");
+      real.call(this, key, value);
+    });
+    expect(await sendOutbox(7)).toEqual({ sent: 1, refused: 0 }); // "b" still went
+    vi.mocked(Storage.prototype.setItem).mockRestore();
+    expect(outboxEntries().map((e) => e.key)).toEqual(["a"]); // kept, not marked
+    // Not sent again (and refused again) every minute.
+    await sendOutbox(7);
+    expect(endpoints.recordPayment).toHaveBeenCalledTimes(2);
+  });
+});
