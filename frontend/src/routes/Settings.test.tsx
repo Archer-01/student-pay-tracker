@@ -304,7 +304,7 @@ describe("Settings › Offline", () => {
     await openDetails();
     expect(screen.getByText(/^2 payments sent from this phone in the last 30 days/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send these payments again" }));
-    expect(screen.getByText(/deleted on purpose from another device would come back: untick it/)).toBeInTheDocument();
+    expect(screen.getByText(/deleted on purpose from another device, untick its box below/)).toBeInTheDocument();
     expect(record).not.toHaveBeenCalled();
     // Deleted on purpose from the laptop: unticked.
     await userEvent.click(screen.getByRole("checkbox", { name: /Karim Bennis/ }));

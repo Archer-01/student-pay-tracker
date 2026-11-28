@@ -628,7 +628,7 @@
     "sentKept_one": "{{count}} paiement envoyé depuis ce téléphone ces 30 derniers jours est gardé en copie, au cas où le serveur reviendrait à une ancienne sauvegarde.",
     "sentKept_other": "{{count}} paiements envoyés depuis ce téléphone ces 30 derniers jours sont gardés en copie, au cas où le serveur reviendrait à une ancienne sauvegarde.",
     "resend": "Renvoyer ces paiements",
-    "resendWarning": "À faire seulement si le développeur le demande. Un paiement supprimé exprès depuis un autre appareil reviendrait : décochez-le.",
+    "resendWarning": "À faire seulement si le développeur le demande. Si un de ces paiements a été supprimé exprès depuis un autre appareil, décochez sa case ci-dessous, sinon il sera enregistré de nouveau.",
     "resent_one": "{{count}} paiement remis en attente d'envoi.",
     "resent_other": "{{count}} paiements remis en attente d'envoi.",
     "resendYes_one": "Renvoyer {{count}} paiement",
