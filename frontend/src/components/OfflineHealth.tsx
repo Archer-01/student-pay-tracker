@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AuthContext } from "../lib/authContext";
 import { lastWarmup, WARMED_EVENT } from "../lib/offlineWarmup";
 import { isInstalled, lastSend, useStorageHealth, workerActive, type LastSend } from "../lib/offlineHealth";
-import { useOutbox } from "../lib/outbox";
+import { outboxDamaged, useOutbox } from "../lib/outbox";
 import { formatDate, localIso } from "../lib/dates";
 import { CheckIcon } from "./icons";
 
@@ -18,7 +18,7 @@ type Check = {
  * The order a problem is told in the one-line summary: what can cost money first (payments the
  * server refused), then what can lose kept payments, then what stops reading offline.
  */
-const PRIORITY = ["payments", "installed", "storage", "worker", "copy"];
+const PRIORITY = ["payments", "damaged", "installed", "storage", "worker", "copy"];
 
 /**
  * Réglages › Hors ligne (decision 0017). The teacher sees one line: « Prêt pour le hors ligne »,
@@ -113,6 +113,9 @@ export function OfflineHealth() {
         .filter(Boolean)
         .join(" "),
     },
+    // An unreadable list of kept payments, set aside rather than lost: only the developer can
+    // look into it, so the teacher is asked to send the details.
+    ...(outboxDamaged() ? [{ key: "damaged", ok: false, title: t("health.damaged"), hint: t("health.damagedHint") }] : []),
     ...(send
       ? [
           {

@@ -615,6 +615,8 @@
     "share": "Envoyer ces détails",
     "copied": "Détails copiés : collez-les dans un message au développeur.",
     "notShared": "Impossible de partager ou de copier les détails. Faites plutôt une capture d'écran.",
-    "reportTitle": "Ardoise, hors ligne, le {{date}} à {{time}}"
+    "reportTitle": "Ardoise, hors ligne, le {{date}} à {{time}}",
+    "damaged": "Liste d'attente illisible, mise de côté",
+    "damagedHint": "Des paiements gardés n'ont peut-être pas été envoyés. Envoyez ces détails au développeur."
   }
 }

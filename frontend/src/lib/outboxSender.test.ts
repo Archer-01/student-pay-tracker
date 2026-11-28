@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as endpoints from "../api/endpoints";
 import { ApiError } from "../api/client";
-import { cancelQueued, outboxEntries, queuePayment } from "./outbox";
+import { cancelQueued, outboxEntries, queuePayment, resetOutboxForTests } from "./outbox";
 import { sendOutbox } from "./outboxSender";
 import { lastSend } from "./offlineHealth";
 
@@ -137,5 +137,20 @@ describe("what the last sending leaves for the health panel", () => {
   it("records nothing when there was nothing to send", async () => {
     await sendOutbox(7);
     expect(lastSend(7)).toBeNull();
+  });
+});
+
+describe("payments stored by an earlier version", () => {
+  it("are still sent", async () => {
+    localStorage.setItem(
+      "ardoise.outbox",
+      JSON.stringify([
+        { key: "old", account: 7, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10",
+          amount: "200", paidDate: "2026-10-20", queuedAt: "2026-10-20T09:00:00.000Z", attempted: false },
+      ]),
+    );
+    resetOutboxForTests();
+    expect(await sendOutbox(7)).toEqual({ sent: 1, refused: 0 });
+    expect(endpoints.recordPayment).toHaveBeenCalledWith(13, expect.objectContaining({ idempotency_key: "old" }));
   });
 });

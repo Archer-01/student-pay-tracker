@@ -171,6 +171,16 @@ the phone and sent later (decision 0017, below).
   recorded; sent once signed back in). Any other refusal shows in the form and keeps nothing;
   each try has a new key. Every change re-reads storage first, so two tabs don't overwrite each
   other.
+- **The kept format outlives the version that wrote it**: `ardoise.outbox` is a JSON array,
+  forever, of entries `kind: "payment", v: 1` (the very first had neither and read the same).
+  Never change what an existing `kind`/`v` means: a phone may hold such entries when a new
+  version arrives. A new shape gets a new `kind` or `v`, and every version leaves entries it
+  doesn't know untouched in storage (written by a newer version, then rolled back) and never
+  sends them. Never written over: text that isn't JSON is copied to
+  `ardoise.outbox.damaged.<time>` (one key per copy), checked, and only then removed; JSON that
+  isn't an array stays where it is; while either stays in place, every write throws (the form
+  says the payment couldn't be kept). Réglages flags both. Recovering one needs the phone itself
+  (an iPhone on a Mac with Safari's Web Inspector, its local storage).
 - **Sending them** (`lib/outboxSender.ts`, run from `PaymentSheetProvider`): one at a time, in
   order, only the signed-in account's, each re-read from storage just before it goes (taken back
   meanwhile, it isn't sent) and sent with `account_id`, which the server refuses (409

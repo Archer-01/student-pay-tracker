@@ -615,6 +615,8 @@
     "share": "Send these details",
     "copied": "Details copied: paste them into a message to the developer.",
     "notShared": "Couldn't share or copy the details. Take a screenshot instead.",
-    "reportTitle": "Ardoise, offline, on {{date}} at {{time}}"
+    "reportTitle": "Ardoise, offline, on {{date}} at {{time}}",
+    "damaged": "Unreadable waiting list, set aside",
+    "damagedHint": "Kept payments may not have been sent. Send these details to the developer."
   }
 }

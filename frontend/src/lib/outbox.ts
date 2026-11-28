@@ -14,8 +14,21 @@ import { AuthContext } from "./authContext";
  * returns the stored payment instead of a "month already paid" refusal.
  */
 export const OUTBOX_KEY = "ardoise.outbox";
+/**
+ * Where an unreadable outbox is set aside, one key per copy (`…damaged.<time>`), never written
+ * over (see `stored()`).
+ */
+export const OUTBOX_DAMAGED_KEY = "ardoise.outbox.damaged";
 
+/**
+ * The format of what is kept (decision 0017). **The container is a JSON array, forever**, and
+ * **never change what `kind: "payment", v: 1` means**: a phone may hold such entries when a new
+ * version arrives, and that version must still send them. A new shape gets a new `kind` or `v`; every version keeps reading the old ones, and
+ * leaves entries it doesn't know untouched (written by a newer version, then rolled back).
+ */
 export type OutboxEntry = {
+  kind: "payment";
+  v: 1;
   key: string;
   /** The signed-in user's id when it was taken. */
   account: number;
@@ -41,15 +54,91 @@ export type OutboxEntry = {
 const listeners = new Set<() => void>();
 let snapshot: OutboxEntry[] | null = null;
 
-/** What storage holds now, whatever this tab last saw. */
-function fresh(): OutboxEntry[] {
+/**
+ * A payment as this version knows it: `kind: "payment", v: 1`, or the first entries, written
+ * before entries were labelled, which have neither (the same shape).
+ */
+function asPayment(raw: unknown): OutboxEntry | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as Record<string, unknown>;
+  if ((e.kind ?? "payment") !== "payment" || (e.v ?? 1) !== 1) return null;
+  const strings = ["key", "studentName", "forMonth", "amount", "paidDate", "queuedAt"];
+  if (!strings.every((f) => typeof e[f] === "string")) return null;
+  if (typeof e.account !== "number" || typeof e.studentId !== "number") return null;
+  return { ...(e as unknown as OutboxEntry), kind: "payment", v: 1, attempted: e.attempted === true };
+}
+
+/** The stored list can't be read and couldn't be set aside: nothing may be written over it. */
+class OutboxBlocked extends Error {}
+
+/**
+ * Everything storage holds now, as stored, whatever this tab last saw: entries this version
+ * doesn't know are kept as they are, so writing never drops them.
+ *
+ * What isn't a list is never written over:
+ * - text that isn't JSON at all (cut short, damaged) is copied to a key of its own, checked, and
+ *   only then removed;
+ * - JSON that isn't an array (a format this version doesn't know) is left exactly where it is.
+ * When it stays in place, `blocked` is set and every write throws, so the payment form says the
+ * payment couldn't be kept rather than the list being lost.
+ */
+function stored(): { entries: unknown[]; blocked: boolean } {
+  let raw: string | null;
   try {
-    const raw = localStorage.getItem(OUTBOX_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? (parsed as OutboxEntry[]) : [];
+    raw = localStorage.getItem(OUTBOX_KEY);
   } catch {
-    return [];
+    return { entries: [], blocked: true };
   }
+  if (raw === null) return { entries: [], blocked: false };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { entries: [], blocked: !setAside(raw) };
+  }
+  return Array.isArray(parsed) ? { entries: parsed, blocked: false } : { entries: [], blocked: true };
+}
+
+/** Copy damaged text to a key of its own; remove it only once the copy reads back the same. */
+function setAside(raw: string): boolean {
+  try {
+    const copy = `${OUTBOX_DAMAGED_KEY}.${Date.now()}`;
+    localStorage.setItem(copy, raw);
+    if (localStorage.getItem(copy) !== raw) return false;
+    localStorage.removeItem(OUTBOX_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The entries to write over; throws when the stored list must not be written over. */
+function writable(): unknown[] {
+  const { entries, blocked } = stored();
+  if (blocked) throw new OutboxBlocked("the stored outbox can't be read or set aside");
+  return entries;
+}
+
+/**
+ * Whether the phone holds a kept list this version couldn't read: set aside, or left in place
+ * in an unknown format. Shown in the health panel, for the developer to recover.
+ */
+export function outboxDamaged(): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      if (localStorage.key(i)?.startsWith(OUTBOX_DAMAGED_KEY)) return true;
+    }
+  } catch {
+    return false;
+  }
+  return stored().blocked;
+}
+
+/** The payments this version can read, as storage holds them now. */
+function fresh(): OutboxEntry[] {
+  return stored()
+    .entries.map(asPayment)
+    .filter((e): e is OutboxEntry => e !== null);
 }
 
 /** For rendering: the same array until something changes, as React needs. */
@@ -59,22 +148,24 @@ function read(): OutboxEntry[] {
 }
 
 /** Throws when storage is blocked or full: the caller must not say the payment is kept. */
-function write(next: OutboxEntry[]): void {
+function write(next: unknown[]): void {
   localStorage.setItem(OUTBOX_KEY, JSON.stringify(next));
-  snapshot = next;
+  snapshot = next.map(asPayment).filter((e): e is OutboxEntry => e !== null);
   listeners.forEach((listener) => listener());
 }
 
+const keyOf = (raw: unknown) => asPayment(raw)?.key;
+
 /**
- * Every entry, every account's, as storage holds them now: only for code that filters by
- * account itself. Changes always start from here, never from a copy another tab may have
+ * Every payment, every account's, as storage holds them now: only for code that filters by
+ * account itself. Changes always start from storage, never from a copy another tab may have
  * changed since.
  */
 export function outboxEntries(): OutboxEntry[] {
   return fresh();
 }
 
-/** One account's entries, in the order they were taken. */
+/** One account's payments, in the order they were taken. */
 export function entriesOf(account: number): OutboxEntry[] {
   return fresh().filter((e) => e.account === account);
 }
@@ -84,17 +175,17 @@ export function entriesOf(account: number): OutboxEntry[] {
  * already tried (lost on the way, or a server error): the server may have it.
  */
 export function queuePayment(
-  entry: Omit<OutboxEntry, "queuedAt" | "attempted">,
+  entry: Omit<OutboxEntry, "queuedAt" | "attempted" | "kind" | "v">,
   { attempted = false, now = new Date() }: { attempted?: boolean; now?: Date } = {},
 ): OutboxEntry {
-  const stored: OutboxEntry = { ...entry, queuedAt: now.toISOString(), attempted };
-  write([...fresh(), stored]);
+  const kept: OutboxEntry = { kind: "payment", v: 1, ...entry, queuedAt: now.toISOString(), attempted };
+  write([...writable(), kept]);
   askToKeepStorage();
-  return stored;
+  return kept;
 }
 
 function update(key: string, change: (e: OutboxEntry) => OutboxEntry): void {
-  write(fresh().map((e) => (e.key === key ? change(e) : e)));
+  write(writable().map((raw) => (keyOf(raw) === key ? change(asPayment(raw)!) : raw)));
 }
 
 export function markAttempted(key: string): void {
@@ -107,7 +198,7 @@ export function markRefused(key: string, refused: NonNullable<OutboxEntry["refus
 
 /** The server has it, or the teacher dismissed a refused one after checking. */
 export function removeEntry(key: string): void {
-  write(fresh().filter((e) => e.key !== key));
+  write(writable().filter((raw) => keyOf(raw) !== key));
 }
 
 /**
@@ -120,7 +211,6 @@ export function cancelQueued(key: string): boolean {
   removeEntry(key);
   return true;
 }
-
 
 /**
  * Sum of decimal strings, in cents, so no float rounding creeps into a total of money.
