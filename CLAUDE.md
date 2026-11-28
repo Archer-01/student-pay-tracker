@@ -80,5 +80,8 @@ findings are checked before they are fixed or dismissed.
 edits); shared skills live in `.claude/skills/`. To see a change in the running app, or take
 phone/desktop screenshots, use the `ardoise-demo` skill (demo data on scratch ports). Review
 agents live in `.claude/agents/` (`domain-reviewer`, `fr-copy-reviewer`, `mobile-ux-checker`).
-CI is `.github/workflows/ci.yml`, one job per app, and `.pre-commit-config.yaml` is an optional
-local gate with the same tools.
+CI is `.github/workflows/ci.yml`, one job per app, then a `deploy` job that ships `main` to
+Northflank once both pass and waits until it is live (decision 0016,
+`.github/scripts/deploy-northflank.sh`). The repo is public, so that job prints nothing but
+picked-out fields: never a whole Northflank answer, the app's address or any log.
+`.pre-commit-config.yaml` is an optional local gate with the same tools.

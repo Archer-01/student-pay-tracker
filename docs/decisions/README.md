@@ -30,6 +30,7 @@ every change: a commit message is enough for those.
 | [0013](0013-keep-every-backup-a-year.md) | Every backup copy is kept for a year | Accepted |
 | [0014](0014-free-months-stay-free.md) | Months that were free stay free, and a free student pays nothing | Accepted |
 | [0015](0015-correcting-a-join-date.md) | A mistyped join date can be corrected, until something depends on it | Accepted |
+| [0016](0016-deploy-from-github-actions.md) | GitHub Actions deploys main, after the tests, and waits until it is live | Accepted |
 
 ## Template
 

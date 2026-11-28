@@ -1,11 +1,16 @@
 name: CI
 
-# The same checks as `just check` at the repo root, one job per app.
+# The same checks as `just check` at the repo root, one job per app; then, for a push to main,
+# the deploy to Northflank (decision 0016). "Run workflow" on main redeploys it by hand.
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   backend:
@@ -74,3 +79,39 @@ jobs:
 
       - name: Test with coverage (≥ 85 %)
         run: npm run test:coverage
+
+  # Only once both apps pass, and only for main: a pull request never deploys. The production
+  # environment holds the secrets (main only) and lists each run under the repo's Deployments.
+  # One deploy at a time, and a running one is never cancelled: the service rolls out its newest
+  # build, so overlapping runs could leave an older commit live. (GitHub keeps one waiting run
+  # and cancels it when a newer one queues, which is right: the newer commit holds the older.)
+  deploy:
+    needs: [backend, frontend]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      # « Re-run » reuses its run's commit: re-running an old deploy would put older code live.
+      # Failing, not skipping, so no green deployment claims what didn't happen.
+      - name: Deploy only main's latest commit
+        run: |
+          main=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [[ $main != "$GITHUB_SHA" ]]; then
+            echo "::error::main is now at ${main:0:7}, not ${GITHUB_SHA:0:7}, and deploys in its own run. To redeploy main: Actions → CI → « Run workflow »."
+            exit 1
+          fi
+
+      - name: Build on Northflank, wait until live
+        run: .github/scripts/deploy-northflank.sh
+        env:
+          NORTHFLANK_API_TOKEN: ${{ secrets.NORTHFLANK_API_TOKEN }}
+          APP_URL: ${{ secrets.APP_URL }}
+          NORTHFLANK_PROJECT: student-pay-tracker
+          NORTHFLANK_SERVICE: student-pay-tracker
+          DEPLOY_SHA: ${{ github.sha }}

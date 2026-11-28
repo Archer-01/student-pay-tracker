@@ -55,6 +55,28 @@ coverage (≥ 85 %). Day to day, `just test` in `backend/` (~5 s) and `npm test`
 (~5 s) run every test without coverage. `.pre-commit-config.yaml` holds the same tools as an optional local gate
 (`uv tool install pre-commit && pre-commit install`), plus a refusal to commit any database.
 
+## Deploying
+
+A push to `main` deploys itself once both apps' checks pass: the `deploy` job in
+`.github/workflows/ci.yml` asks Northflank to build that commit and waits until it is the live
+version, so the commit (and the repo's Deployments page) goes green or red with the reason
+(decision 0016). To redeploy `main` by hand: Actions → CI → « Run workflow » on `main` (not
+« Re-run » on an old run: that would deploy its older commit, so the job refuses). When a job
+fails, it names the `northflank` CLI command for the build or container log; the logs stay out
+of the job because the repository is public.
+
+Set up once:
+
+1. In Northflank, a team API role with *Project > Services > General > Read* and *Update* only,
+   and a token for it.
+2. In GitHub, the environment `production`, deployable from `main` only, holding two secrets:
+   `NORTHFLANK_API_TOKEN` (that token) and `APP_URL` (the app's `https://…code.run` address, used
+   only for the final `/health` check).
+3. After the first green deploy, Northflank's own build on push turned off (its automatic deploy
+   of a finished build stays on):
+   `northflank patch service combined --project student-pay-tracker --service student-pay-tracker --input '{"disabledCI": true}'`.
+   `northflank list services --project student-pay-tracker` then shows no ✔ under CI.
+
 Repo-level config lives at the root, one copy for both apps: `.gitignore`, `.github/`,
 `.pre-commit-config.yaml`, and `.claude/` (Claude Code's shared settings, hooks and skills;
 `.claude/hooks/guard-bash.sh` refuses to stage student data or stop the dev servers on
