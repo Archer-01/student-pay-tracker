@@ -83,8 +83,9 @@ online-only, as in 0006.
 - A month always falls in the same cycle (overrides only move a due date forward within the
   schedule, and the join date is locked once a payment exists, 0015), so the mismatch refusal
   only catches a fault on the phone.
-- A payment dated just after midnight in Morocco can be refused as "in the future" by a server
-  on UTC (the open "today near midnight" question); it shows up to be checked.
+- A payment dated just after midnight in Morocco is a day ahead of a server on UTC: the server
+  accepts a paid date up to tomorrow on its own clock (`latest_paid_date`), so it is never
+  refused for that.
 - **The queue lives as long as the phone keeps the app's storage.** Safari can clear a site's
   data after days unvisited; an app on the home screen keeps it. The teacher was shown how to
   install it, and the app asks the browser to keep its storage (`navigator.storage.persist()`).

@@ -223,6 +223,29 @@ async def test_a_payment_for_another_student_with_that_number_is_409(client: Asy
     assert same.status_code == 201
 
 
+async def test_a_paid_date_of_tomorrow_on_the_servers_clock_is_accepted(
+    client: AsyncClient,
+) -> None:
+    # Just after midnight in Morocco, a server on UTC is still on the day before.
+    from datetime import date, timedelta
+
+    sid = await _create_student(client, join="2023-03-05")
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    later = (date.today() + timedelta(days=2)).isoformat()
+    url = f"/api/v1/students/{sid}/payments"
+    assert (
+        await client.post(url, json={"paid_date": later, "amount": "300", "cycle_number": 1})
+    ).status_code == 422
+    assert (
+        await client.post(url, json={"paid_date": tomorrow, "amount": "300", "cycle_number": 1})
+    ).status_code == 201
+    # And a correction to that day too.
+    await client.post(url, json={"paid_date": "2023-05-10", "amount": "300", "cycle_number": 2})
+    fixed = await client.patch(f"{url}/2", json={"paid_date": tomorrow})
+    assert fixed.status_code == 200
+    assert (await client.patch(f"{url}/2", json={"paid_date": later})).status_code == 422
+
+
 async def test_a_key_sent_for_another_month_is_409_in_french(client: AsyncClient) -> None:
     sid = await _create_student(client)
     key = "0b7e2f4c-9d1a-4c3e-8f5b-2a6d7c8e9f01"

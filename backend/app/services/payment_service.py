@@ -12,7 +12,7 @@ A payment recorded offline carries a key, and may be sent more than once when an
 the same key for the same student and month returns the stored payment (decision 0017).
 """
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -34,12 +34,22 @@ from app.services.schedule import cycle_number_for_month, days_late, expected_du
 _CENTS = Decimal("0.01")
 
 
+def latest_paid_date(today: date | None = None) -> date:
+    """The latest day a payment may be dated: tomorrow on the server's clock.
+
+    The day is the teacher's, on her phone, in Morocco: just after midnight there, a server on
+    UTC is still on the day before, and a payment taken then must not be refused (for good, if it
+    was kept offline) as "in the future". One day of margin, as for tasks (decision 0018).
+    """
+    return (today or date.today()) + timedelta(days=1)
+
+
 def _check_paid_date(paid_date: date, today: date | None) -> None:
     """A payment can't be dated in the future: it would count as days late that never happened.
 
     Here rather than only in the API's request schema, so every caller gets it (decision 0008).
     """
-    if paid_date > (today or date.today()):
+    if paid_date > latest_paid_date(today):
         raise InvalidPaymentError("payment_date_in_future", paid_date=paid_date)
 
 

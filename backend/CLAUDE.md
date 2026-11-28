@@ -155,7 +155,10 @@ These must hold for every change:
   the payment was for someone else. So **`student.created_at` is an identity**: never rewritten,
   stored naive in UTC, and copied as is by any migration that rebuilds `student`.
 - **A payment is positive, has at most two decimals, is never dated in the future, and is at
-  most the student's monthly price** (`PricingService.price_of`), all enforced in `PaymentService`; an edit checks only a changed amount.
+  most the student's monthly price** (`PricingService.price_of`), all enforced in
+  `PaymentService`; an edit checks only a changed amount. "The future" is after tomorrow on the
+  server's clock (`latest_paid_date`): the day is the teacher's, and just after midnight in
+  Morocco a server on UTC is still on the day before.
 - **Money is quoted through `PricingService.price_of`**, never `pack.price` at a call site: it
   holds the `custom_price` override and "no pack means not billed".
 - **Pricing is current, not historical** (migration 0004), a deliberate trade: changing a price

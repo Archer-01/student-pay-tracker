@@ -273,11 +273,24 @@ def test_a_payment_cannot_be_dated_in_the_future(db_session: Session) -> None:
         PaymentService(db_session).record_payment(
             student_id=sid,
             cycle_number=1,
-            paid_date=date(2023, 4, 11),
+            paid_date=date(2023, 4, 12),
             amount=Decimal("300"),
             today=date(2023, 4, 10),
         )
     assert exc.value.code == "payment_date_in_future"
+
+
+def test_a_payment_dated_tomorrow_on_the_servers_clock_is_accepted(db_session: Session) -> None:
+    # Just after midnight in Morocco, a server on UTC is still on the day before.
+    sid = _student(db_session)
+    payment = PaymentService(db_session).record_payment(
+        student_id=sid,
+        cycle_number=1,
+        paid_date=date(2023, 4, 11),
+        amount=Decimal("300"),
+        today=date(2023, 4, 10),
+    )
+    assert payment.paid_date == date(2023, 4, 11)
 
 
 def test_a_payment_dated_today_is_fine(db_session: Session) -> None:

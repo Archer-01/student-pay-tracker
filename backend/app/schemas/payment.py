@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.money import Money
+from app.services.payment_service import latest_paid_date
 
 
 class PaymentCreate(BaseModel):
@@ -37,7 +38,8 @@ class PaymentCreate(BaseModel):
     @field_validator("paid_date")
     @classmethod
     def _not_in_future(cls, value: date) -> date:
-        if value > date.today():
+        # The teacher's day, a day ahead of a server on UTC just after midnight in Morocco.
+        if value > latest_paid_date():
             raise ValueError("paid_date must not be in the future")
         return value
 
@@ -77,7 +79,7 @@ class PaymentUpdate(BaseModel):
     @field_validator("paid_date")
     @classmethod
     def _not_in_future(cls, value: date | None) -> date | None:
-        if value is not None and value > date.today():
+        if value is not None and value > latest_paid_date():
             raise ValueError("paid_date must not be in the future")
         return value
 
