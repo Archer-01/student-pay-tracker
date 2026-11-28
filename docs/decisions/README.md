@@ -20,7 +20,7 @@ every change: a commit message is enough for those.
 | [0003](0003-web-app-not-native.md) | A web app (PWA), not a native app, for now | Accepted |
 | [0004](0004-northflank-single-copy.md) | Northflank holds the only copy of the data; backups come later | Replaced by 0012 |
 | [0005](0005-session-cookie-no-csrf.md) | A session cookie, and no CSRF token | Accepted |
-| [0006](0006-offline-read-only-first.md) | Offline is read-only first; recording payments offline comes next | Accepted |
+| [0006](0006-offline-read-only-first.md) | Offline is read-only first; recording payments offline comes next | Replaced by 0017 |
 | [0007](0007-zero-payments.md) | A 0 DH payment is allowed on purpose | Replaced by 0011 |
 | [0008](0008-cli-rework-pending.md) | The CLI will be reworked; its known bugs wait for it | Replaced by 0010 |
 | [0009](0009-leavers-debt-is-a-warning.md) | A leaver's debt is a warning, never a block | Accepted |
@@ -31,6 +31,7 @@ every change: a commit message is enough for those.
 | [0014](0014-free-months-stay-free.md) | Months that were free stay free, and a free student pays nothing | Accepted |
 | [0015](0015-correcting-a-join-date.md) | A mistyped join date can be corrected, until something depends on it | Accepted |
 | [0016](0016-deploy-from-github-actions.md) | GitHub Actions deploys main, after the tests, and waits until it is live | Accepted |
+| [0017](0017-record-payments-offline.md) | Payments can be recorded offline, kept on the phone and sent later | Accepted, being built |
 
 ## Template
 

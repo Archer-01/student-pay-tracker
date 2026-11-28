@@ -1,6 +1,6 @@
 # 0006. Offline is read-only first; recording payments offline comes next
 
-- Status: Accepted
+- Status: Replaced by 0017 (recording payments offline)
 - Decided: 2026-11-20 (phase 1 built) · Recorded: 2026-11-21
 
 ## Context

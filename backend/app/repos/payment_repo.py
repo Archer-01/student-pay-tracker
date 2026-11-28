@@ -31,6 +31,10 @@ class PaymentRepo:
         )
         return self.session.scalars(stmt).one_or_none()
 
+    def get_by_idempotency_key(self, key: str) -> Payment | None:
+        stmt = select(Payment).where(Payment.idempotency_key == key)
+        return self.session.scalars(stmt).one_or_none()
+
     def list_for_student(self, student_id: int) -> list[Payment]:
         stmt = (
             select(Payment).where(Payment.student_id == student_id).order_by(Payment.cycle_number)

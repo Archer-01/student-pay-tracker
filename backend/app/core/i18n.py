@@ -32,6 +32,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "A payment is already recorded for the month due {due_date}",
         "fr": "Un paiement est déjà enregistré pour l'échéance du {due_date}",
     },
+    "error.payment_key_mismatch": {
+        "en": "The app couldn't record this payment. Check the student's page and record it "
+        "again if it's missing.",
+        "fr": "L'application n'a pas pu enregistrer ce paiement. Vérifiez la fiche de l'élève et "
+        "encaissez-le à nouveau s'il manque.",
+    },
     "error.payment_not_found": {
         "en": "No payment recorded for student {student_id}, cycle {cycle_number}",
         "fr": "Aucun paiement enregistré pour l'élève n°\u00a0{student_id}, cycle {cycle_number}",

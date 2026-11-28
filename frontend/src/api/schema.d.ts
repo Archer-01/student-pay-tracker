@@ -1009,6 +1009,11 @@ export interface components {
              * @description Which month it settles, YYYY-MM
              */
             for_month?: string | null;
+            /**
+             * Idempotency Key
+             * @description Chosen by the phone for a payment recorded offline. Sent again with the same key, for the same student and month, it returns the stored payment (decision 0017).
+             */
+            idempotency_key?: string | null;
         };
         /** PaymentOut */
         PaymentOut: {

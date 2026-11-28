@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -13,6 +14,13 @@ class PaymentCreate(BaseModel):
     amount: Money = Field(gt=0)  # a recorded payment is real money
     cycle_number: int | None = Field(default=None, ge=0)
     for_month: str | None = Field(default=None, description="Which month it settles, YYYY-MM")
+    idempotency_key: UUID | None = Field(
+        default=None,
+        description=(
+            "Chosen by the phone for a payment recorded offline. Sent again with the same key, "
+            "for the same student and month, it returns the stored payment (decision 0017)."
+        ),
+    )
 
     @field_validator("paid_date")
     @classmethod

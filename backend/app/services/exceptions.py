@@ -62,6 +62,14 @@ class DuplicatePaymentError(DomainError):
         )
 
 
+class PaymentKeyMismatchError(DomainError):
+    """A payment sent again carries a key already used for another student or month: a fault
+    on the phone. Refused so it shows up, never answered with the other payment (decision 0017)."""
+
+    def __init__(self) -> None:
+        super().__init__("payment_key_mismatch")
+
+
 class PaymentNotFoundError(DomainError):
     def __init__(self, student_id: int, cycle_number: int) -> None:
         super().__init__("payment_not_found", student_id=student_id, cycle_number=cycle_number)

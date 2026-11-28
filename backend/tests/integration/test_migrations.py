@@ -192,3 +192,42 @@ def test_0012_gives_every_free_student_a_free_period(tmp_path: Path) -> None:
             assert "free_period" not in inspect(connection).get_table_names()
     finally:
         engine.dispose()
+
+
+def test_0013_adds_and_removes_the_payment_idempotency_key(tmp_path: Path) -> None:
+    engine = create_engine(f"sqlite:///{tmp_path / 'key.db'}")
+    cfg = Config(str(_ALEMBIC_INI))
+    try:
+        with engine.connect() as connection:
+            cfg.attributes["connection"] = connection
+            command.upgrade(cfg, "0012")
+            connection.execute(
+                text(
+                    "INSERT INTO student (id, first_name, join_date, status) VALUES "
+                    "(1, 'A', '2026-09-05', 'active')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO payment (student_id, cycle_number, paid_date, "
+                    "expected_due_date, days_late, amount) VALUES "
+                    "(1, 0, '2026-09-05', '2026-09-05', 0, 300), "
+                    "(1, 1, '2026-10-05', '2026-10-05', 0, 300)"
+                )
+            )
+            connection.commit()
+            command.upgrade(cfg, "0013")
+            columns = {c["name"]: c for c in inspect(connection).get_columns("payment")}
+            assert columns["idempotency_key"]["nullable"] is True
+            indexes = {i["name"]: i for i in inspect(connection).get_indexes("payment")}
+            assert indexes["ix_payment_idempotency_key"]["unique"]
+            # Older payments have no key, and several may share NULL under the unique index.
+            keys = connection.execute(text("SELECT idempotency_key FROM payment")).fetchall()
+            assert [tuple(k) for k in keys] == [(None,), (None,)]
+            command.downgrade(cfg, "0012")
+            assert "idempotency_key" not in {
+                c["name"] for c in inspect(connection).get_columns("payment")
+            }
+            assert connection.execute(text("SELECT count(*) FROM payment")).scalar() == 2
+    finally:
+        engine.dispose()

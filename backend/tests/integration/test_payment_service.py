@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.services.exceptions import (
     DuplicatePaymentError,
     InvalidPaymentError,
+    PaymentKeyMismatchError,
     PaymentNotFoundError,
     StudentNotFoundError,
 )
@@ -353,3 +354,128 @@ def test_a_payment_already_taken_from_a_student_now_free_can_still_be_corrected(
         student_id=sid, cycle_number=1, paid_date=date(2023, 4, 6)
     )
     assert payment.days_late == 1
+
+
+# --------------------------------------------------------------------------- #
+# Sent again from the phone's queue (decision 0017)
+# --------------------------------------------------------------------------- #
+
+KEY = "0b7e2f4c-9d1a-4c3e-8f5b-2a6d7c8e9f01"
+
+
+def _send(db_session: Session, sid: int, cycle: int = 1, amount: str = "300.00", **kw: object):
+    return PaymentService(db_session).record_payment(
+        student_id=sid,
+        cycle_number=cycle,
+        paid_date=date(2023, 4, 10),
+        amount=Decimal(amount),
+        idempotency_key=KEY,
+        **kw,  # type: ignore[arg-type]
+    )
+
+
+def _payment_count(db_session: Session) -> int:
+    from sqlalchemy import func, select
+
+    from app.models import Payment
+
+    return db_session.scalar(select(func.count()).select_from(Payment)) or 0
+
+
+def test_sent_again_returns_the_stored_payment(db_session: Session) -> None:
+    sid = _student(db_session)
+    first = _send(db_session, sid)
+    again = _send(db_session, sid)
+    assert again.id == first.id
+    assert first.idempotency_key == KEY
+    assert _payment_count(db_session) == 1
+
+
+def test_sent_again_after_the_student_became_free(db_session: Session) -> None:
+    # Accepted the first time; the price changed before the answer arrived.
+    sid = _student(db_session)
+    first = _send(db_session, sid)
+    StudentService(db_session).update(sid, custom_price=Decimal("0"))
+    assert _send(db_session, sid).id == first.id
+
+
+def test_sent_again_after_the_price_dropped_below_it(db_session: Session) -> None:
+    sid = _student(db_session)
+    first = _send(db_session, sid)
+    StudentService(db_session).update(sid, custom_price=Decimal("200.00"))
+    assert _send(db_session, sid).id == first.id
+
+
+def test_sent_again_after_a_correction_returns_the_corrected_payment(db_session: Session) -> None:
+    sid = _student(db_session)
+    first = _send(db_session, sid)
+    PaymentService(db_session).update_payment(
+        student_id=sid, cycle_number=1, amount=Decimal("250.00")
+    )
+    again = _send(db_session, sid)
+    assert again.id == first.id
+    assert again.amount == Decimal("250.00")
+
+
+def test_sent_again_after_a_delete_records_it_again(db_session: Session) -> None:
+    # Known and accepted (decision 0017): a delete forgets the key with the payment.
+    sid = _student(db_session)
+    _send(db_session, sid)
+    PaymentService(db_session).delete_payment(student_id=sid, cycle_number=1)
+    _send(db_session, sid)
+    assert _payment_count(db_session) == 1
+
+
+def test_a_key_already_used_for_another_student_is_refused(db_session: Session) -> None:
+    sid = _student(db_session)
+    other = _student(db_session)
+    _send(db_session, sid)
+    with pytest.raises(PaymentKeyMismatchError):
+        _send(db_session, other)
+    assert _payment_count(db_session) == 1
+
+
+def test_a_key_already_used_for_another_month_is_refused(db_session: Session) -> None:
+    # Never answered with October's payment for November: the phone would drop November.
+    sid = _student(db_session)
+    _send(db_session, sid, cycle=1)
+    with pytest.raises(PaymentKeyMismatchError):
+        _send(db_session, sid, cycle=2)
+    assert _payment_count(db_session) == 1
+
+
+def test_the_key_matches_in_any_letter_case(db_session: Session) -> None:
+    sid = _student(db_session)
+    _send(db_session, sid, cycle=1)
+    with pytest.raises(PaymentKeyMismatchError):
+        PaymentService(db_session).record_payment(
+            student_id=sid,
+            cycle_number=2,
+            paid_date=date(2023, 5, 10),
+            amount=Decimal("300"),
+            idempotency_key=KEY.upper(),
+        )
+
+
+def test_without_a_key_a_second_payment_for_the_month_is_still_a_duplicate(
+    db_session: Session,
+) -> None:
+    sid = _student(db_session)
+    _send(db_session, sid)
+    with pytest.raises(DuplicatePaymentError):
+        PaymentService(db_session).record_payment(
+            student_id=sid, cycle_number=1, paid_date=date(2023, 4, 10), amount=Decimal("300")
+        )
+
+
+def test_another_key_for_a_paid_month_is_still_a_duplicate(db_session: Session) -> None:
+    sid = _student(db_session)
+    _send(db_session, sid)
+    with pytest.raises(DuplicatePaymentError):
+        PaymentService(db_session).record_payment(
+            student_id=sid,
+            cycle_number=1,
+            paid_date=date(2023, 4, 10),
+            amount=Decimal("300"),
+            idempotency_key="11111111-2222-4333-8444-555555555555",
+        )

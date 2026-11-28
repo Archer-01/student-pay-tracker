@@ -7,10 +7,14 @@ recomputed, so a later override can never rewrite recorded history.
 Corrections are a different thing from recomputation: when the teacher typed the wrong amount or
 date, ``update_payment`` fixes exactly that. The frozen due date never moves, and lateness is
 re-derived from it only when the paid date itself was the mistake.
+
+A payment recorded offline carries a key, and may be sent more than once when an answer is lost:
+the same key for the same student and month returns the stored payment (decision 0017).
 """
 
 from datetime import date
 from decimal import Decimal
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -19,6 +23,7 @@ from app.repos import OverrideRepo, PaymentRepo, StudentRepo
 from app.services.exceptions import (
     DuplicatePaymentError,
     InvalidPaymentError,
+    PaymentKeyMismatchError,
     PaymentNotFoundError,
     StudentNotFoundError,
 )
@@ -88,8 +93,20 @@ class PaymentService:
         paid_date: date,
         amount: Decimal,
         today: date | None = None,
+        idempotency_key: str | None = None,
     ) -> Payment:
         student = self._require_student(student_id)
+        if idempotency_key is not None:
+            # One spelling, so a resend in other letter case still matches.
+            idempotency_key = str(UUID(idempotency_key))
+            sent_before = self.payments.get_by_idempotency_key(idempotency_key)
+            if sent_before is not None:
+                # Before every other check: the first sending was accepted, and since then the
+                # student may have become free, their price dropped, the payment been corrected.
+                # Answering with the stored payment is what the phone needs to stop sending it.
+                if sent_before.student_id != student_id or sent_before.cycle_number != cycle_number:
+                    raise PaymentKeyMismatchError()
+                return sent_before
         _check_paid_date(paid_date, today)
         if self.pricing.price_status(student) == "free":
             # Their cap is their price, 0 (decision 0014). Corrections to a payment taken before
@@ -111,6 +128,7 @@ class PaymentService:
             expected_due_date=expected,
             days_late=days_late(expected, paid_date),
             amount=amount,
+            idempotency_key=idempotency_key,
         )
         self.payments.create(payment)
         self.session.commit()

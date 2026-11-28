@@ -153,6 +153,36 @@ async def test_duplicate_payment_is_409(client: AsyncClient) -> None:
     assert (await client.post(f"/api/v1/students/{sid}/payments", json=body)).status_code == 409
 
 
+async def test_a_payment_sent_again_with_its_key_returns_the_first(client: AsyncClient) -> None:
+    # The phone's queue resends when an answer was lost (decision 0017). The key is matched in
+    # one spelling, whatever the letter case it is sent in.
+    sid = await _create_student(client)
+    key = "0B7E2F4C-9D1A-4C3E-8F5B-2A6D7C8E9F01"
+    body = {"paid_date": "2023-04-10", "amount": "300", "cycle_number": 1, "idempotency_key": key}
+    first = await client.post(f"/api/v1/students/{sid}/payments", json=body)
+    assert first.status_code == 201
+    again = await client.post(
+        f"/api/v1/students/{sid}/payments", json={**body, "idempotency_key": key.lower()}
+    )
+    assert again.status_code == 201
+    assert again.json()["id"] == first.json()["id"]
+    ledger = await client.get(f"/api/v1/students/{sid}")
+    assert ledger.json()["payments_count"] == 1
+
+
+async def test_a_key_sent_for_another_month_is_409_in_french(client: AsyncClient) -> None:
+    sid = await _create_student(client)
+    key = "0b7e2f4c-9d1a-4c3e-8f5b-2a6d7c8e9f01"
+    url = f"/api/v1/students/{sid}/payments?lang=fr"
+    april = {"paid_date": "2023-04-10", "amount": "300", "for_month": "2023-04"}
+    assert (await client.post(url, json={**april, "idempotency_key": key})).status_code == 201
+    may = {"paid_date": "2023-05-10", "amount": "300", "for_month": "2023-05"}
+    resp = await client.post(url, json={**may, "idempotency_key": key})
+    assert resp.status_code == 409
+    assert resp.json()["code"] == "payment_key_mismatch"
+    assert resp.json()["detail"].startswith("L'application n'a pas pu enregistrer")
+
+
 @pytest.mark.parametrize(
     ("lang", "message"),
     [
@@ -181,6 +211,7 @@ async def test_payment_above_the_monthly_price_is_400_with_a_readable_reason(
         {"paid_date": "2023-04-10", "amount": "300"},  # neither selector
         {"paid_date": "2023-04-10", "amount": "300", "cycle_number": 1, "for_month": "2023-04"},
         {"paid_date": "2023-04-10", "amount": "300", "for_month": "2023-13"},  # bad month
+        {"paid_date": "2023-04-10", "amount": "300", "cycle_number": 1, "idempotency_key": "x"},
     ],
 )
 async def test_payment_validation_422(client: AsyncClient, body: dict) -> None:

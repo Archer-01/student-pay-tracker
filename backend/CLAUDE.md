@@ -141,7 +141,12 @@ These must hold for every change:
   `PATCH /students/{id}/payments/{cycle}`, "Modifier ce paiement") fixes a typed
   amount or paid date; `expected_due_date` never moves, `days_late` is re-derived only when the
   paid date was the mistake. Moving a payment to another month is delete + record.
-- **Duplicate payments are rejected**, never overwritten.
+- **Duplicate payments are rejected**, never overwritten. The one exception is a payment
+  **sent again with its `idempotency_key`** (the phone's offline queue, decision 0017): the same
+  key for the same student *and* cycle returns the stored payment (201), checked in
+  `record_payment` **before every other rule**, since the student's price or the payment itself
+  may have changed since the first sending. The same key for another student or cycle is a 409
+  `payment_key_mismatch`, never the other payment. Keys are stored as `str(UUID)`.
 - **A payment is positive, has at most two decimals, is never dated in the future, and is at
   most the student's monthly price** (`PricingService.price_of`), all enforced in `PaymentService`; an edit checks only a changed amount.
 - **Money is quoted through `PricingService.price_of`**, never `pack.price` at a call site: it

@@ -216,6 +216,7 @@ async def record_payment(
         cycle_number=cycle_number,
         paid_date=payload.paid_date,
         amount=payload.amount,
+        idempotency_key=None if payload.idempotency_key is None else str(payload.idempotency_key),
     )
     return PaymentOut.model_validate(payment)
 
