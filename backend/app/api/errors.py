@@ -28,6 +28,8 @@ from app.services.exceptions import (
     PaymentKeyMismatchError,
     PaymentNotFoundError,
     StudentNotFoundError,
+    TaskForAnotherAccountError,
+    TaskNotFoundError,
     TooManyAttemptsError,
     UserNotFoundError,
 )
@@ -49,6 +51,8 @@ _STATUS_BY_ERROR: tuple[tuple[type[DomainError], int], ...] = (
     (DuplicatePaymentError, 409),
     (PaymentKeyMismatchError, 409),
     (PaymentForAnotherAccountError, 409),
+    (TaskForAnotherAccountError, 409),
+    (TaskNotFoundError, 404),
     (DuplicateClassError, 409),
     (ClassNotEmptyError, 409),
     (DuplicatePackError, 409),

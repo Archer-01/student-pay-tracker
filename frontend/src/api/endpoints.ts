@@ -8,6 +8,10 @@ import type {
   ClassListItem,
   ClassOut,
   ClassUpdate,
+  Task,
+  TaskCreate,
+  TaskDone,
+  TaskUpdate,
   AnnualReport,
   DashboardSummary,
   DebtStatus,
@@ -226,6 +230,29 @@ export function login(body: LoginRequest) {
 
 export function logout() {
   return apiRequest<void>("/auth/logout", { method: "POST" });
+}
+
+// --- The to-do list (decision 0018): one list, filtered on the phone, so it reads offline ---
+
+export function listTasks() {
+  return apiRequest<Task[]>("/tasks");
+}
+
+export function createTask(body: TaskCreate) {
+  return apiRequest<Task>("/tasks", { method: "POST", body });
+}
+
+export function updateTask(id: number, body: TaskUpdate) {
+  return apiRequest<Task>(`/tasks/${id}`, { method: "PATCH", body });
+}
+
+/** Tick (`done: true`, on the phone's day) or untick. Sending it twice changes nothing more. */
+export function setTaskDone(id: number, body: TaskDone) {
+  return apiRequest<Task>(`/tasks/${id}/done`, { method: "PUT", body });
+}
+
+export function deleteTask(id: number) {
+  return apiRequest<void>(`/tasks/${id}`, { method: "DELETE" });
 }
 
 /** Who am I? 401s when signed out — that is how the app decides to show the login page. */

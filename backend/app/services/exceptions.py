@@ -185,3 +185,21 @@ class DuplicateUserError(DomainError):
 class InvalidUserError(DomainError):
     """Bad account data. ``code`` is one of: username_empty / display_name_empty /
     password_too_short."""
+
+
+class TaskNotFoundError(DomainError):
+    def __init__(self, task_id: int) -> None:
+        super().__init__("task_not_found", task_id=task_id)
+
+
+class InvalidTaskError(DomainError):
+    """Bad task data. ``code`` is one of: task_text_empty / task_text_too_long /
+    task_done_in_future."""
+
+
+class TaskForAnotherAccountError(DomainError):
+    """A task kept on a phone for one account, sent while another is signed in (decision 0018,
+    as for payments in 0017): never written into the wrong teacher's file."""
+
+    def __init__(self) -> None:
+        super().__init__("task_for_another_account")

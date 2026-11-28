@@ -231,3 +231,31 @@ def test_0013_adds_and_removes_the_payment_idempotency_key(tmp_path: Path) -> No
             assert connection.execute(text("SELECT count(*) FROM payment")).scalar() == 2
     finally:
         engine.dispose()
+
+
+def test_0014_adds_and_removes_the_tasks(tmp_path: Path) -> None:
+    engine = create_engine(f"sqlite:///{tmp_path / 'tasks.db'}")
+    cfg = Config(str(_ALEMBIC_INI))
+    try:
+        with engine.connect() as connection:
+            cfg.attributes["connection"] = connection
+            command.upgrade(cfg, "0014")
+            tables = set(inspect(connection).get_table_names())
+            assert {"task", "task_student"} <= tables
+            indexes = {i["name"]: i for i in inspect(connection).get_indexes("task")}
+            assert indexes["ix_task_idempotency_key"]["unique"]
+            connection.execute(
+                text(
+                    "INSERT INTO student (id, first_name, join_date, status) VALUES "
+                    "(1, 'A', '2026-09-05', 'active')"
+                )
+            )
+            connection.execute(text("INSERT INTO task (id, text) VALUES (1, 'Vérifier')"))
+            connection.execute(text("INSERT INTO task_student VALUES (1, 1)"))
+            connection.commit()
+            command.downgrade(cfg, "0013")
+            tables = set(inspect(connection).get_table_names())
+            assert not {"task", "task_student"} & tables
+            assert connection.execute(text("SELECT count(*) FROM student")).scalar() == 1
+    finally:
+        engine.dispose()

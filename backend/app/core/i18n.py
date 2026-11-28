@@ -43,6 +43,29 @@ MESSAGES: dict[str, dict[str, str]] = {
         "fr": "Ce paiement a été pris sur un autre compte\u00a0: connectez-vous à ce compte pour "
         "l'envoyer.",
     },
+    "error.task_not_found": {
+        "en": "This task was deleted in the meantime.",
+        "fr": "Cette tâche a été supprimée entre-temps.",
+    },
+    "error.task_text_empty": {
+        "en": "Write what needs to be done",
+        "fr": "Écrivez ce qu'il y a à faire",
+    },
+    "error.task_text_too_long": {
+        "en": "A task can be at most {maximum} characters",
+        "fr": "La tâche doit faire {maximum}\u00a0caractères au maximum",
+    },
+    "error.task_done_in_future": {
+        "en": "This task is marked done on {done_on}, a day that hasn't come yet. Check the "
+        "phone's date.",
+        "fr": "Cette tâche est marquée comme faite le {done_on}, un jour pas encore arrivé. "
+        "Vérifiez la date du téléphone.",
+    },
+    "error.task_for_another_account": {
+        "en": "This task belongs to another account: sign in as that account to send it.",
+        "fr": "Cette tâche vient d'un autre compte\u00a0: connectez-vous à ce compte pour "
+        "l'envoyer.",
+    },
     "error.payment_not_found": {
         "en": "No payment recorded for student {student_id}, cycle {cycle_number}",
         "fr": "Aucun paiement enregistré pour l'élève n°\u00a0{student_id}, cycle {cycle_number}",

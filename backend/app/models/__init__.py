@@ -14,6 +14,7 @@ from app.models.school_class import ClassLevel, SchoolClass
 from app.models.school_share_handover import SchoolShareHandover
 from app.models.session import AuthSession
 from app.models.student import Student, StudentStatus
+from app.models.task import Task, task_student
 from app.models.user import User
 
 __all__ = [
@@ -30,7 +31,9 @@ __all__ = [
     "SchoolShareHandover",
     "Student",
     "StudentStatus",
+    "Task",
     "Subject",
     "User",
     "pack_subject",
+    "task_student",
 ]

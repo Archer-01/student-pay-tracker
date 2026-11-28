@@ -32,6 +32,7 @@ every change: a commit message is enough for those.
 | [0015](0015-correcting-a-join-date.md) | A mistyped join date can be corrected, until something depends on it | Accepted |
 | [0016](0016-deploy-from-github-actions.md) | GitHub Actions deploys main, after the tests, and waits until it is live | Accepted |
 | [0017](0017-record-payments-offline.md) | Payments can be recorded offline, kept on the phone and sent later | Accepted |
+| [0018](0018-to-do-list.md) | A to-do list: tasks about no student, one or several, kept on the phone offline too | Accepted, being built |
 
 ## Template
 

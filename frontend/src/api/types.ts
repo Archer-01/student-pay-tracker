@@ -41,3 +41,9 @@ export type ReturnResult = components["schemas"]["ReturnResultOut"];
 export type Share = components["schemas"]["ShareOut"];
 export type SchoolShare = components["schemas"]["SchoolShareOut"];
 export type ShareMonth = components["schemas"]["ShareMonthOut"];
+
+// The to-do list (decision 0018).
+export type Task = components["schemas"]["TaskOut"];
+export type TaskCreate = components["schemas"]["TaskCreate"];
+export type TaskUpdate = components["schemas"]["TaskUpdate"];
+export type TaskDone = components["schemas"]["TaskDone"];

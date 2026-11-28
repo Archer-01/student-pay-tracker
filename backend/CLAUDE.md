@@ -185,6 +185,14 @@ These must hold for every change:
   touched.
 - **A write-off is not a payment**: it never appears in revenue, the annual report or drift.
 - **A student's `note` is private** (migration 0009) and never reaches a PDF.
+- **A task is a reminder only** (decision 0018, migration 0014): it never touches payments,
+  drift, prices or groups, and never reaches a PDF. Like payments, a task created with an
+  `idempotency_key` already stored returns the stored task (checked first), and a create or tick
+  sent with `account_id` is a 409 `task_for_another_account` under another user (checked in the
+  route). Ticking takes the phone's day, up to tomorrow; the last change wins. Task ids are never
+  reused (`AUTOINCREMENT`), so a tick for a deleted task is a 404, not a tick on a newer one. A
+  resend returns the task as stored, without any tick folded in since: the phone sends that tick
+  separately (0018).
 
 ## Out of scope
 

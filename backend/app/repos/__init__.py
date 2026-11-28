@@ -8,6 +8,7 @@ from app.repos.pack_repo import PackRepo, SubjectRepo
 from app.repos.payment_repo import PaymentRepo
 from app.repos.school_share_handover_repo import SchoolShareHandoverRepo
 from app.repos.student_repo import StudentRepo
+from app.repos.task_repo import TaskRepo
 
 __all__ = [
     "ClassRepo",
@@ -19,4 +20,5 @@ __all__ = [
     "SchoolShareHandoverRepo",
     "StudentRepo",
     "SubjectRepo",
+    "TaskRepo",
 ]

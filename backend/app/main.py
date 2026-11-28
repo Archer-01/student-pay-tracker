@@ -19,6 +19,7 @@ from app.api import (
     reports,
     school_share,
     students,
+    tasks,
 )
 from app.api.deps import require_session
 from app.api.errors import register_error_handlers
@@ -122,6 +123,7 @@ app.include_router(debts.router, prefix="/api/v1", dependencies=GATED)
 app.include_router(dashboard.router, prefix="/api/v1", dependencies=GATED)
 app.include_router(reports.router, prefix="/api/v1", dependencies=GATED)
 app.include_router(school_share.router, prefix="/api/v1", dependencies=GATED)
+app.include_router(tasks.router, prefix="/api/v1", dependencies=GATED)
 
 # --- Docs, behind the same gate as the data -----------------------------------
 # `ardoise openapi` dumps the same schema from the CLI without a server or a session, which is
