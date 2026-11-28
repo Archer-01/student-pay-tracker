@@ -39,6 +39,11 @@ S=<your scratchpad>/demo                         # one folder per demo
 
   Bilan › École shows all three states: the latest ended month « À remettre », the one before
   « Il manque … » (Amina's late payment), older ones « Remis le … ».
+- **A test account elsewhere** (production included, never Aymen's): create it with `ardoise users
+  add`, then from a terminal `API=https://<app>/api/v1 SEED_USER=<name> python3 scripts/seed.py`.
+  It asks for the password and refuses an account that already has students. Seeded through the
+  API, every payment shows under « Encaissé aujourd'hui » there (only the local demo re-dates
+  them).
 - **dev** runs the current source (restart the web side after editing `vite.config.ts`); **prod**
   builds into `$S/dist` first, and is what offline checks need: serve it, load every screen, then
   stop the API (`demo.sh stop` stops both; kill `$(cat $S/api.pid)` for the API alone). Browser

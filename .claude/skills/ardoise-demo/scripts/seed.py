@@ -4,7 +4,16 @@ Every date is relative to today, so the demo always looks like the middle of a s
 a dozen students across three classes, most paying, some late, a few owing, one who left owing,
 one on a custom price, one with a note. Run by demo.sh against a fresh database; needs only the
 standard library. API base from $API (default http://127.0.0.1:8001/api/v1).
+
+To fill a test account elsewhere (production included), set $SEED_USER and run it from a
+terminal: it asks for the password, and refuses an account that already has students, so it can
+never write into a real teacher's records.
+
+    API=https://<the app>/api/v1 SEED_USER=dev python3 seed.py
 """
+
+import getpass
+import sys
 
 import http.cookiejar
 import json
@@ -50,7 +59,13 @@ def joined(months_after_september: int, day: int) -> date:
     return add_months(SCHOOL_YEAR, months_after_september).replace(day=day)
 
 
-call("POST", "/auth/login", {"username": "aymen", "password": "demo-pass-123"})
+USER = os.environ.get("SEED_USER", "aymen")
+# The demo's own account keeps its known password; any other is asked for, never put on a
+# command line where it would stay in the shell's history.
+PASSWORD = "demo-pass-123" if "SEED_USER" not in os.environ else getpass.getpass(f"Password for {USER}: ")
+call("POST", "/auth/login", {"username": USER, "password": PASSWORD})
+if call("GET", "/students"):
+    sys.exit(f"{USER} already has students: refusing to add demo data to a real account.")
 classes = {
     level: call("POST", "/classes", {"level": level, "name": "Groupe A"})["id"]
     for level in ("TC", "1BAC", "2BAC")
