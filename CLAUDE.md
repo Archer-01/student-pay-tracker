@@ -11,6 +11,8 @@ tier) with **real student data**. Two apps in one repo:
   into the frontend's types, and CI fails when they differ.
 - `docs/backups.md`: the nightly encrypted backup to Google Drive, how to set it up and
   restore.
+- `docs/offline-drill.md`: the checklist to run on a real phone after a deploy that touches
+  offline mode, before trusting it in class.
 - `docs/decisions/`: why things are the way they are (one database per teacher, current
   pricing, a PWA, read-only offline, free students, backups…). **Read the relevant record
   before changing what it covers.**
