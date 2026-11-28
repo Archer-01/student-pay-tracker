@@ -1,5 +1,6 @@
 import i18n from "../i18n";
 import { reportLive, reportOffline, reportStored } from "../lib/connectivity";
+import { DATA_CHANGED_EVENT } from "../lib/offlineData";
 
 // Relative by default → same-origin, served through the Vite dev proxy (see vite.config.ts), which avoids
 // CORS. Override with VITE_API_BASE_URL (e.g. an absolute URL) when the backend is reachable directly.
@@ -111,6 +112,8 @@ export async function apiRequest<T>(
     throw new ApiError(res.status, payload?.detail ?? res.statusText, payload?.code);
   }
   if (!savedAt) reportLive();
+  // A change the server accepted: the copy kept for offline use is now behind (useOfflineWarmup).
+  if (method !== "GET") window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
 
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;

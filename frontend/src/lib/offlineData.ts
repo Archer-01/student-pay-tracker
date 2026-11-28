@@ -1,5 +1,10 @@
 /** The service worker's store of each screen's last data (see sw/service-worker.js). */
 export const OFFLINE_DATA_CACHE = "ardoise-data";
+/**
+ * Fired on `window` after the server accepted a change made here (any write), so the copy kept
+ * for offline use is refreshed soon: a student enrolled on the phone can then be paid offline.
+ */
+export const DATA_CHANGED_EVENT = "ardoise:data-changed";
 /** Where `offlineWarmup.ts` remembers when it last copied every screen. */
 export const WARMUP_STORAGE_KEY = "ardoise.offlineWarmup";
 

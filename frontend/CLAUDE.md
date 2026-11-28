@@ -148,7 +148,9 @@ the phone and sent later (decision 0017, below).
   the age and `useReadOnly()` disables every button that would save something. Screens refetch on
   `online` and when the app returns to the front after 30 s.
 - **Every screen is copied, not only the ones opened** (`lib/offlineWarmup.ts`, started by
-  `useOfflineWarmup` in `Layout`): while online and on screen, at most every 15 minutes, it calls
+  `useOfflineWarmup` in `Layout`): while online and on screen, at most every 5 minutes, and half a
+  minute after the last change the server accepted from here (`DATA_CHANGED_EVENT`, fired by
+  `api/client.ts` on any write, so a student enrolled on the phone can be paid offline), it calls
   the same `endpoints.ts` functions **with the same arguments** as the screens, because a stored
   copy is found by its exact address. A new screen's reads need adding there.
 - **Search on the phone, never through the server** (`lib/search.ts`): a search sent as `q` has

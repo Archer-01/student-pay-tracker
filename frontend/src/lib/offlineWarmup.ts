@@ -19,7 +19,7 @@ import { schoolYearStart } from "./schoolYear";
  */
 
 /** How old the stored copy may get before another round, while the app is open and online. */
-export const WARM_EVERY_MS = 15 * 60 * 1000;
+export const WARM_EVERY_MS = 5 * 60 * 1000;
 /** Requests in flight at once: gentle on a weak signal and on the server. */
 const AT_ONCE = 3;
 /** Fired on `window` after each round, so Réglages can say when the copy was made. */
@@ -39,10 +39,15 @@ export function lastWarmup(): Warmup | null {
 /**
  * Whether to start a round now: only with the service worker in charge (production builds; it's
  * what keeps the copies), only online and with the app on screen, and only once the last round
- * is a quarter of an hour old.
+ * is five minutes old, unless `force` (a change was just made here).
  */
-export function shouldWarm(now: Date, env: { hasWorker: boolean; visible: boolean }): boolean {
+export function shouldWarm(
+  now: Date,
+  env: { hasWorker: boolean; visible: boolean },
+  { force = false }: { force?: boolean } = {},
+): boolean {
   if (!env.hasWorker || !env.visible || connectivity().mode !== "live") return false;
+  if (force) return true;
   const last = lastWarmup();
   return !last || now.getTime() - new Date(last.at).getTime() >= WARM_EVERY_MS;
 }

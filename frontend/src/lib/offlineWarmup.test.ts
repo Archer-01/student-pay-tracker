@@ -84,11 +84,12 @@ describe("shouldWarm", () => {
     expect(shouldWarm(NOW, withWorker)).toBe(false);
   });
 
-  it("runs again only once the stored copy is a quarter of an hour old", async () => {
+  it("runs again only once the stored copy is five minutes old, or when forced", async () => {
     await warmOfflineData(NOW);
     const soon = new Date(NOW.getTime() + WARM_EVERY_MS - 1000);
     const later = new Date(NOW.getTime() + WARM_EVERY_MS + 1000);
     expect(shouldWarm(soon, withWorker)).toBe(false);
     expect(shouldWarm(later, withWorker)).toBe(true);
+    expect(shouldWarm(soon, withWorker, { force: true })).toBe(true);
   });
 });

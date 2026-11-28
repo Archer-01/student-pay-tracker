@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiRequest, downloadFile, setUnauthorizedHandler } from "./client";
 import { connectivity, resetConnectivity } from "../lib/connectivity";
+import { DATA_CHANGED_EVENT } from "../lib/offlineData";
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -173,5 +174,22 @@ describe("offline (service worker answers)", () => {
     expect(err.code).toBe("network");
     expect(err.message).toMatch(/nothing was saved/i);
     expect(connectivity()).toEqual({ mode: "offline" });
+  });
+});
+
+describe("telling the offline copy that something changed", () => {
+  it("announces a change the server accepted, never a read or a refusal", async () => {
+    const changed = vi.fn();
+    window.addEventListener(DATA_CHANGED_EVENT, changed);
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse([]));
+    await apiRequest("/students");
+    expect(changed).not.toHaveBeenCalled();
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ detail: "no", code: "x" }, 409));
+    await expect(apiRequest("/students", { method: "POST", body: {} })).rejects.toBeInstanceOf(ApiError);
+    expect(changed).not.toHaveBeenCalled();
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ id: 1 }, 201));
+    await apiRequest("/students", { method: "POST", body: {} });
+    expect(changed).toHaveBeenCalledTimes(1);
+    window.removeEventListener(DATA_CHANGED_EVENT, changed);
   });
 });

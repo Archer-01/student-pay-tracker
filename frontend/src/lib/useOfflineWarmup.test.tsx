@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { act, renderHook } from "@testing-library/react";
 import * as warmup from "./offlineWarmup";
 import { reportLive, reportOffline, resetConnectivity } from "./connectivity";
-import { WARMUP_STORAGE_KEY } from "./offlineData";
-import { useOfflineWarmup } from "./useOfflineWarmup";
+import { DATA_CHANGED_EVENT, WARMUP_STORAGE_KEY } from "./offlineData";
+import { AFTER_CHANGE_MS, useOfflineWarmup } from "./useOfflineWarmup";
 
 const NOW = new Date("2026-11-21T10:00:00");
 let visibility: DocumentVisibilityState;
@@ -87,10 +87,10 @@ describe("useOfflineWarmup", () => {
     expect(warm).toHaveBeenCalledTimes(1);
   });
 
-  it("skips a round while the last copy is under a quarter of an hour old", () => {
+  it("skips a round while the last copy is under five minutes old", () => {
     localStorage.setItem(
       WARMUP_STORAGE_KEY,
-      JSON.stringify({ at: new Date(NOW.getTime() - 5 * 60 * 1000).toISOString(), stored: 10 }),
+      JSON.stringify({ at: new Date(NOW.getTime() - 2 * 60 * 1000).toISOString(), stored: 10 }),
     );
     renderHook(() => useOfflineWarmup());
     vi.advanceTimersByTime(3000);
@@ -124,6 +124,40 @@ describe("useOfflineWarmup", () => {
     vi.advanceTimersByTime(3000);
     window.dispatchEvent(new Event("online"));
     setVisibility("visible");
+    expect(warm).not.toHaveBeenCalled();
+  });
+});
+
+describe("useOfflineWarmup, after a change made here", () => {
+  const fresh = () =>
+    localStorage.setItem(WARMUP_STORAGE_KEY, JSON.stringify({ at: NOW.toISOString(), stored: 10 }));
+
+  it("copies again half a minute after the last change, however fresh the copy, once for a burst", () => {
+    fresh();
+    renderHook(() => useOfflineWarmup());
+    vi.advanceTimersByTime(3000);
+    expect(warm).not.toHaveBeenCalled();
+    // Three payments in a row.
+    for (let i = 0; i < 3; i++) {
+      window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+      vi.advanceTimersByTime(10_000);
+    }
+    expect(warm).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(AFTER_CHANGE_MS);
+    expect(warm).toHaveBeenCalledTimes(1);
+  });
+
+  it("not while offline, nor with the app in the background", () => {
+    fresh();
+    renderHook(() => useOfflineWarmup());
+    act(() => reportOffline());
+    window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+    vi.advanceTimersByTime(AFTER_CHANGE_MS + 3000);
+    expect(warm).not.toHaveBeenCalled();
+    act(() => reportLive());
+    setVisibility("hidden");
+    window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+    vi.advanceTimersByTime(AFTER_CHANGE_MS);
     expect(warm).not.toHaveBeenCalled();
   });
 });
