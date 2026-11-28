@@ -222,6 +222,11 @@ done online; don't add another offline action without a decision record.
   tagged with the account, and go once it signs in again. Asked, not refused: nothing is lost.
 - Everything else that saves stays disabled offline (`useReadOnly()`); tasks' editing and
   deleting too.
+- **Protected storage** (`navigator.storage.persist()`) is asked for on every warmup, and from
+  « Protéger les données d'Ardoise » in Réglages. Chromium never asks the user: it grants an
+  installed WebAPK (Chrome only) or a top-ten "important" site by registrable domain, and
+  `*.code.run` has none (Public Suffix List). So Brave always refuses on our address, and
+  Réglages says so as a grey fact, not a warning (decision 0019).
 - **Tasks** (decision 0018) are one read, `GET /tasks`, that every screen filters (`lib/tasks.ts`),
   never a per-student address, so all of them read offline from one copy. `useTaskList()` reloads
   it on the payments `version` and folds in what waits on the phone (`withKept`): tasks added

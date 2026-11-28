@@ -265,6 +265,21 @@ describe("Settings › Offline", () => {
     expect(detailsList().queryByRole("button", { name: "Protect Ardoise's data" })).toBeNull();
   });
 
+  it("in Brave, says the storage isn't protected as a fact, not a problem to fix (decision 0019)", async () => {
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      brave: { isBrave: () => Promise.resolve(true) },
+      storage: { persist: vi.fn(), persisted: () => Promise.resolve(false), estimate: () => Promise.resolve({ usage: 0 }) },
+    });
+    renderSettings();
+    await openDetails();
+    expect(await detailsList().findByText("Storage not protected by Brave")).toBeInTheDocument();
+    expect(detailsList().queryByRole("button", { name: "Protect Ardoise's data" })).toBeNull();
+    // Folded again, the summary isn't about it: nothing to fix.
+    await userEvent.click(screen.getByRole("button", { name: "Hide details" }));
+    expect(screen.queryByText("Storage not protected by Brave")).toBeNull();
+  });
+
   it("counts waiting and refused payments for this account only, and since when", async () => {
     keep("a");
     keep("b", { forMonth: "2026-11" });

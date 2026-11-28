@@ -650,6 +650,8 @@
     "resendYes_one": "Renvoyer {{count}} paiement",
     "resendYes_other": "Renvoyer {{count}} paiements",
     "protect": "Protéger les données d'Ardoise",
-    "protectRefused": "Le navigateur a refusé."
+    "protectRefused": "Le navigateur a refusé.",
+    "storageBrave": "Stockage non protégé par Brave",
+    "storageBraveHint": "Brave ne peut pas protéger les données d'Ardoise à cette adresse. Rien à régler : envoyez simplement ce qui est en attente dès que possible."
   }
 }

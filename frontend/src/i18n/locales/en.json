@@ -650,6 +650,8 @@
     "resendYes_one": "Send {{count}} payment again",
     "resendYes_other": "Send {{count}} payments again",
     "protect": "Protect Ardoise's data",
-    "protectRefused": "The browser said no."
+    "protectRefused": "The browser said no.",
+    "storageBrave": "Storage not protected by Brave",
+    "storageBraveHint": "Brave can't protect Ardoise's data at this address. Nothing to change: just send anything waiting as soon as you can."
   }
 }

@@ -62,6 +62,11 @@ export type StorageHealth = {
    * the details sent to the developer; null when it can't say.
    */
   permission: string | null;
+  /**
+   * Brave, which can never protect it on Ardoise's address (decision 0019): said plainly, not
+   * flagged as something to fix.
+   */
+  brave: boolean;
 };
 
 /** Some browsers throw rather than reject: never let that take Réglages down. */
@@ -78,10 +83,12 @@ function readStorageHealth(): Promise<StorageHealth> {
     ask(() => navigator.storage?.persisted?.()),
     ask(() => navigator.storage?.estimate?.()),
     ask(() => navigator.permissions?.query?.({ name: "persistent-storage" as PermissionName })),
-  ]).then(([persisted, estimate, permission]) => ({
+    ask(() => (navigator as Navigator & { brave?: { isBrave?: () => Promise<boolean> } }).brave?.isBrave?.()),
+  ]).then(([persisted, estimate, permission, brave]) => ({
     persisted: persisted ?? null,
     usedBytes: estimate?.usage ?? null,
     permission: permission?.state ?? null,
+    brave: brave === true,
   }));
 }
 
@@ -91,7 +98,7 @@ function readStorageHealth(): Promise<StorageHealth> {
  * asks the user rather than deciding alone (Brave was reported to) only does so after one.
  */
 export function useStorageHealth(): StorageHealth & { protect: () => Promise<boolean> } {
-  const [health, setHealth] = useState<StorageHealth>({ persisted: null, usedBytes: null, permission: null });
+  const [health, setHealth] = useState<StorageHealth>({ persisted: null, usedBytes: null, permission: null, brave: false });
   useEffect(() => {
     let cancelled = false;
     void readStorageHealth().then((read) => {

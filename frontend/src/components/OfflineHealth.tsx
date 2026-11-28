@@ -19,6 +19,8 @@ type Check = {
   hint: string;
   /** Something the teacher can do about it, right there. */
   action?: { label: string; run: () => void };
+  /** Worth knowing, nothing to fix: shown grey, never the summary. */
+  neutral?: boolean;
 };
 
 /**
@@ -85,7 +87,23 @@ export function OfflineHealth() {
     },
     ...(storage.persisted === null
       ? []
-      : [
+      : storage.brave && !storage.persisted
+        ? [
+            {
+              // Brave can't protect it on a `.code.run` address, whatever is done (decision 0019).
+              key: "storage",
+              ok: true,
+              neutral: true,
+              title: t("health.storageBrave"),
+              hint: [
+                t("health.storageBraveHint"),
+                storage.usedBytes !== null && t("health.storageUsed", { size: formatSize(storage.usedBytes, i18n.language) }),
+              ]
+                .filter(Boolean)
+                .join(" "),
+            },
+          ]
+        : [
           {
             key: "storage",
             ok: storage.persisted,
@@ -176,7 +194,7 @@ export function OfflineHealth() {
     const now = new Date().toISOString();
     const report = [
       t("health.reportTitle", when(now)),
-      ...checks.map((c) => `${c.ok ? "✓" : "!"} ${c.title}${c.hint ? ` — ${c.hint}` : ""}`),
+      ...checks.map((c) => `${c.neutral ? "i" : c.ok ? "✓" : "!"} ${c.title}${c.hint ? ` — ${c.hint}` : ""}`),
       `Version ${__ARDOISE_BUILT_AT__}`,
       `persistent-storage: ${storage.permission ?? "?"}`,
       navigator.userAgent,
@@ -345,10 +363,16 @@ function Line({ check }: { check: Check }) {
       <span
         aria-hidden="true"
         className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-          check.ok ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"
+          check.neutral ? "bg-off-soft text-off" : check.ok ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"
         }`}
       >
-        {check.ok ? <CheckIcon className="h-4 w-4" /> : <span className="text-sm font-extrabold">!</span>}
+        {check.neutral ? (
+          <span className="text-sm font-extrabold">i</span>
+        ) : check.ok ? (
+          <CheckIcon className="h-4 w-4" />
+        ) : (
+          <span className="text-sm font-extrabold">!</span>
+        )}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-bold">{check.title}</span>

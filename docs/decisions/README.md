@@ -33,6 +33,7 @@ every change: a commit message is enough for those.
 | [0016](0016-deploy-from-github-actions.md) | GitHub Actions deploys main, after the tests, and waits until it is live | Accepted |
 | [0017](0017-record-payments-offline.md) | Payments can be recorded offline, kept on the phone and sent later | Accepted |
 | [0018](0018-to-do-list.md) | A to-do list: tasks about no student, one or several, kept on the phone offline too | Accepted |
+| [0019](0019-brave-storage-on-code-run.md) | No custom domain for now: Brave can't protect Ardoise's storage, and that is accepted | Accepted |
 
 ## Template
 

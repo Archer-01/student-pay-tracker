@@ -20,7 +20,8 @@ for a week or two, says iOS keeps its side.
    on an iPhone, Safari › Partager › « Sur l'écran d'accueil ».
 3. Open it from the icon. Wait about 30 seconds on Accueil, close it (swipe it away), open it again.
 4. Réglages › Hors ligne must say « Tout est prêt pour le hors ligne ». If it names a problem,
-   follow what it says first. « Voir les détails » should show every line green.
+   follow what it says first. « Voir les détails » should show every line green (in Brave,
+   the storage line is grey: Brave can't protect it on our address, decision 0019).
 
 ## Scenarios
 
