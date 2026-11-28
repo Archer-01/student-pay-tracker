@@ -4,7 +4,6 @@ import { getDashboardSummary } from "../api/endpoints";
 import type { DashboardSummary } from "../api/types";
 import { useApi } from "../lib/useApi";
 import { usePaymentSheet } from "../lib/paymentSheetContext";
-import { useReadOnly } from "../lib/connectivity";
 import { formatMoney } from "../lib/money";
 import { formatDayMonth, formatMonthInSentence, formatMonthTitle, formatWeekday } from "../lib/dates";
 import { AsyncView, Button } from "../components/ui";
@@ -12,6 +11,7 @@ import { OwedPill } from "../components/people";
 import { StudentRow, StudentRows } from "../components/StudentRow";
 import { CheckIcon, ChevronRightIcon, PlusIcon } from "../components/icons";
 import { Figure } from "../components/report";
+import { OutboxSummary } from "../components/OutboxSummary";
 
 /**
  * Accueil: this month's money, one button to take a payment, then who to chase, worst first.
@@ -23,11 +23,17 @@ import { Figure } from "../components/report";
 export function Dashboard() {
   const { t } = useTranslation();
   const payments = usePaymentSheet();
-  const readOnly = useReadOnly();
   const state = useApi(() => getDashboardSummary({ limit: 100 }), [payments.version]);
 
   return (
-    <AsyncView state={state} onRetry={state.reload}>
+    <>
+      {/* Read from the phone, not the server: shown even when Accueil has nothing stored. */}
+      {state.status === "error" && (
+        <div className="mb-6 flex flex-col gap-6">
+          <OutboxSummary />
+        </div>
+      )}
+      <AsyncView state={state} onRetry={state.reload}>
       {(data) => (
         <div className="flex flex-col gap-6">
           <h1 className="font-display text-3xl font-extrabold tracking-tight">
@@ -54,10 +60,12 @@ export function Dashboard() {
           <MonthFees progress={data.this_month} />
 
           {/* The side menu carries this button on a computer. */}
-          <Button onClick={() => payments.open()} disabled={readOnly} className="min-h-14 w-full text-lg lg:hidden">
+          <Button onClick={() => payments.open()} className="min-h-14 w-full text-lg lg:hidden">
             <PlusIcon className="h-5 w-5" />
             {t("home.pay")}
           </Button>
+
+          <OutboxSummary />
 
           <RecordedToday rows={data.recorded_today} asOf={data.as_of} />
 
@@ -120,7 +128,8 @@ export function Dashboard() {
           )}
         </div>
       )}
-    </AsyncView>
+      </AsyncView>
+    </>
   );
 }
 

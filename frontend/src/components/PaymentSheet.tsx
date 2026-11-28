@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { deletePayment, listStudents } from "../api/endpoints";
 import type { StudentListItem } from "../api/types";
@@ -6,7 +6,10 @@ import { useApi } from "../lib/useApi";
 import { useDebounced } from "../lib/useDebounced";
 import { formatMoney } from "../lib/money";
 import { PaymentSheetContext } from "../lib/paymentSheetContext";
-import { connectivity, useReadOnly } from "../lib/connectivity";
+import { connectivity, useConnectivity, useReadOnly } from "../lib/connectivity";
+import { AuthContext } from "../lib/authContext";
+import { cancelQueued, entriesOf, useOutbox } from "../lib/outbox";
+import { sendOutbox } from "../lib/outboxSender";
 import { resolveErrorMessage } from "../lib/errors";
 import { AsyncView, Modal } from "./ui";
 import { Avatar, OwedPill } from "./people";
@@ -21,8 +24,11 @@ type Toast = {
   message: string;
   /** An error is said plainly, without the check mark. */
   failed?: boolean;
-  /** The payment just recorded, while it can still be taken back. */
-  undo?: { studentId: number; cycleNumber: number };
+  /**
+   * The payment just recorded, while it can still be taken back: from the server, or, when it
+   * was only kept on the phone, from the phone.
+   */
+  undo?: { studentId: number; cycleNumber: number } | { queuedKey: string };
   /** The undo is on its way: the message stays until the server has answered. */
   undoing?: boolean;
   leaving: boolean;
@@ -46,14 +52,10 @@ export function PaymentSheetProvider({ children }: { children: ReactNode }) {
     setToast({ ...next, id: toastId.current, leaving: false });
   }, []);
 
-  const open = useCallback(
-    (studentId?: number, month?: string) => {
-      // Read only offline: a payment couldn't be saved, so don't let one be typed in.
-      if (connectivity().mode !== "live") return;
-      setSheet({ open: true, studentId, month, pickedHere: studentId === undefined });
-    },
-    [],
-  );
+  // Offline too: a payment taken without a connection is kept on the phone (decision 0017).
+  const open = useCallback((studentId?: number, month?: string) => {
+    setSheet({ open: true, studentId, month, pickedHere: studentId === undefined });
+  }, []);
   const close = useCallback(() => setSheet({ open: false }), []);
   const announce = useCallback(
     (message: string, undo?: Toast["undo"]) => {
@@ -67,7 +69,14 @@ export function PaymentSheetProvider({ children }: { children: ReactNode }) {
   // A payment taken by mistake (wrong student, wrong month) is taken back from its confirmation,
   // rather than by finding the month on the student's page.
   const undo = useCallback(
-    async ({ studentId, cycleNumber }: NonNullable<Toast["undo"]>) => {
+    async (taken: NonNullable<Toast["undo"]>) => {
+      if ("queuedKey" in taken) {
+        // Only on the phone so far. Once a sending was tried the server may have it, and taking
+        // it back is done from the student's page like any payment.
+        show(cancelQueued(taken.queuedKey) ? { message: t("pay.undone") } : { message: t("outbox.alreadySent"), failed: true });
+        return;
+      }
+      const { studentId, cycleNumber } = taken;
       if (connectivity().mode !== "live") return;
       setToast((current) => current && { ...current, undoing: true, leaving: false });
       try {
@@ -91,6 +100,8 @@ export function PaymentSheetProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  useOutboxSending(show, setVersion);
+
   const value = useMemo(() => ({ open, version, changed }), [open, version, changed]);
 
   return (
@@ -110,6 +121,10 @@ export function PaymentSheetProvider({ children }: { children: ReactNode }) {
                 const studentId = sheet.studentId!;
                 close();
                 announce(t("pay.done", { amount: formatMoney(amount), name }), { studentId, cycleNumber });
+              }}
+              onKept={(amount, name, key) => {
+                close();
+                show({ message: t("outbox.kept", { amount: formatMoney(amount), name }), undo: { queuedKey: key } });
               }}
             />
           )}
@@ -132,7 +147,7 @@ export function PaymentSheetProvider({ children }: { children: ReactNode }) {
             <p>{toast.message}</p>
             {/* Taking a payment back is a write, so not while read only. The container lets taps
                 through to the page beneath; only the button catches them. */}
-            {toast.undo && !readOnly && (
+            {toast.undo && ("queuedKey" in toast.undo || !readOnly) && (
               <button
                 type="button"
                 onClick={() => undo(toast.undo!)}
@@ -149,12 +164,73 @@ export function PaymentSheetProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Between two tries while payments wait and nothing else has prompted a sending. */
+const RETRY_EVERY_MS = 60 * 1000;
+
+/**
+ * Sends the payments kept on the phone: when the app opens, comes back on screen, the phone
+ * goes online, the server answers again, and every minute while some wait. iOS has no
+ * background sending, so this only runs while the app is open (decision 0017).
+ */
+function useOutboxSending(show: (toast: Omit<Toast, "id" | "leaving">) => void, setVersion: (bump: (v: number) => number) => void) {
+  const { t } = useTranslation();
+  // Optional, so the sheet still renders on its own in tests; signed out, nothing is sent.
+  const user = useContext(AuthContext)?.user;
+  const account = user ? user.id : null;
+  const live = useConnectivity().mode === "live";
+  const waiting = useOutbox().some((e) => e.account === account && !e.refused);
+
+  const flush = useCallback(async () => {
+    if (account === null || !entriesOf(account).some((e) => !e.refused)) return;
+    const { sent, refused } = await sendOutbox(account);
+    if (sent === 0 && refused === 0) return;
+    setVersion((v) => v + 1);
+    show(
+      refused > 0
+        ? { message: t("outbox.refusedToast", { count: refused }), failed: true }
+        : { message: t("outbox.sent", { count: sent }) },
+    );
+  }, [account, setVersion, show, t]);
+
+  // On opening, on signing in, and each time the server is reached again.
+  useEffect(() => {
+    if (live) void flush();
+  }, [live, flush]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void flush();
+    };
+    const onOnline = () => void flush();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [flush]);
+
+  // A server that was down comes back without any event: try again now and then. Not while the
+  // phone knows it has no network, where it could only fail.
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible" && navigator.onLine !== false) void flush();
+    }, RETRY_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [waiting, flush]);
+}
+
 function StudentPicker({ onPick }: { onPick: (id: number) => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const q = useDebounced(query.trim(), 250);
-  const state = useApi(() => listStudents({ status: "active", q: q || undefined }), [q]);
-  const onlyFree = state.status === "success" && payableFirst(state.data).length === 0 ? state.data.length : 0;
+  const q = useDebounced(query.trim(), 150);
+  // The whole list, searched here rather than by the server: the same address as the offline
+  // copy (`offlineWarmup.ts`), so the search works without a connection too.
+  const state = useApi(() => listStudents({ status: "active" }), []);
+  const matching = (rows: StudentListItem[]) => rows.filter((s) => matchesName(s.full_name, q));
+  const onlyFree =
+    state.status === "success" && payableFirst(matching(state.data)).length === 0 ? matching(state.data).length : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -173,12 +249,12 @@ function StudentPicker({ onPick }: { onPick: (id: number) => void }) {
         state={state}
         onRetry={state.reload}
         // Empty once the free students are left out; if they were all there was, say so.
-        isEmpty={(rows) => payableFirst(rows).length === 0}
+        isEmpty={(rows) => payableFirst(matching(rows)).length === 0}
         emptyMessage={onlyFree ? t("pay.onlyFree", { count: onlyFree }) : t("students.empty")}
       >
         {(rows) => (
           <ul className="-mx-2 flex flex-col">
-            {payableFirst(rows).map((s) => (
+            {payableFirst(matching(rows)).map((s) => (
               <li key={s.id}>
                 <button
                   type="button"
@@ -203,6 +279,12 @@ function StudentPicker({ onPick }: { onPick: (id: number) => void }) {
       </AsyncView>
     </div>
   );
+}
+
+/** Without case or accents, anywhere in the name: "sela" finds Mehdi Sélami, "BEN" Salma Benali. */
+function matchesName(fullName: string, query: string): boolean {
+  const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+  return query === "" || fold(fullName).includes(fold(query));
 }
 
 /**

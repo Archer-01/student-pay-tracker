@@ -7,7 +7,8 @@ follows; this file is what to read before changing one of them, and what to upda
 
 There is one payment sheet for the whole app, provided by `Layout` (`PaymentSheetProvider` in
 `src/components/PaymentSheet.tsx`). Open it with `usePaymentSheet().open(studentId?)`; without an
-id it starts on a student picker that lists the students who owe first.
+id it starts on a student picker that lists the students who owe first. The picker searches the
+stored list of current students on the phone (no case, no accents), so it works offline too.
 
 The sheet opens filled in (`src/lib/paymentDefaults.ts`, with its own tests):
 
@@ -21,6 +22,19 @@ The sheet opens filled in (`src/lib/paymentDefaults.ts`, with its own tests):
 The confirmation after a payment carries **Annuler** for about six seconds: it deletes the
 payment just recorded and announces "Paiement annulé" through `changed()`. Not offered offline.
 
+**Without a connection** (decision 0017) the sheet still opens, from the stored copy of the
+student and their months. The payment is kept on the phone (`src/lib/outbox.ts`) when the app
+knows it is offline, or when sending fails for lack of network or a server error (5xx), with the
+key it was sent with. Offline, a line above the button says so before it is pressed. The
+confirmation then says « Paiement gardé », and its **Annuler** takes it off the phone, while it
+was never sent (after a failed sending it may be on the server, so it says to delete it from the
+student's page instead). A 401 keeps it too. Any other refusal
+is shown in the sheet as before and keeps nothing. A month with a payment waiting on the phone
+isn't offered again; if none is left, the sheet says so. Kept payments are sent (`src/lib/outboxSender.ts`, from
+`PaymentSheetProvider`) when the server answers again, the app comes back on screen, the phone
+goes online, and every minute while some wait; a toast says how many went, or that one was
+refused.
+
 ## Accueil
 
 Top to bottom:
@@ -30,16 +44,21 @@ Top to bottom:
    part under it) and what is owed today ("Impayés aujourd'hui");
 3. **Mensualités du mois**: this month's fees against what has been paid toward them, as a
    count of students and a bar (hidden in a month where nobody is due);
-4. the pay button;
-5. **Encaissé aujourd'hui**: the payments recorded today (back-dated ones included, since those
+4. the pay button, offline too;
+5. the payments kept on the phone (`OutboxSummary`, shown even when Accueil has nothing stored):
+   first those the server refused (« non enregistrés », red), each with the month on its own
+   line, the date paid, the reason, a link to the student on that month, and « J'ai vérifié » to
+   clear it once retyped; then those waiting to be sent (tinted, not amber: nothing to do), with
+   their total beside the title and « pas encore comptés dans les totaux »;
+6. **Encaissé aujourd'hui**: the payments recorded today (back-dated ones included, since those
    are the typos worth catching), each linking to the student page on that month
    (`?month=YYYY-MM`) so a typo is one tap from Modifier;
-6. anything needing attention ("À vérifier", including last month's school share still to hand
+7. anything needing attention ("À vérifier", including last month's school share still to hand
    over);
-7. **À relancer** (months unpaid and class only);
-8. **Cette semaine**: the unpaid dues of the next seven days, soonest first, said as
+8. **À relancer** (months unpaid and class only);
+9. **Cette semaine**: the unpaid dues of the next seven days, soonest first, said as
    "aujourd'hui", "demain" or the day (hidden when empty);
-9. the link to former students who left owing.
+10. the link to former students who left owing.
 
 The server computes the two new lists (`this_month`, `due_this_week` on the dashboard summary)
 from the same override-aware schedule as the student page.
@@ -89,7 +108,12 @@ Tapping a paid tile shows what was recorded and, online, lets a typo be fixed:
 again. There is no "move to another month": that is delete, then record the right month, and the
 confirmation says so. Both announce themselves through `usePaymentSheet().changed(message)`,
 which bumps the same `version` as a recorded payment, so every screen refreshes and the same
-toast appears.
+toast appears. Neither is offered while a payment for that month waits on the phone, and the
+sheet says why: deleted, it would be recorded again once the phone sends it (decision 0017).
+Nor is paying that month again: an unpaid month's tile shows the payment kept (amount, date) in
+place of « Pas encore payé », and the status card at the top, whose figures are the server's,
+adds « Dont N mois gardés sur le téléphone » and offers the first month that is really still to
+pay, or no button when there is none.
 
 **Ponctualité** (one row in Détails, and a chip on the students list, latest payers first): the
 server's `average_days_late` over the student's last six payments, read as À l'heure (0–2 days),

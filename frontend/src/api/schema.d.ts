@@ -1014,6 +1014,11 @@ export interface components {
              * @description Chosen by the phone for a payment recorded offline. Sent again with the same key, for the same student and month, it returns the stored payment (decision 0017).
              */
             idempotency_key?: string | null;
+            /**
+             * Account Id
+             * @description The user who took a payment kept on the phone. Refused (409) when another user is signed in, so it never lands in another teacher's file (decision 0017).
+             */
+            account_id?: number | null;
         };
         /** PaymentOut */
         PaymentOut: {

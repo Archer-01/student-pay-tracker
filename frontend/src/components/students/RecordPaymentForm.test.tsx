@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../test/render";
 import * as endpoints from "../../api/endpoints";
+import { ApiError } from "../../api/client";
+import { SignedIn } from "../../test/auth";
+import { reportOffline } from "../../lib/connectivity";
+import { markRefused, outboxEntries, queuePayment } from "../../lib/outbox";
 import { RecordPaymentForm } from "./RecordPaymentForm";
 
 const today = (() => {
@@ -28,16 +32,31 @@ const ledger = {
 };
 
 const onSuccess = vi.fn();
+const onKept = vi.fn();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 beforeEach(() => {
   onSuccess.mockReset();
+  onKept.mockReset();
   vi.spyOn(endpoints, "recordPayment").mockResolvedValue({ student_id: 13, cycle_number: 1, amount: "200.00" } as never);
   vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
   vi.spyOn(endpoints, "getLedger").mockResolvedValue(ledger as never);
 });
 
-function renderForm() {
-  renderWithProviders(<RecordPaymentForm studentId={13} onSuccess={onSuccess} onCancel={vi.fn()} />);
+function renderForm(props: { initialMonth?: string } = {}) {
+  renderWithProviders(
+    <SignedIn>
+      <RecordPaymentForm studentId={13} onSuccess={onSuccess} onKept={onKept} onCancel={vi.fn()} {...props} />
+    </SignedIn>,
+  );
+}
+
+/** A payment waiting on the phone for Amina, as the form would have kept it. */
+function kept(forMonth: string) {
+  queuePayment({
+    key: `k-${forMonth}`, account: 7, studentId: 13, studentName: "Amina Benali",
+    forMonth, amount: "200", paidDate: "2026-10-20",
+  });
 }
 
 const amountField = () => screen.findByLabelText(/amount/i);
@@ -59,6 +78,8 @@ describe("RecordPaymentForm", () => {
         paid_date: today,
         amount: "200",
         for_month: "2026-10",
+        // So a request lost on the way can be sent again safely (decision 0017).
+        idempotency_key: expect.stringMatching(UUID),
       }),
     );
     // The cycle comes back with it, so the confirmation can offer to undo exactly this payment.
@@ -114,10 +135,121 @@ describe("RecordPaymentForm", () => {
   });
 
   it("starts on the month it was opened for, when that month can be paid", async () => {
-    renderWithProviders(
-      <RecordPaymentForm studentId={13} initialMonth="2026-11" onSuccess={onSuccess} onCancel={vi.fn()} />,
-    );
+    renderForm({ initialMonth: "2026-11" });
     await amountField();
     expect(screen.getByRole("radio", { name: /November 2026/i })).toBeChecked();
+  });
+});
+
+describe("RecordPaymentForm without a connection (decision 0017)", () => {
+  it("keeps the payment on the phone, for this account, without trying to send it", async () => {
+    renderForm();
+    await amountField();
+    act(() => reportOffline());
+    await userEvent.click(screen.getByRole("button", { name: /^record 200\sDH$/i }));
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+    const [entry] = outboxEntries();
+    expect(entry).toMatchObject({
+      account: 7, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10",
+      amount: "200", paidDate: today, attempted: false,
+    });
+    expect(entry!.key).toMatch(UUID);
+    expect(onKept).toHaveBeenCalledWith("200", "Amina Benali", entry!.key);
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it("says before the button that the payment will only be kept on the phone", async () => {
+    renderForm();
+    await amountField();
+    expect(screen.queryByText(/will be kept on the phone and sent later/i)).toBeNull();
+    act(() => reportOffline());
+    expect(screen.getByText(/will be kept on the phone and sent later/i)).toBeInTheDocument();
+  });
+
+  it("keeps it with the key it was sent with when the request is lost on the way", async () => {
+    // It may have reached the server: sent again with the same key, it can't be counted twice.
+    vi.mocked(endpoints.recordPayment).mockRejectedValue(new ApiError(0, "network", "network"));
+    renderForm();
+    await userEvent.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    await waitFor(() => expect(onKept).toHaveBeenCalled());
+    const sentKey = vi.mocked(endpoints.recordPayment).mock.calls[0]![1].idempotency_key;
+    expect(outboxEntries().map((e) => e.key)).toEqual([sentKey]);
+    // Tried: the server may have it, so it can't be taken back on the phone alone.
+    expect(outboxEntries()[0]!.attempted).toBe(true);
+  });
+
+  it("keeps it when the server is down", async () => {
+    vi.mocked(endpoints.recordPayment).mockRejectedValue(new ApiError(503, "Service Unavailable"));
+    renderForm();
+    await userEvent.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    await waitFor(() => expect(onKept).toHaveBeenCalled());
+    expect(outboxEntries()).toHaveLength(1);
+  });
+
+  it("keeps what was typed when the session ran out meanwhile, to send once signed back in", async () => {
+    vi.mocked(endpoints.recordPayment).mockRejectedValue(new ApiError(401, "Not signed in", "not_authenticated"));
+    renderForm();
+    await userEvent.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    await waitFor(() => expect(onKept).toHaveBeenCalled());
+    expect(outboxEntries()[0]!.attempted).toBe(false); // refused at the door: not recorded
+  });
+
+  it("refuses more than two decimals before keeping anything", async () => {
+    renderForm();
+    const field = await amountField();
+    act(() => reportOffline());
+    await userEvent.clear(field);
+    await userEvent.type(field, "199,999");
+    await userEvent.click(screen.getByRole("button", { name: /^record/i }));
+    expect(await screen.findByText(/at most two digits/i)).toBeInTheDocument();
+    expect(outboxEntries()).toEqual([]);
+  });
+
+  it("offers again a month whose payment the server refused, to type it again", async () => {
+    kept("2026-10");
+    markRefused("k-2026-10", { message: "Refused" });
+    renderForm();
+    await amountField();
+    expect(screen.getByRole("radio", { name: "October 2026" })).toBeChecked();
+  });
+
+  it("shows a refusal from the server, and keeps nothing", async () => {
+    vi.mocked(endpoints.recordPayment).mockRejectedValue(
+      new ApiError(409, "A payment is already recorded for the month due 5 Oct 2026", "duplicate_payment"),
+    );
+    renderForm();
+    await userEvent.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    expect(await screen.findByText(/already recorded for the month/i)).toBeInTheDocument();
+    expect(outboxEntries()).toEqual([]);
+    expect(onKept).not.toHaveBeenCalled();
+  });
+
+  it("doesn't offer a month whose payment is already on the phone", async () => {
+    kept("2026-10");
+    renderForm();
+    await amountField();
+    expect(screen.queryByRole("radio", { name: "October 2026" })).toBeNull();
+    expect(screen.getByRole("radio", { name: /November 2026/i })).toBeChecked();
+  });
+
+  it("says so when every month is paid or on the phone", async () => {
+    kept("2026-10");
+    kept("2026-11");
+    renderForm();
+    expect(await screen.findByText(/nothing to record for amina benali/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^record/i })).toBeNull();
+  });
+
+  it("never says it kept a payment the phone couldn't store", async () => {
+    renderForm();
+    await amountField();
+    act(() => reportOffline());
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    await userEvent.click(screen.getByRole("button", { name: /^record 200\sDH$/i }));
+    expect(await screen.findByText(/couldn't be kept on the phone/i)).toBeInTheDocument();
+    expect(onKept).not.toHaveBeenCalled();
+    vi.mocked(Storage.prototype.setItem).mockRestore();
   });
 });

@@ -7,6 +7,7 @@ const NOW = new Date("2026-11-21T10:00:00");
 const student = (id: number) => ({ id });
 
 beforeEach(() => {
+  vi.spyOn(endpoints, "getCurrentUser").mockResolvedValue({ id: 1 } as never);
   vi.spyOn(endpoints, "getDashboardSummary").mockResolvedValue({} as never);
   vi.spyOn(endpoints, "listStudents").mockImplementation(async (params = {}) =>
     (params.status === "inactive" ? [student(9)] : params.class_id ? [] : [student(1), student(2)]) as never,
@@ -31,6 +32,8 @@ afterEach(() => {
 describe("warmOfflineData", () => {
   it("asks for every screen's data exactly as the screens do, so their stored copies match", async () => {
     await warmOfflineData(NOW);
+    // Who is signed in, so the app opened offline knows (and its kept payments have an account).
+    expect(endpoints.getCurrentUser).toHaveBeenCalledWith();
     // Accueil, Élèves (current and former), Réglages lists.
     expect(endpoints.getDashboardSummary).toHaveBeenCalledWith({ limit: 100 });
     expect(endpoints.listStudents).toHaveBeenCalledWith({ status: "active" });

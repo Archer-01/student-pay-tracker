@@ -129,10 +129,11 @@ chrome:
   drawing as `components/Logo.tsx`: change them together. `src/installable.test.ts` checks the
   manifest.
 
-## Offline (read only)
+## Offline (read only, except taking a payment)
 
 The app opens without a connection and shows the last data the server gave for any screen, with a
-banner saying how old it is. Nothing is queued for later sending yet.
+banner saying how old it is. Taking a payment is the one thing that works offline: it is kept on
+the phone and sent later (decision 0017, below).
 
 - **Service worker**: `sw/service-worker.js`, built into `dist/sw.js` by a plugin in
   `vite.config.ts`, registered in `main.tsx` for production builds only (`vite dev` and tests have
@@ -148,11 +149,32 @@ banner saying how old it is. Nothing is queued for later sending yet.
   the same `endpoints.ts` functions **with the same arguments** as the screens, because a stored
   copy is found by its exact address. A new screen's reads need adding there.
 - **Wiped** on sign-in, sign-out and an expired session (`lib/offlineData.ts`), so one account's
-  students never show for another.
+  students never show for another. Who is signed in (`/auth/me`) is copied too, or the app opened
+  offline after a fresh sign-in would show the login page.
 - **Testing it** needs `npm run build`, serving `dist`, and stopping the server; browser "offline"
   switches (Playwright's included) don't reach the worker's own requests.
-- Recording payments offline is the next phase, not built: it needs a queue of unsent writes
-  replayed on reconnecting, telling the teacher about one refused later, and never losing one.
+- **Payments kept on the phone** (`lib/outbox.ts`, decision 0017): in `localStorage` under
+  `ardoise.outbox`, which the wipe above never touches; each entry has the account that took it,
+  its own key (a UUID, `idempotency_key`), and a date fixed when it was taken. Kept when the app
+  knows it is offline, when sending fails with no network or a 5xx (with the key it was sent
+  with, and marked `attempted`: if it did arrive, the server answers with it), or on a 401 (not
+  recorded; sent once signed back in). Any other refusal shows in the form and keeps nothing;
+  each try has a new key. Every change re-reads storage first, so two tabs don't overwrite each
+  other.
+- **Sending them** (`lib/outboxSender.ts`, run from `PaymentSheetProvider`): one at a time, in
+  order, only the signed-in account's, each re-read from storage just before it goes (taken back
+  meanwhile, it isn't sent) and sent with `account_id`, which the server refuses (409
+  `payment_for_another_account`) when another account is signed in. Only a 2xx removes one. Other
+  4xx mark it refused with the reason (shown on Accueil, with what was typed, until « J'ai
+  vérifié »); no network, 5xx, 401, 408, 429 or another account stop there and keep everything. Tried on connectivity turning live, `visibilitychange`, `online`, and every
+  minute while some wait (iOS has no Background Sync). An entry is `attempted` before its first
+  sending: from then on it can't be taken back on the phone alone.
+- **Never twice**: a month with a payment waiting on the phone isn't offered to pay again, and its
+  recorded payment can't be corrected or deleted while one waits (deleted, it would be recorded
+  again). A refused one holds nothing, so it can be typed again while its card still shows it.
+  Waiting payments are never added into the server's figures. Accueil shows them even when it
+  has nothing stored itself.
+- Everything else that saves stays disabled offline (`useReadOnly()`).
 
 ## Look and feel
 

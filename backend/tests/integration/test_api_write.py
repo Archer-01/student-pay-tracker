@@ -170,6 +170,20 @@ async def test_a_payment_sent_again_with_its_key_returns_the_first(client: Async
     assert ledger.json()["payments_count"] == 1
 
 
+async def test_a_payment_kept_for_another_account_is_refused(client: AsyncClient) -> None:
+    # Never recorded in the file of whoever is signed in now (decision 0017).
+    sid = await _create_student(client)
+    me = (await client.get("/api/v1/auth/me")).json()["id"]
+    body = {"paid_date": "2023-04-10", "amount": "300", "cycle_number": 1}
+    other = await client.post(
+        f"/api/v1/students/{sid}/payments", json={**body, "account_id": me + 1}
+    )
+    assert other.status_code == 409
+    assert other.json()["code"] == "payment_for_another_account"
+    mine = await client.post(f"/api/v1/students/{sid}/payments", json={**body, "account_id": me})
+    assert mine.status_code == 201
+
+
 async def test_a_key_sent_for_another_month_is_409_in_french(client: AsyncClient) -> None:
     sid = await _create_student(client)
     key = "0b7e2f4c-9d1a-4c3e-8f5b-2a6d7c8e9f01"
@@ -180,7 +194,7 @@ async def test_a_key_sent_for_another_month_is_409_in_french(client: AsyncClient
     resp = await client.post(url, json={**may, "idempotency_key": key})
     assert resp.status_code == 409
     assert resp.json()["code"] == "payment_key_mismatch"
-    assert resp.json()["detail"].startswith("L'application n'a pas pu enregistrer")
+    assert resp.json()["detail"].startswith("Ardoise n'a pas pu enregistrer")
 
 
 @pytest.mark.parametrize(

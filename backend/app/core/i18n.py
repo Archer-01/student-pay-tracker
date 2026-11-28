@@ -33,10 +33,15 @@ MESSAGES: dict[str, dict[str, str]] = {
         "fr": "Un paiement est déjà enregistré pour l'échéance du {due_date}",
     },
     "error.payment_key_mismatch": {
-        "en": "The app couldn't record this payment. Check the student's page and record it "
+        "en": "Ardoise couldn't record this payment. Check the student's page and enter it "
         "again if it's missing.",
-        "fr": "L'application n'a pas pu enregistrer ce paiement. Vérifiez la fiche de l'élève et "
-        "encaissez-le à nouveau s'il manque.",
+        "fr": "Ardoise n'a pas pu enregistrer ce paiement. Vérifiez la fiche de l'élève et "
+        "ressaisissez-le s'il manque.",
+    },
+    "error.payment_for_another_account": {
+        "en": "This payment was taken under another account: sign in as that account to send it.",
+        "fr": "Ce paiement a été pris sur un autre compte\u00a0: connectez-vous à ce compte pour "
+        "l'envoyer.",
     },
     "error.payment_not_found": {
         "en": "No payment recorded for student {student_id}, cycle {cycle_number}",

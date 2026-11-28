@@ -103,7 +103,8 @@
       "paidDateRequired": "Paid date is required.",
       "amountInvalid": "Enter an amount greater than 0.",
       "amountAbovePrice": "That's more than this student's monthly price of {{price}}.",
-      "paidDateFuture": "The paid date can't be in the future."
+      "paidDateFuture": "The paid date can't be in the future.",
+      "amountPrecision": "At most two digits after the decimal point."
     },
     "hints": {
       "amountUpTo": "Up to {{price}}, this student's monthly price."
@@ -421,7 +422,8 @@
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
     "free": "This student pays nothing: nothing is owed for this month.",
-    "waived": "This month came due while the student paid nothing: it stays free, nothing is owed."
+    "waived": "This month came due while the student paid nothing: it stays free, nothing is owed.",
+    "dueOn": "Due on {{date}}."
   },
   "share": {
     "title": "Split",
@@ -430,8 +432,8 @@
     "yoursOf": "of which {{amount}} is yours"
   },
   "offline": {
-    "stored": "Offline · read only · data from {{date}} at {{time}}",
-    "none": "Offline · read only"
+    "stored": "Offline · data from {{date}} at {{time}}",
+    "none": "Offline"
   },
   "punctuality": {
     "label": "Punctuality",
@@ -486,5 +488,29 @@
     "notYet": "Not copied for offline use yet",
     "madeAt": "Copied on {{date}} at {{time}}. Updated every 15 minutes while Ardoise is open and online.",
     "notYetHint": "It happens on its own once Ardoise is installed and online for a moment."
+  },
+  "outbox": {
+    "kept": "Payment kept: {{amount}} for {{name}}",
+    "alreadySent": "This payment has already been sent: delete it from the student's page.",
+    "notKept": "The payment couldn't be kept on the phone. Note it elsewhere and try again later.",
+    "allHeld": "Nothing to record for {{name}}: the months due are paid or waiting to be sent.",
+    "sent_one": "Payment sent",
+    "sent_other": "{{count}} payments sent",
+    "refusedToast_one": "A waiting payment was refused: see Home",
+    "refusedToast_other": "{{count}} waiting payments were refused: see Home",
+    "waitingTitle_one": "{{count}} payment waiting to be sent",
+    "waitingTitle_other": "{{count}} payments waiting to be sent",
+    "waitingText_one": "Kept on the phone, it will be sent when Ardoise is open and online. Not counted in the totals yet.",
+    "waitingText_other": "Kept on the phone, they will be sent when Ardoise is open and online. Not counted in the totals yet.",
+    "refusedTitle_one": "{{count}} payment not recorded: please check",
+    "refusedTitle_other": "{{count}} payments not recorded: please check",
+    "refusedInvalid": "Ardoise couldn't record this payment. Check the student's page and enter it again if it's missing.",
+    "dismiss": "I've checked",
+    "tileWaiting": "Payment waiting to be sent: it can be changed or deleted once sent.",
+    "refusedPaidOn": "Paid on {{date}}",
+    "statusKept_one": "Including {{count}} month kept on the phone, waiting to be sent.",
+    "statusKept_other": "Including {{count}} months kept on the phone, waiting to be sent.",
+    "tileKept": "Payment kept on the phone: {{amount}}, paid on {{date}}. It will be sent when Ardoise is open and online.",
+    "formOffline": "Offline: this payment will be kept on the phone and sent later."
   }
 }

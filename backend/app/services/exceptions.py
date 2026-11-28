@@ -70,6 +70,15 @@ class PaymentKeyMismatchError(DomainError):
         super().__init__("payment_key_mismatch")
 
 
+class PaymentForAnotherAccountError(DomainError):
+    """A payment kept on a phone for one account, sent while another is signed in. Refused so it
+    is never recorded in the wrong teacher's file; the phone keeps it for later (decision 0017).
+    """
+
+    def __init__(self) -> None:
+        super().__init__("payment_for_another_account")
+
+
 class PaymentNotFoundError(DomainError):
     def __init__(self, student_id: int, cycle_number: int) -> None:
         super().__init__("payment_not_found", student_id=student_id, cycle_number=cycle_number)

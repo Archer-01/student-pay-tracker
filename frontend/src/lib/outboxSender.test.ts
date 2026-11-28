@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as endpoints from "../api/endpoints";
+import { ApiError } from "../api/client";
+import { cancelQueued, outboxEntries, queuePayment } from "./outbox";
+import { sendOutbox } from "./outboxSender";
+
+function keep(key: string, { account = 7, forMonth = "2026-10" } = {}) {
+  queuePayment({
+    key, account, studentId: 13, studentName: "Amina Benali", forMonth, amount: "200", paidDate: "2026-10-20",
+  });
+}
+
+beforeEach(() => {
+  vi.spyOn(endpoints, "recordPayment").mockResolvedValue({} as never);
+});
+
+describe("sendOutbox", () => {
+  it("sends each waiting payment with its key and its date, and forgets it once accepted", async () => {
+    keep("a");
+    keep("b", { forMonth: "2026-11" });
+    expect(await sendOutbox(7)).toEqual({ sent: 2, refused: 0 });
+    expect(endpoints.recordPayment).toHaveBeenNthCalledWith(1, 13, {
+      paid_date: "2026-10-20", amount: "200", for_month: "2026-10", idempotency_key: "a",
+      // The server refuses it if another account is signed in by now.
+      account_id: 7,
+    });
+    expect(outboxEntries()).toEqual([]);
+  });
+
+  it("only sends the signed-in account's payments: student numbers repeat between teachers", async () => {
+    keep("mine", { account: 7 });
+    keep("theirs", { account: 8 });
+    await sendOutbox(7);
+    expect(endpoints.recordPayment).toHaveBeenCalledTimes(1);
+    expect(outboxEntries().map((e) => e.key)).toEqual(["theirs"]);
+  });
+
+  it("keeps a refused payment apart with the server's reason, and goes on with the next", async () => {
+    keep("a");
+    keep("b", { forMonth: "2026-11" });
+    vi.mocked(endpoints.recordPayment).mockRejectedValueOnce(
+      new ApiError(400, "Cet élève ne paie rien", "payment_student_free"),
+    );
+    expect(await sendOutbox(7)).toEqual({ sent: 1, refused: 1 });
+    expect(outboxEntries()).toMatchObject([
+      { key: "a", attempted: true, refused: { message: "Cet élève ne paie rien", code: "payment_student_free" } },
+    ]);
+  });
+
+  it("puts its own words on a request the server couldn't read (422)", async () => {
+    keep("a");
+    vi.mocked(endpoints.recordPayment).mockRejectedValueOnce(
+      new ApiError(422, [{ loc: ["body", "paid_date"], msg: "in the future", type: "value_error" }]),
+    );
+    await sendOutbox(7);
+    expect(outboxEntries()[0]!.refused?.message).toMatch(/ardoise couldn't record this payment/i);
+  });
+
+  it("never sends a refused payment again", async () => {
+    keep("a");
+    vi.mocked(endpoints.recordPayment).mockRejectedValueOnce(new ApiError(409, "duplicate", "duplicate_payment"));
+    await sendOutbox(7);
+    await sendOutbox(7);
+    expect(endpoints.recordPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["no network", new ApiError(0, "network", "network")],
+    ["the server down", new ApiError(502, "Bad Gateway")],
+    ["signed out", new ApiError(401, "Not signed in", "not_authenticated")],
+    ["another account signed in", new ApiError(409, "Another account", "payment_for_another_account")],
+    ["too many requests", new ApiError(429, "Too many")],
+  ])("keeps everything for later with %s, and stops there", async (_case, error) => {
+    keep("a");
+    keep("b", { forMonth: "2026-11" });
+    vi.mocked(endpoints.recordPayment).mockRejectedValueOnce(error);
+    expect(await sendOutbox(7)).toEqual({ sent: 0, refused: 0 });
+    expect(endpoints.recordPayment).toHaveBeenCalledTimes(1);
+    expect(outboxEntries()).toMatchObject([
+      // Tried: the server may have it, so it can't be taken back on the phone any more.
+      { key: "a", attempted: true },
+      { key: "b", attempted: false },
+    ]);
+    expect(outboxEntries().some((e) => e.refused)).toBe(false);
+  });
+
+  it("never sends a payment taken back on the phone while an earlier one was on its way", async () => {
+    keep("a");
+    keep("b", { forMonth: "2026-11" });
+    let answer!: (value: never) => void;
+    vi.mocked(endpoints.recordPayment).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const run = sendOutbox(7);
+    await vi.waitFor(() => expect(endpoints.recordPayment).toHaveBeenCalledTimes(1));
+    expect(cancelQueued("b")).toBe(true); // "b" was never tried
+    answer({} as never);
+    expect(await run).toEqual({ sent: 1, refused: 0 });
+    expect(endpoints.recordPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a payment another tab added while this one was sending", async () => {
+    keep("a");
+    let answer!: (value: never) => void;
+    vi.mocked(endpoints.recordPayment).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const run = sendOutbox(7);
+    await vi.waitFor(() => expect(endpoints.recordPayment).toHaveBeenCalledTimes(1));
+    // Another tab writes straight to storage; this tab hasn't seen it yet.
+    const stored = JSON.parse(localStorage.getItem("ardoise.outbox")!);
+    localStorage.setItem("ardoise.outbox", JSON.stringify([...stored, { ...stored[0], key: "other-tab", attempted: false }]));
+    vi.mocked(endpoints.recordPayment).mockReturnValue(new Promise(() => {}));
+    answer({} as never);
+    await vi.waitFor(() => expect(outboxEntries().map((e) => e.key)).toEqual(["other-tab"]));
+    void run;
+  });
+
+  it("sends one payment at a time even when asked twice at once", async () => {
+    keep("a");
+    const first = sendOutbox(7);
+    const second = sendOutbox(7);
+    await Promise.all([first, second]);
+    expect(endpoints.recordPayment).toHaveBeenCalledTimes(1);
+  });
+});

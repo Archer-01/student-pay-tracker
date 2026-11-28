@@ -81,6 +81,9 @@ async function run(now: Date): Promise<number> {
   const today = localIso(now);
   const schoolYear = schoolYearStart(today);
   const tasks: (() => Promise<unknown>)[] = [
+    // Who is signed in: without it stored, the app opened offline after a fresh sign-in shows
+    // the login page instead of the screens, and payments kept then have no account.
+    () => api.getCurrentUser(),
     () => api.getDashboardSummary({ limit: 100 }),
     () => api.getSchoolShare(),
     () => api.listLeaversWithDebt(),

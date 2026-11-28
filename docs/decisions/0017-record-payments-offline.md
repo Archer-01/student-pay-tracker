@@ -1,6 +1,7 @@
 # 0017. Payments can be recorded offline, kept on the phone and sent later
 
-- Status: Accepted, being built (step 1 of 4 done: the server takes a resent payment safely)
+- Status: Accepted, being built (steps 1–3 done: a resend is safe, payments are kept on the phone
+  and sent; step 4's « en attente » month and the sign-out guard remain)
 - Decided: 2026-11-28 · Recorded: 2026-11-28 · Replaces 0006
 
 ## Context
@@ -31,16 +32,19 @@ online-only, as in 0006.
 2. **A queue on the phone**, in its own storage, not wiped when the read-only copy is cleared
    (sign-in, sign-out, an expired session), tagged with the account that recorded it. Before
    queueing, the phone runs the checks it can on its copy: the price cap, a free student, a month
-   already paid or already queued. While a payment waits for a student and month, the phone
+   already paid or already waiting. While a payment waits for a student and month, the phone
    refuses to delete or correct that month's payment: sent, then deleted to move it to another
    month, it would be recorded again by the next resend (see below).
 3. **Sending** when the app opens, comes back to the foreground or goes online (no Background
    Sync on iOS), and only while the account signed in is the one that queued it: student
-   numbers repeat between teachers, and the server can't tell. Only an accepted answer (2xx)
-   removes a payment from the queue. Refused (any other 4xx: 400, 404, 409, 422): kept apart and
-   shown on Accueil to be checked, never dropped. Signed out (401): kept, and the teacher is
-   asked to sign in. No network, a server error (5xx) or no answer in time: kept, sent again
-   later.
+   numbers repeat between teachers. Each payment carries that account (`account_id`), and the
+   server refuses it while another is signed in (another tab, a sign-in during a sending), since
+   the phone's view of who is signed in can be behind the cookie. Only an accepted answer (2xx)
+   removes a payment from the queue. Refused (400, 404, 409, 422): kept apart and shown on Accueil
+   with what was typed, until the teacher has checked it and typed it again if needed. Signed out
+   (401), another account, too many requests (429), no answer in time (408), no network or a
+   server error (5xx): kept, sent again later. A payment is re-read just before it goes, and
+   once tried it can no longer be taken back on the phone alone.
 4. **On screen**, with the existing components: how many payments wait to be sent, a queued
    month shown « en attente », and signing out refused while payments wait. Waiting payments are
    shown apart (« + 300 DH en attente d'envoi »), never counted in Accueil's figures until the

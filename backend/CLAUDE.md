@@ -146,7 +146,10 @@ These must hold for every change:
   key for the same student *and* cycle returns the stored payment (201), checked in
   `record_payment` **before every other rule**, since the student's price or the payment itself
   may have changed since the first sending. The same key for another student or cycle is a 409
-  `payment_key_mismatch`, never the other payment. Keys are stored as `str(UUID)`.
+  `payment_key_mismatch`, never the other payment. Keys are stored as `str(UUID)`. A payment sent
+  with `account_id` (the user who took it on the phone) is refused before anything else when
+  another user is signed in (409 `payment_for_another_account`, checked in the route, which knows
+  the session): it never lands in another teacher's file.
 - **A payment is positive, has at most two decimals, is never dated in the future, and is at
   most the student's monthly price** (`PricingService.price_of`), all enforced in `PaymentService`; an edit checks only a changed amount.
 - **Money is quoted through `PricingService.price_of`**, never `pack.price` at a call site: it

@@ -6,6 +6,8 @@ import * as endpoints from "../api/endpoints";
 import { PaymentSheetProvider } from "../components/PaymentSheet";
 import { Dashboard } from "./Dashboard";
 import { reportStored, resetConnectivity } from "../lib/connectivity";
+import { outboxEntries, queuePayment, markRefused } from "../lib/outbox";
+import { SignedIn } from "../test/auth";
 
 function digest(over: Partial<Record<string, unknown>> = {}) {
   return {
@@ -157,16 +159,14 @@ describe("Accueil", () => {
     expect(screen.queryByText(/is yours/)).toBeNull();
   });
 
-  it("switches off taking a payment while showing stored data offline", async () => {
-    // Read only: a payment can't be saved without a connection, so the button says so up front
-    // rather than letting the teacher fill in a sheet that fails at the end.
+  it("keeps taking a payment possible offline, since it is kept on the phone", async () => {
+    // Decision 0017: payments are handed over in class, where there is no signal.
     vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary() as never);
     renderHome();
     await screen.findByText("1,300 DH");
     act(() => reportStored("2026-11-14T09:41:00"));
-    expect(screen.getByRole("button", { name: /record a payment/i })).toBeDisabled();
-    act(() => resetConnectivity());
     expect(screen.getByRole("button", { name: /record a payment/i })).toBeEnabled();
+    act(() => resetConnectivity());
   });
 });
 
@@ -267,5 +267,79 @@ describe("Accueil, what was recorded today", () => {
     await screen.findByText(/collected this month/i);
     expect(screen.queryByText(/collected today/i)).toBeNull();
     expect(screen.queryByText(/fix a typo/i)).toBeNull();
+  });
+});
+
+describe("Accueil, payments kept on the phone (decision 0017)", () => {
+  function kept(key: string, over: { account?: number; studentName?: string; forMonth?: string; amount?: string } = {}) {
+    queuePayment({
+      key, account: 7, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10", amount: "200",
+      paidDate: "2026-10-20", ...over,
+    });
+  }
+
+  function renderSignedIn() {
+    vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary() as never);
+    // Sending never finishes here, so what waits stays waiting.
+    vi.spyOn(endpoints, "recordPayment").mockReturnValue(new Promise(() => {}));
+    renderWithProviders(
+      <SignedIn>
+        <PaymentSheetProvider>
+          <Dashboard />
+        </PaymentSheetProvider>
+      </SignedIn>,
+    );
+  }
+
+  it("says what waits to be sent, and its total, apart from the figures", async () => {
+    kept("a");
+    kept("b", { studentName: "Mehdi Sélami", forMonth: "2026-11", amount: "199.5" });
+    kept("theirs", { account: 8, amount: "1000" });
+    renderSignedIn();
+    expect(await screen.findByRole("heading", { name: "2 payments waiting to be sent" })).toBeInTheDocument();
+    expect(screen.getByText(/399\.50\sDH/)).toBeInTheDocument();
+    // Said plainly: nothing goes while Ardoise is closed (no background sending on iOS).
+    expect(screen.getByText(/they will be sent when Ardoise is open and online/i)).toBeInTheDocument();
+    expect(screen.getByText("Mehdi Sélami")).toBeInTheDocument();
+    // The server's figures stay the server's.
+    expect(screen.getByText("1,300 DH")).toBeInTheDocument();
+  });
+
+  it("shows a refused payment with the server's reason until the teacher has checked it", async () => {
+    kept("a");
+    markRefused("a", { message: "Cet élève ne paie rien", code: "payment_student_free" });
+    renderSignedIn();
+    expect(await screen.findByRole("heading", { name: "1 payment not recorded: please check" })).toBeInTheDocument();
+    expect(screen.getByText("Cet élève ne paie rien")).toBeInTheDocument();
+    // What was typed, so it can be entered again before clearing the card.
+    expect(screen.getByText(/paid on oct 20, 2026/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Amina Benali\s*October 2026/ })).toHaveAttribute(
+      "href",
+      "/students/13?month=2026-10",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "I've checked" }));
+    expect(screen.queryByRole("heading", { name: /not recorded/ })).toBeNull();
+    expect(outboxEntries()).toEqual([]);
+  });
+
+  it("still shows what waits when Accueil itself has nothing stored offline", async () => {
+    kept("a");
+    vi.mocked(endpoints.getDashboardSummary).mockRejectedValue(new Error("offline"));
+    vi.spyOn(endpoints, "recordPayment").mockReturnValue(new Promise(() => {}));
+    renderWithProviders(
+      <SignedIn>
+        <PaymentSheetProvider>
+          <Dashboard />
+        </PaymentSheetProvider>
+      </SignedIn>,
+    );
+    expect(await screen.findByRole("heading", { name: "1 payment waiting to be sent" })).toBeInTheDocument();
+  });
+
+  it("shows nothing about another account's payments", async () => {
+    kept("theirs", { account: 8 });
+    renderSignedIn();
+    await screen.findByText("1,300 DH");
+    expect(screen.queryByRole("heading", { name: /waiting to be sent/ })).toBeNull();
   });
 });

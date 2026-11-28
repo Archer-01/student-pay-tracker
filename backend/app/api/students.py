@@ -29,6 +29,7 @@ from app.schemas.student import (
 )
 from app.services.debt_service import DebtService
 from app.services.enrollment_service import EnrollmentService
+from app.services.exceptions import PaymentForAnotherAccountError
 from app.services.ledger_service import LedgerService
 from app.services.override_service import OverrideService
 from app.services.payment_service import PaymentService
@@ -199,8 +200,15 @@ async def update_student(
     tags=["payments"],
 )
 async def record_payment(
-    student_id: int, payload: PaymentCreate, db: Session = Depends(get_db)
+    student_id: int,
+    payload: PaymentCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_session),
 ) -> PaymentOut:
+    # Who is signed in is the session's business, not the teacher's file's: checked here, before
+    # anything is read from a file that may not be the one the payment was taken for.
+    if payload.account_id is not None and payload.account_id != user.id:
+        raise PaymentForAnotherAccountError()
     payments = PaymentService(db)
     if payload.for_month is not None:
         year, month = map(int, payload.for_month.split("-"))

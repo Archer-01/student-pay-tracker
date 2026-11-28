@@ -103,7 +103,8 @@
       "paidDateRequired": "La date de paiement est obligatoire.",
       "amountInvalid": "Saisissez un montant supérieur à 0.",
       "amountAbovePrice": "Le montant dépasse le tarif mensuel de l'élève ({{price}}).",
-      "paidDateFuture": "La date de paiement ne peut pas être dans le futur."
+      "paidDateFuture": "La date de paiement ne peut pas être dans le futur.",
+      "amountPrecision": "Deux chiffres au plus après la virgule."
     },
     "hints": {
       "amountUpTo": "Maximum {{price}} (tarif mensuel de l'élève)."
@@ -421,7 +422,8 @@
     "days_one": "{{count}} jour",
     "days_other": "{{count}} jours",
     "free": "Cet élève ne paie rien : rien n'est dû pour ce mois.",
-    "waived": "Quand ce mois est arrivé, l'élève ne payait rien : il reste gratuit, rien n'est dû."
+    "waived": "Quand ce mois est arrivé, l'élève ne payait rien : il reste gratuit, rien n'est dû.",
+    "dueOn": "Dû le {{date}}."
   },
   "share": {
     "title": "Répartition",
@@ -430,8 +432,8 @@
     "yoursOf": "dont {{amount}} pour vous"
   },
   "offline": {
-    "stored": "Hors ligne · lecture seule · données du {{date}} à {{time}}",
-    "none": "Hors ligne · lecture seule"
+    "stored": "Hors ligne · données du {{date}} à {{time}}",
+    "none": "Hors ligne"
   },
   "punctuality": {
     "label": "Ponctualité",
@@ -486,5 +488,29 @@
     "notYet": "Pas encore copié pour le hors ligne",
     "madeAt": "Copie faite le {{date}} à {{time}}. Mise à jour toutes les 15 minutes quand Ardoise est ouverte et connectée.",
     "notYetHint": "Cela se fait tout seul une fois Ardoise installée et connectée un moment."
+  },
+  "outbox": {
+    "kept": "Paiement gardé : {{amount}} pour {{name}}",
+    "alreadySent": "Ce paiement est déjà envoyé : supprimez-le depuis la fiche de l'élève.",
+    "notKept": "Le paiement n'a pas pu être gardé sur le téléphone. Notez-le ailleurs et réessayez plus tard.",
+    "allHeld": "Rien à encaisser pour {{name}} : les mois dus sont payés ou en attente d'envoi.",
+    "sent_one": "Paiement envoyé",
+    "sent_other": "{{count}} paiements envoyés",
+    "refusedToast_one": "Un paiement en attente a été refusé : voir Accueil",
+    "refusedToast_other": "{{count}} paiements en attente ont été refusés : voir Accueil",
+    "waitingTitle_one": "{{count}} paiement en attente d'envoi",
+    "waitingTitle_other": "{{count}} paiements en attente d'envoi",
+    "waitingText_one": "Gardé sur le téléphone, il sera envoyé quand Ardoise sera ouverte et connectée. Pas encore compté dans les totaux.",
+    "waitingText_other": "Gardés sur le téléphone, ils seront envoyés quand Ardoise sera ouverte et connectée. Pas encore comptés dans les totaux.",
+    "refusedTitle_one": "{{count}} paiement non enregistré, à vérifier",
+    "refusedTitle_other": "{{count}} paiements non enregistrés, à vérifier",
+    "refusedInvalid": "Ardoise n'a pas pu enregistrer ce paiement. Vérifiez la fiche de l'élève et ressaisissez-le s'il manque.",
+    "dismiss": "J'ai vérifié",
+    "tileWaiting": "Paiement en attente d'envoi : il pourra être modifié ou supprimé une fois envoyé.",
+    "refusedPaidOn": "Payé le {{date}}",
+    "statusKept_one": "Dont {{count}} mois gardé sur le téléphone, en attente d'envoi.",
+    "statusKept_other": "Dont {{count}} mois gardés sur le téléphone, en attente d'envoi.",
+    "tileKept": "Paiement gardé sur le téléphone : {{amount}}, payé le {{date}}. Il sera envoyé quand Ardoise sera ouverte et connectée.",
+    "formOffline": "Hors ligne : ce paiement sera gardé sur le téléphone et envoyé plus tard."
   }
 }

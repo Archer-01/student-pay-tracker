@@ -6,7 +6,6 @@ import { usePaymentSheet } from "../lib/paymentSheetContext";
 import { ChartIcon, HomeIcon, PlusIcon, SettingsIcon, StudentsIcon } from "./icons";
 import { PaymentSheetProvider } from "./PaymentSheet";
 import { OfflineBanner } from "./OfflineBanner";
-import { useReadOnly } from "../lib/connectivity";
 import { useOfflineWarmup } from "../lib/useOfflineWarmup";
 import { Logo } from "./Logo";
 import { Avatar } from "./people";
@@ -43,7 +42,6 @@ function Shell() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const payments = usePaymentSheet();
-  const readOnly = useReadOnly();
   // While signed in, keep a copy of every screen's data for when there's no signal.
   useOfflineWarmup();
 
@@ -77,7 +75,6 @@ function Shell() {
         <button
           type="button"
           onClick={() => payments.open()}
-          disabled={readOnly}
           className="mt-6 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-4 font-bold text-brand-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <PlusIcon className="h-5 w-5" />

@@ -4,7 +4,9 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../test/render";
 import * as endpoints from "../api/endpoints";
 import { ApiError } from "../api/client";
-import { reportStored, resetConnectivity } from "../lib/connectivity";
+import { reportOffline, reportStored, resetConnectivity } from "../lib/connectivity";
+import { outboxEntries, queuePayment } from "../lib/outbox";
+import { SignedIn } from "../test/auth";
 import { usePaymentSheet } from "../lib/paymentSheetContext";
 import { PaymentSheetProvider } from "./PaymentSheet";
 
@@ -154,3 +156,138 @@ describe("choosing who paid", () => {
     expect(await screen.findByText("This student pays nothing: there is nothing to record.")).toBeInTheDocument();
   });
 });
+
+describe("taking a payment without a connection (decision 0017)", () => {
+  function renderSheet() {
+    renderWithProviders(
+      <SignedIn>
+        <PaymentSheetProvider>
+          <Screen />
+        </PaymentSheetProvider>
+      </SignedIn>,
+    );
+  }
+
+  function kept(key: string, account = 7) {
+    queuePayment({
+      key, account, studentId: 13, studentName: "Amina Benali", forMonth: "2026-10", amount: "200", paidDate: "2026-10-20",
+    });
+  }
+
+  it("opens offline, keeps the payment on the phone, and can take it back from there", async () => {
+    const user = userEvent.setup();
+    act(() => reportOffline());
+    renderSheet();
+    await user.click(screen.getByRole("button", { name: "Take a payment" }));
+    await user.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+
+    expect(await screen.findByText(/payment kept: 200\sDH for Amina Benali/i)).toBeInTheDocument();
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+    expect(outboxEntries()).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Payment undone")).toBeInTheDocument();
+    expect(outboxEntries()).toEqual([]);
+  });
+
+  it("can't take back on the phone a payment that may already be on the server", async () => {
+    // Sent online, answer lost: kept with the key it was sent with, but the server may have it.
+    const user = userEvent.setup();
+    vi.mocked(endpoints.recordPayment).mockRejectedValueOnce(new ApiError(0, "network", "network"));
+    vi.mocked(endpoints.recordPayment).mockReturnValue(new Promise(() => {}));
+    renderSheet();
+    await user.click(screen.getByRole("button", { name: "Take a payment" }));
+    await user.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    await screen.findByText(/payment kept: 200\sDH for Amina Benali/i);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText(/already been sent: delete it from the student's page/i)).toBeInTheDocument();
+    expect(outboxEntries()).toHaveLength(1);
+  });
+
+  it("sends what waits as soon as the server answers, and refreshes every screen", async () => {
+    kept("a");
+    renderSheet();
+    expect(await screen.findByText("Payment sent")).toBeInTheDocument();
+    expect(endpoints.recordPayment).toHaveBeenCalledWith(13, expect.objectContaining({ idempotency_key: "a" }));
+    expect(outboxEntries()).toEqual([]);
+    expect(version()).toBe("1");
+  });
+
+  it("waits for the server to be reached before sending", async () => {
+    kept("a");
+    act(() => reportOffline());
+    renderSheet();
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+    act(() => resetConnectivity()); // a screen got a fresh answer
+    expect(await screen.findByText("Payment sent")).toBeInTheDocument();
+  });
+
+  it("sends what waits as soon as the phone says it is back online", async () => {
+    // Airplane mode off in class: the phone fires `online` before any screen has asked anything.
+    kept("a");
+    act(() => reportOffline());
+    renderSheet();
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(await screen.findByText("Payment sent")).toBeInTheDocument();
+    expect(outboxEntries()).toEqual([]);
+  });
+
+  it("sends what waits when the app comes back on screen", async () => {
+    kept("a");
+    act(() => reportOffline());
+    renderSheet();
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(await screen.findByText("Payment sent")).toBeInTheDocument();
+  });
+
+  it("says when the server refused one, which stays on the phone to be checked", async () => {
+    kept("a");
+    vi.mocked(endpoints.recordPayment).mockRejectedValue(new ApiError(400, "Cet élève ne paie rien", "payment_student_free"));
+    renderSheet();
+    expect(await screen.findByText("A waiting payment was refused: see Home")).toBeInTheDocument();
+    expect(outboxEntries()[0]!.refused?.message).toBe("Cet élève ne paie rien");
+  });
+
+  it("never sends another account's payments", async () => {
+    kept("theirs", 8);
+    renderSheet();
+    await screen.findByRole("button", { name: "Take a payment" });
+    await act(async () => {});
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+  });
+
+  it("searches the stored list of students, so it works offline, without case or accents", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(endpoints, "listStudents").mockResolvedValue([
+      { ...student, id: 13, full_name: "Amina Benali" },
+      { ...student, id: 14, full_name: "Mehdi Sélami" },
+    ] as never);
+    renderWithProviders(
+      <PaymentSheetProvider>
+        <OpenPicker />
+      </PaymentSheetProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Pick someone" }));
+    await screen.findByText("Amina Benali");
+    await user.type(screen.getByRole("searchbox"), "SELA");
+    await waitFor(() => expect(screen.queryByText("Amina Benali")).toBeNull());
+    expect(screen.getByText("Mehdi Sélami")).toBeInTheDocument();
+    // One address, the one copied for offline use (offlineWarmup.ts).
+    expect(vi.mocked(endpoints.listStudents).mock.calls.every(([params]) => JSON.stringify(params) === '{"status":"active"}')).toBe(true);
+  });
+});
+
+function OpenPicker() {
+  const sheet = usePaymentSheet();
+  return (
+    <button type="button" onClick={() => sheet.open()}>
+      Pick someone
+    </button>
+  );
+}

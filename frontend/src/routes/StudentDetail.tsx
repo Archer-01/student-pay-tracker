@@ -13,6 +13,7 @@ import { payableMonths } from "../lib/paymentDefaults";
 import { monthTiles, schoolYearStart, schoolYears, type MonthTile } from "../lib/schoolYear";
 import { usePaymentSheet } from "../lib/paymentSheetContext";
 import { useReadOnly } from "../lib/connectivity";
+import { useWaitingMonths, type OutboxEntry } from "../lib/outbox";
 import { useFlashOnChange } from "../lib/useFlashOnChange";
 import { useMutation } from "../lib/useMutation";
 import { CreateOverrideForm } from "../components/students/CreateOverrideForm";
@@ -61,6 +62,9 @@ export function StudentDetail() {
   const [shownYear, setShownYear] = useState<number | null>(null);
   // Offline, the page is read only: the buttons that would save something are switched off.
   const readOnly = useReadOnly();
+  // Payments kept on the phone for this student (decision 0017): their months aren't paid again,
+  // and a recorded one isn't corrected while it waits.
+  const waitingMonths = useWaitingMonths(studentId);
 
   // A link to one month (`?month=2026-10`, from the home page's rows) opens that month's tile
   // once the ledger is in, on the right school year. The month then leaves the address, so
@@ -140,6 +144,7 @@ export function StudentDetail() {
                 ledger={ledger}
                 periods={periods}
                 enrolled={enrolled}
+                waiting={waitingMonths}
                 onPay={(month) => payments.open(studentId, month)}
                 onEdit={() => setOpenModal("edit")}
               />
@@ -175,9 +180,12 @@ export function StudentDetail() {
                   studentId={studentId}
                   monthlyPrice={detail.monthly_price}
                   readOnly={readOnly}
-                  payable={!readOnly && detail.price_status !== "free" && payableMonths(ledger.entries, detail.next_expected_date).some(
-                    (m) => m.month === openModal.tile.month,
-                  )}
+                  payable={
+                    detail.price_status !== "free" &&
+                    !waitingMonths.has(openModal.tile.month) &&
+                    payableMonths(ledger.entries, detail.next_expected_date).some((m) => m.month === openModal.tile.month)
+                  }
+                  waiting={waitingMonths.get(openModal.tile.month)}
                   onClose={close}
                   onPay={() => {
                     close();
@@ -251,6 +259,7 @@ function StatusCard({
   ledger,
   periods,
   enrolled,
+  waiting,
   onPay,
   onEdit,
 }: {
@@ -258,6 +267,8 @@ function StatusCard({
   ledger: LedgerOut;
   periods: EnrollmentPeriod[];
   enrolled: boolean;
+  /** Months with a payment kept on the phone, not sent yet (decision 0017). */
+  waiting: Map<string, OutboxEntry>;
   onPay: (month?: string) => void;
   onEdit: () => void;
 }) {
@@ -267,6 +278,10 @@ function StatusCard({
 
   if (detail.months_overdue > 0) {
     const oldest = months.find((m) => m.overdue)?.month ?? months[0]!.month;
+    // The server's figures don't know about payments kept on the phone: say so, and offer the
+    // first month that is really still to pay, never one that the sheet would swap for another.
+    const keptOwed = months.filter((m) => m.overdue && waiting.has(m.month)).length;
+    const next = months.find((m) => m.overdue && !waiting.has(m.month))?.month;
     const tone = detail.months_overdue === 1 ? "bg-warn-soft text-warn" : "bg-bad-soft text-bad";
     return (
       <Panel className={tone} showing={`owes-${detail.months_overdue}-${detail.amount_owed}`}>
@@ -274,9 +289,12 @@ function StatusCard({
           {t("pay.owes", { count: detail.months_overdue, amount: formatMoney(detail.amount_owed) })}
         </p>
         <p className="text-ink">{t("student.oldestUnpaid", { month: formatMonthInSentence(oldest) })}</p>
-        <Button onClick={() => onPay(oldest)} disabled={readOnly} className="min-h-12 text-lg sm:self-start">
-          {t("student.payMonth", { month: formatMonthTitle(oldest) })}
-        </Button>
+        {keptOwed > 0 && <p className="font-bold text-ink">{t("outbox.statusKept", { count: keptOwed })}</p>}
+        {next && (
+          <Button onClick={() => onPay(next)} className="min-h-12 text-lg sm:self-start">
+            {t("student.payMonth", { month: formatMonthTitle(next) })}
+          </Button>
+        )}
       </Panel>
     );
   }
@@ -311,7 +329,7 @@ function StatusCard({
     <Panel className="bg-ok-soft text-ok" showing="paid-up">
       <p className="font-display text-2xl font-extrabold tracking-tight">{t("owed.paidUp")}</p>
       <p className="text-ink">{t("student.nextPayment", { date: formatDate(detail.next_expected_date) })}</p>
-      <Button variant="secondary" onClick={() => onPay()} disabled={readOnly} className="sm:self-start">
+      <Button variant="secondary" onClick={() => onPay()} className="sm:self-start">
         {t("home.pay")}
       </Button>
     </Panel>
@@ -515,6 +533,7 @@ function TileDetails({
   monthlyPrice,
   readOnly,
   payable,
+  waiting,
   onClose,
   onPay,
   onChanged,
@@ -524,6 +543,8 @@ function TileDetails({
   monthlyPrice: string;
   readOnly: boolean;
   payable: boolean;
+  /** The payment for this month kept on the phone, not sent yet. */
+  waiting: OutboxEntry | undefined;
   onClose: () => void;
   onPay: () => void;
   onChanged: (message: string) => void;
@@ -535,8 +556,9 @@ function TileDetails({
   const e = tile.entry;
   const month = formatMonthTitle(tile.month);
   const paid = e && e.paid_date !== null && e.amount !== null ? { ...e, paid_date: e.paid_date, amount: e.amount } : null;
-  // Offline, a correction couldn't be saved: back to the plain details.
-  const showing = readOnly ? "view" : mode;
+  // Offline, a correction couldn't be saved: back to the plain details. Nor while a payment for
+  // this month waits on the phone: deleted now, it would be recorded again once sent.
+  const showing = readOnly || waiting ? "view" : mode;
 
   async function confirmDelete() {
     if (!paid) return;
@@ -576,9 +598,18 @@ function TileDetails({
                 ? t("tile.away")
                 : tile.state === "free"
                   ? t(e?.waived ? "tile.waived" : "tile.free")
+                  : tile.state === "due" && e && waiting
+                  ? t("tile.dueOn", { date: formatDate(e.expected_due_date) })
                   : tile.state === "due" && e
                   ? t("tile.notPaid", { date: formatDate(e.expected_due_date) })
                   : t("tile.upcoming")}
+            </p>
+          )}
+          {waiting && (
+            <p className="rounded-2xl bg-brand-soft p-3 text-sm text-ink">
+              {paid
+                ? t("outbox.tileWaiting")
+                : t("outbox.tileKept", { amount: formatMoney(waiting.amount), date: formatDate(waiting.paidDate) })}
             </p>
           )}
           {payable && (
@@ -586,7 +617,7 @@ function TileDetails({
               {t("student.payMonth", { month })}
             </Button>
           )}
-          {paid && !readOnly && showing === "view" && (
+          {paid && !readOnly && !waiting && showing === "view" && (
             <div className="flex flex-col gap-1">
               <Button variant="secondary" onClick={() => setMode("edit")}>
                 {t("tile.editPayment")}

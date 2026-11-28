@@ -7,6 +7,8 @@ import * as endpoints from "../api/endpoints";
 import { PaymentSheetProvider } from "../components/PaymentSheet";
 import { StudentDetail } from "./StudentDetail";
 import { reportStored, resetConnectivity } from "../lib/connectivity";
+import { queuePayment } from "../lib/outbox";
+import { SignedIn } from "../test/auth";
 
 function student(over: Partial<Record<string, unknown>> = {}) {
   return {
@@ -181,13 +183,14 @@ describe("StudentDetail contact buttons", () => {
 });
 
 describe("StudentDetail offline", () => {
-  it("keeps calling possible but switches off everything that would save", async () => {
+  it("keeps calling and paying possible but switches off everything else that would save", async () => {
     vi.spyOn(endpoints, "getStudent").mockResolvedValue(student({ phone: "0612345678" }) as never);
     vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
     renderPage();
     await screen.findByRole("link", { name: /^Call/ });
     act(() => reportStored("2026-11-14T09:41:00"));
-    expect(screen.getByRole("button", { name: /record a payment/i })).toBeDisabled();
+    // A payment taken offline is kept on the phone (decision 0017); the rest needs the server.
+    expect(screen.getByRole("button", { name: /record a payment/i })).toBeEnabled();
     await userEvent.click(screen.getByRole("button", { name: /more actions/i }));
     expect(screen.getByRole("button", { name: /mark as left/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /edit details/i })).toBeDisabled();
@@ -213,6 +216,71 @@ describe("StudentDetail correcting a payment", () => {
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: /^October 2026 · paid late/ }));
   }
+
+  it("never offers to pay a month already kept on the phone, nor swaps it for another", async () => {
+    // October and November owed; October is kept on the phone. The button must say November
+    // and open on November, not "October" opening on whatever is left.
+    queuePayment({
+      key: "a", account: 7, studentId: 5, studentName: "Fatima Zahra", forMonth: "2026-10", amount: "200",
+      paidDate: "2026-11-14",
+    });
+    vi.spyOn(endpoints, "recordPayment").mockReturnValue(new Promise(() => {}));
+    vi.spyOn(endpoints, "getStudent").mockResolvedValue(
+      student({ months_overdue: 2, amount_owed: "400.00", next_expected_date: "2026-12-01" }) as never,
+    );
+    vi.spyOn(endpoints, "getLedger").mockResolvedValue({
+      ...ledger,
+      entries: [
+        { cycle_number: 0, expected_due_date: "2026-09-01", paid_date: "2026-09-01", days_late: 0, amount: "200.00", cumulative_drift: 0, suspended: false, waived: false },
+        { cycle_number: 1, expected_due_date: "2026-10-01", paid_date: null, days_late: null, amount: null, cumulative_drift: 0, suspended: false, waived: false },
+        { cycle_number: 2, expected_due_date: "2026-11-01", paid_date: null, days_late: null, amount: null, cumulative_drift: 0, suspended: false, waived: false },
+      ],
+    } as never);
+    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
+    renderWithProviders(
+      <SignedIn>
+        <PaymentSheetProvider>
+          <Routes>
+            <Route path="/students/:id" element={<StudentDetail />} />
+          </Routes>
+        </PaymentSheetProvider>
+      </SignedIn>,
+      { route: "/students/5" },
+    );
+    expect(await screen.findByText(/including 1 month kept on the phone/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^record november 2026$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^record october 2026$/i })).toBeNull();
+    // October's tile says what was kept, rather than "not paid yet".
+    await userEvent.click(screen.getByRole("button", { name: /^October 2026/ }));
+    expect(screen.getByText(/payment kept on the phone: 200\sDH, paid on nov 14, 2026/i)).toBeInTheDocument();
+    expect(screen.queryByText(/not paid yet/i)).toBeNull();
+  });
+
+  it("can't correct or delete a month while a payment for it waits on the phone", async () => {
+    // Deleted now, it would be recorded again once the phone sends it (decision 0017).
+    queuePayment({
+      key: "a", account: 7, studentId: 5, studentName: "Amina Benali", forMonth: "2026-10", amount: "200",
+      paidDate: "2026-10-10",
+    });
+    vi.spyOn(endpoints, "recordPayment").mockReturnValue(new Promise(() => {}));
+    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
+    vi.spyOn(endpoints, "getLedger").mockResolvedValue(paidLedger as never);
+    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
+    renderWithProviders(
+      <SignedIn>
+        <PaymentSheetProvider>
+          <Routes>
+            <Route path="/students/:id" element={<StudentDetail />} />
+          </Routes>
+        </PaymentSheetProvider>
+      </SignedIn>,
+      { route: "/students/5" },
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /^October 2026 · paid late/ }));
+    expect(screen.getByText(/waiting to be sent: it can be changed or deleted once sent/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /edit this payment/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /delete this payment/i })).toBeNull();
+  });
 
   it("corrects a mistyped amount, sending only what changed", async () => {
     const update = vi.spyOn(endpoints, "updatePayment").mockResolvedValue({} as never);
