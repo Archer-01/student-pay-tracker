@@ -12,8 +12,7 @@ import { AsyncView, Button, Modal, Select, TextField } from "../components/ui";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "../components/icons";
 
 /**
- * Réglages › Classes et groupes: each level (the « classe » a teacher speaks of: 3AC, 2BAC…) with
- * its groups under it, one line each with its size and lateness. A group is what the API calls a
+ * Réglages › Niveaux et groupes: each level (3AC, 2BAC…) with its groups under it, one line each with its size and lateness. A group is what the API calls a
  * class (a level and a name); the teacher used to type the level again in the name (« 3APIC
  * Groupe A »), so the screen now shows the level once and asks for the group only. Set up at the
  * start of the year and rarely touched after, which is why it lives under Réglages.

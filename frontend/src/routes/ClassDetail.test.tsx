@@ -60,7 +60,7 @@ describe("ClassDetail", () => {
     expect(endpoints.getClass).toHaveBeenCalledWith(5);
     expect(endpoints.listStudents).toHaveBeenCalledWith({ class_id: 5 });
     expect(screen.getByText("3 students · 12 days late")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /classes and groups/i })).toHaveAttribute("href", "/settings/classes");
+    expect(screen.getByRole("link", { name: /levels and groups/i })).toHaveAttribute("href", "/settings/classes");
   });
 
   it("leaves lateness out of the summary when nobody is late", async () => {

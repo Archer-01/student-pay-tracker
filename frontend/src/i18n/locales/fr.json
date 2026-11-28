@@ -13,7 +13,7 @@
   "pages": {
     "students": "Élèves",
     "enroll": "Inscrire un élève",
-    "classes": "Classes et groupes",
+    "classes": "Niveaux et groupes",
     "debts": "Anciens élèves avec impayés"
   },
   "drift": {
@@ -170,7 +170,7 @@
     "validation": {
       "nameRequired": "Le nom du groupe est obligatoire"
     },
-    "backToClasses": "Classes et groupes",
+    "backToClasses": "Niveaux et groupes",
     "none": "Aucun groupe",
     "addGroup": "Ajouter un groupe",
     "addGroupTo": "Ajouter un groupe en {{level}}",
@@ -184,7 +184,7 @@
     "moveNothing": "Cochez les élèves à déplacer",
     "moveSubmit_one": "Déplacer {{count}} élève",
     "moveSubmit_other": "Déplacer {{count}} élèves",
-    "moveNoOther": "Aucun autre groupe pour l'instant. Créez-en un dans Classes et groupes.",
+    "moveNoOther": "Aucun autre groupe pour l'instant. Créez-en un dans Niveaux et groupes.",
     "moved_one": "{{count}} élève déplacé vers {{group}}.",
     "moved_other": "{{count}} élèves déplacés vers {{group}}.",
     "moveChoose": "Choisissez un groupe"
@@ -326,7 +326,7 @@
     "signedIn": "Connecté sur cet appareil",
     "school": "École",
     "prices": "Packs",
-    "classes": "Classes et groupes",
+    "classes": "Niveaux et groupes",
     "app": "Application",
     "appearance": "Apparence",
     "languages": {

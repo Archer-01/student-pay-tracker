@@ -162,15 +162,16 @@ the share is 0 %.
 
 ## Réglages
 
-**Classes et groupes** and packs (`/settings/classes`, `/settings/packs`), language, appearance, **Hors ligne**
+**Niveaux et groupes** and packs (`/settings/classes`, `/settings/packs`), language, appearance, **Hors ligne**
 (when the last full offline copy was made) and sign-out, which asks first while payments wait on
 the phone (they stay there and go once that account signs in again).
 
-**Classes et groupes** lists each level (the teacher's « classe »: 3AC, 2BAC…) as a heading with
+**Niveaux et groupes** lists each level (3AC, 2BAC…) as a heading with
 its groups under it, and « Ajouter un groupe » opens the form with that level chosen. What the
 API calls a class is one group: a level and a name (« Groupe A »). The words say « groupe »
 wherever one is meant (the student forms' field, the group's page, its PDF list), because the
-teacher used to type the level again in the name (« 3APIC Groupe A »).
+teacher used to type the level again in the name (« 3APIC Groupe A »). « Niveaux », not
+« Classes », in the title: to a teacher a classe is close to a group (« la 3AC2 »).
 
 A group's page offers **« Déplacer des élèves »**: tick some of its students (« Tout cocher »), pick
 another group (preselected only within the same level, so students never land at another level

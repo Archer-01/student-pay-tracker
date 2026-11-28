@@ -13,7 +13,7 @@
   "pages": {
     "students": "Students",
     "enroll": "Enroll student",
-    "classes": "Classes and groups",
+    "classes": "Levels and groups",
     "debts": "Left owing money"
   },
   "drift": {
@@ -170,7 +170,7 @@
     "validation": {
       "nameRequired": "The group's name is required"
     },
-    "backToClasses": "Classes and groups",
+    "backToClasses": "Levels and groups",
     "none": "No group",
     "addGroup": "Add a group",
     "addGroupTo": "Add a group to {{level}}",
@@ -184,7 +184,7 @@
     "moveNothing": "Tick the students to move",
     "moveSubmit_one": "Move {{count}} student",
     "moveSubmit_other": "Move {{count}} students",
-    "moveNoOther": "No other group yet. Create one in Classes and groups.",
+    "moveNoOther": "No other group yet. Create one in Levels and groups.",
     "moved_one": "{{count}} student moved to {{group}}.",
     "moved_other": "{{count}} students moved to {{group}}.",
     "moveChoose": "Choose a group"
@@ -326,7 +326,7 @@
     "signedIn": "Signed in on this device",
     "school": "School",
     "prices": "Packs",
-    "classes": "Classes and groups",
+    "classes": "Levels and groups",
     "app": "App",
     "appearance": "Appearance",
     "languages": {
