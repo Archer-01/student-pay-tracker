@@ -199,11 +199,13 @@ export function EditStudentForm({ studentId, initial, onSuccess, onCancel }: Pro
         ]}
         error={errors.class_id}
       />
-      <label className="flex items-center gap-2 text-sm text-ink">
+      {/* A 44 px row, the box at the task list's size: it was a 13 px target (decision 0021). */}
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-ink">
         <input
           type="checkbox"
           checked={isRepeating}
           onChange={(e) => setIsRepeating(e.target.checked)}
+          className="h-5 w-5 shrink-0 accent-brand"
         />
         {t("student.repeating")}
       </label>

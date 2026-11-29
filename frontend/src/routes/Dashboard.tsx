@@ -7,7 +7,12 @@ import type { DashboardSummary } from "../api/types";
 import { useApi } from "../lib/useApi";
 import { usePaymentSheet } from "../lib/paymentSheetContext";
 import { formatMoney } from "../lib/money";
-import { formatDayMonth, formatMonthInSentence, formatMonthTitle, formatWeekday } from "../lib/dates";
+import {
+  formatDayMonth,
+  formatMonthInSentence,
+  formatMonthTitle,
+  formatWeekday,
+} from "../lib/dates";
 import { AsyncView, Button } from "../components/ui";
 import { OwedPill } from "../components/people";
 import { StudentRow, StudentRows } from "../components/StudentRow";
@@ -17,6 +22,7 @@ import { TasksLine } from "../components/tasks/TasksLine";
 import { sumAmounts, useWaitingCounts } from "../lib/outbox";
 import { toDo } from "../lib/tasks";
 import { useTaskList } from "../lib/useTaskList";
+import { useReadOnly } from "../lib/connectivity";
 
 /** How many of « À relancer » show before « Voir les N autres » (the worst first). */
 const CHASE_SHOWN = 5;
@@ -31,7 +37,10 @@ const CHASE_SHOWN = 5;
 export function Dashboard() {
   const { t } = useTranslation();
   const payments = usePaymentSheet();
-  const state = useApi(() => getDashboardSummary({ limit: 100 }), [payments.version]);
+  const state = useApi(
+    () => getDashboardSummary({ limit: 100 }),
+    [payments.version],
+  );
   const waitingCounts = useWaitingCounts();
   const { tasks } = useTaskList();
   const tasksToDo = tasks ? toDo(tasks).length : 0;
@@ -48,116 +57,161 @@ export function Dashboard() {
       <AsyncView state={state} onRetry={state.reload}>
         {(data) => {
           const attention = attentionItems(data, t);
-          const chase = showAllChase ? data.top_debtors : data.top_debtors.slice(0, CHASE_SHOWN);
+          const chase = showAllChase
+            ? data.top_debtors
+            : data.top_debtors.slice(0, CHASE_SHOWN);
           const hidden = data.top_debtors.length - CHASE_SHOWN;
           const toHandle = [
             tasksToDo > 0 && t("tasks.homeCount", { count: tasksToDo }),
-            attention.length > 0 && t("home.attentionCount", { count: attention.length }),
-            data.recorded_today.length > 0 && t("home.recordedCount", { count: data.recorded_today.length }),
+            attention.length > 0 &&
+              t("home.attentionCount", { count: attention.length }),
+            data.recorded_today.length > 0 &&
+              t("home.recordedCount", { count: data.recorded_today.length }),
           ].filter((x): x is string => Boolean(x));
           return (
-            <div className="flex flex-col gap-5">
-              <h1 className="font-display text-3xl font-extrabold tracking-tight">
+            // One column on a phone, in the order below; two on a computer (decision 0021, D4):
+            // the month, the phone's payments and who to chase on the left; what to handle, the
+            // week and former students on the right. Each column is `contents` on a phone, so its
+            // blocks join one list and `order` keeps « À traiter » before « À relancer ».
+            <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-8">
+              <h1 className="font-display text-3xl font-extrabold tracking-tight xl:col-span-2">
                 {formatMonthTitle(data.as_of.slice(0, 7))}
               </h1>
 
-              <MonthSummary data={data} />
-
-              {/* The side menu carries this button on a computer. */}
-              <Button onClick={() => payments.open()} className="min-h-14 w-full text-lg lg:hidden">
-                <PlusIcon className="h-5 w-5" />
-                {t("home.pay")}
-              </Button>
-
-              <OutboxSummary />
-
-              {/* Amber when something is to check: it costs money if left. */}
-              {toHandle.length > 0 && (
-                <Fold title={t("home.toHandle")} summary={toHandle.join("\u00a0· ")} warn={attention.length > 0}>
-                  {attention.length > 0 && <Attention items={attention} />}
-                  <TasksLine />
-                  <RecordedToday rows={data.recorded_today} asOf={data.as_of} />
-                </Fold>
-              )}
-
-              <section className="flex flex-col gap-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="text-lg font-bold">{t("home.chase")}</h2>
-                  {data.top_debtors.length > 0 && (
-                    <span className="text-sm text-muted">
-                      {/* The rows' own total, so it always matches the list under it. */}
-                      {t("home.chaseCount", {
-                        count: data.top_debtors.length,
-                        amount: formatMoney(sumAmounts(data.top_debtors.map((d) => d.amount_owed))),
-                      })}
-                    </span>
-                  )}
+              <div className="contents xl:flex xl:flex-col xl:gap-5">
+                <div className="order-1">
+                  <MonthSummary data={data} />
                 </div>
-                {data.top_debtors.length === 0 ? (
-                  <p className="flex items-center gap-2 rounded-2xl bg-ok-soft p-4 font-bold text-ok">
-                    <CheckIcon className="h-5 w-5" />
-                    {t("home.allPaid")}
-                  </p>
-                ) : (
-                  <>
-                    <StudentRows label={t("home.chase")}>
-                      {chase.map((d) => (
-                        <StudentRow
-                          key={d.student_id}
-                          to={`/students/${d.student_id}`}
-                          name={d.name}
-                          facts={[
-                            // First, so it isn't the part cut off: the figures don't count it yet.
-                            waitingCounts.has(d.student_id) &&
-                              t("outbox.rowWaiting", { count: waitingCounts.get(d.student_id) }),
-                            // No lateness here: it pushed the class off a phone's line, and
-                            // Ponctualité on the student says it better.
-                            d.months_overdue > 0 && t("owed.monthsUnpaid", { count: d.months_overdue }),
-                            d.class_label,
-                          ]}
-                          right={
-                            <OwedPill
-                              monthsOverdue={d.months_overdue}
-                              amountOwed={d.amount_owed}
-                              priceStatus={d.price_status}
-                            />
-                          }
-                        />
-                      ))}
-                    </StudentRows>
-                    {hidden > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowAllChase(!showAllChase)}
-                        aria-expanded={showAllChase}
-                        className="flex min-h-11 items-center self-start rounded-xl font-bold text-brand"
-                      >
-                        {showAllChase ? t("home.showLess") : t("home.showMore", { count: hidden })}
-                      </button>
-                    )}
-                  </>
-                )}
-              </section>
 
-              <DueThisWeek rows={data.due_this_week} asOf={data.as_of} />
-
-              {data.leavers_with_debt > 0 && (
-                <Link
-                  to="/reports/leavers"
-                  className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:bg-ground"
+                {/* The side menu carries this button on a computer. */}
+                <Button
+                  onClick={() => payments.open()}
+                  className="order-2 min-h-14 w-full text-lg lg:hidden"
                 >
-                  <span className="flex-1">
-                    <span className="block font-bold">{t("home.leavers")}</span>
-                    <span className="block text-sm text-muted">
-                      {t("home.leaversCount", { count: data.leavers_with_debt })}
+                  <PlusIcon className="h-5 w-5" />
+                  {t("home.pay")}
+                </Button>
+
+                <div className="order-3 flex flex-col gap-5 empty:hidden">
+                  <OutboxSummary />
+                </div>
+
+                <section className="order-5 flex flex-col gap-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="text-lg font-bold">{t("home.chase")}</h2>
+                    {data.top_debtors.length > 0 && (
+                      <span className="text-sm text-muted">
+                        {/* The rows' own total, so it always matches the list under it. */}
+                        {t("home.chaseCount", {
+                          count: data.top_debtors.length,
+                          amount: formatMoney(
+                            sumAmounts(
+                              data.top_debtors.map((d) => d.amount_owed),
+                            ),
+                          ),
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  {data.top_debtors.length === 0 ? (
+                    <p className="flex items-center gap-2 rounded-2xl bg-ok-soft p-4 font-bold text-ok">
+                      <CheckIcon className="h-5 w-5" />
+                      {t("home.allPaid")}
+                    </p>
+                  ) : (
+                    <>
+                      <StudentRows label={t("home.chase")}>
+                        {chase.map((d) => (
+                          <StudentRow
+                            key={d.student_id}
+                            to={`/students/${d.student_id}`}
+                            name={d.name}
+                            facts={[
+                              // First, so it isn't the part cut off: the figures don't count it yet.
+                              waitingCounts.has(d.student_id) &&
+                                t("outbox.rowWaiting", {
+                                  count: waitingCounts.get(d.student_id),
+                                }),
+                              // No lateness here: it pushed the class off a phone's line, and
+                              // Ponctualité on the student says it better.
+                              d.months_overdue > 0 &&
+                                t("owed.monthsUnpaid", {
+                                  count: d.months_overdue,
+                                }),
+                              d.class_label,
+                            ]}
+                            right={
+                              <OwedPill
+                                monthsOverdue={d.months_overdue}
+                                amountOwed={d.amount_owed}
+                                priceStatus={d.price_status}
+                              />
+                            }
+                          />
+                        ))}
+                      </StudentRows>
+                      {hidden > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllChase(!showAllChase)}
+                          aria-expanded={showAllChase}
+                          className="flex min-h-11 items-center self-start rounded-xl font-bold text-brand"
+                        >
+                          {showAllChase
+                            ? t("home.showLess")
+                            : t("home.showMore", { count: hidden })}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </section>
+              </div>
+
+              <div className="contents xl:flex xl:flex-col xl:gap-5">
+                {/* Amber when something is to check: it costs money if left. */}
+                {toHandle.length > 0 && (
+                  <div className="order-4">
+                    <Fold
+                      title={t("home.toHandle")}
+                      summary={toHandle.join("\u00a0· ")}
+                      warn={attention.length > 0}
+                    >
+                      {attention.length > 0 && <Attention items={attention} />}
+                      <TasksLine />
+                      <RecordedToday
+                        rows={data.recorded_today}
+                        asOf={data.as_of}
+                      />
+                    </Fold>
+                  </div>
+                )}
+
+                <div className="order-6 empty:hidden">
+                  <DueThisWeek rows={data.due_this_week} asOf={data.as_of} />
+                </div>
+
+                {data.leavers_with_debt > 0 && (
+                  <Link
+                    to="/reports/leavers"
+                    className="order-7 flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:bg-ground"
+                  >
+                    <span className="flex-1">
+                      <span className="block font-bold">
+                        {t("home.leavers")}
+                      </span>
+                      <span className="block text-sm text-muted">
+                        {t("home.leaversCount", {
+                          count: data.leavers_with_debt,
+                        })}
+                      </span>
                     </span>
-                  </span>
-                  <span className="rounded-full bg-bad-soft px-3 py-1 text-sm font-bold text-bad">
-                    {formatMoney(data.owed_by_leavers)}
-                  </span>
-                  <ChevronRightIcon className="h-5 w-5 text-muted" />
-                </Link>
-              )}
+                    <span className="rounded-full bg-bad-soft px-3 py-1 text-sm font-bold text-bad">
+                      {formatMoney(data.owed_by_leavers)}
+                    </span>
+                    <ChevronRightIcon className="h-5 w-5 text-muted" />
+                  </Link>
+                )}
+              </div>
             </div>
           );
         }}
@@ -180,9 +234,17 @@ function MonthSummary({ data }: { data: DashboardSummary }) {
   const percent =
     progress.students_expected === 0
       ? 0
-      : Math.min(100, Math.round((Number(progress.settled) / Number(progress.expected)) * 100));
+      : Math.min(
+          100,
+          Math.round(
+            (Number(progress.settled) / Number(progress.expected)) * 100,
+          ),
+        );
   return (
-    <Link to="/reports/monthly" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 hover:bg-ground">
+    <Link
+      to="/reports/monthly"
+      className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 hover:bg-ground"
+    >
       <div className="grid grid-cols-2 gap-3">
         <div className="min-w-0">
           <p className="text-sm text-muted">{t("home.collected")}</p>
@@ -191,13 +253,17 @@ function MonthSummary({ data }: { data: DashboardSummary }) {
           </p>
           {Number(data.share_this_month.percent) > 0 && (
             <p className="text-sm text-muted">
-              {t("share.yoursOf", { amount: formatMoney(data.share_this_month.teacher) })}
+              {t("share.yoursOf", {
+                amount: formatMoney(data.share_this_month.teacher),
+              })}
             </p>
           )}
         </div>
         <div className="min-w-0">
           <p className="text-sm text-muted">{t("home.owedToday")}</p>
-          <p className={`font-display text-2xl font-extrabold tracking-tight ${owed ? "text-bad" : ""}`}>
+          <p
+            className={`font-display text-2xl font-extrabold tracking-tight ${owed ? "text-bad" : ""}`}
+          >
             {formatMoney(data.total_outstanding)}
           </p>
         </div>
@@ -212,11 +278,21 @@ function MonthSummary({ data }: { data: DashboardSummary }) {
             aria-valuenow={percent}
             className="h-2 overflow-hidden rounded-full bg-line"
           >
-            <div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
+            <div
+              className="h-full rounded-full bg-brand"
+              style={{ width: `${percent}%` }}
+            />
           </div>
           <p className="text-sm text-muted">
-            {t("home.monthSettled", { count: progress.students_settled, total: progress.students_expected })} ·{" "}
-            {t("home.monthAmounts", { settled: formatMoney(progress.settled), expected: formatMoney(progress.expected) })}
+            {t("home.monthSettled", {
+              count: progress.students_settled,
+              total: progress.students_expected,
+            })}{" "}
+            ·{" "}
+            {t("home.monthAmounts", {
+              settled: formatMoney(progress.settled),
+              expected: formatMoney(progress.expected),
+            })}
           </p>
         </div>
       )}
@@ -242,7 +318,9 @@ function Fold({
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <section className={`overflow-hidden rounded-2xl ${warn ? "bg-warn-soft" : "border border-line bg-surface"}`}>
+    <section
+      className={`overflow-hidden rounded-2xl ${warn ? "bg-warn-soft" : "border border-line bg-surface"}`}
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -251,7 +329,9 @@ function Fold({
         className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
       >
         <span className="min-w-0 flex-1">
-          <span className={`block font-bold ${warn ? "text-warn" : ""}`}>{title}</span>
+          <span className={`block font-bold ${warn ? "text-warn" : ""}`}>
+            {title}
+          </span>
           <span className="block text-sm text-ink">{summary}</span>
         </span>
         <ChevronRightIcon
@@ -268,7 +348,13 @@ function Fold({
 }
 
 /** Who falls due in the next seven days and hasn't paid yet, soonest first. */
-function DueThisWeek({ rows, asOf }: { rows: DashboardSummary["due_this_week"]; asOf: string }) {
+function DueThisWeek({
+  rows,
+  asOf,
+}: {
+  rows: DashboardSummary["due_this_week"];
+  asOf: string;
+}) {
   const { t } = useTranslation();
   if (rows.length === 0) return null;
   const tomorrow = nextDay(asOf);
@@ -282,7 +368,10 @@ function DueThisWeek({ rows, asOf }: { rows: DashboardSummary["due_this_week"]; 
   // less than who to chase, above it.
   const total = formatMoney(sumAmounts(rows.map((d) => d.amount)));
   return (
-    <Fold title={t("home.week")} summary={`${t("home.weekCount", { count: rows.length })}\u00a0· ${total}`}>
+    <Fold
+      title={t("home.week")}
+      summary={`${t("home.weekCount", { count: rows.length })}\u00a0· ${total}`}
+    >
       <StudentRows label={t("home.week")} flush>
         {rows.map((d) => (
           <StudentRow
@@ -303,8 +392,15 @@ function DueThisWeek({ rows, asOf }: { rows: DashboardSummary["due_this_week"]; 
  * recorded today is here too. Each row opens the student on the month it paid for, where it
  * can be corrected. Hidden when nothing was recorded.
  */
-function RecordedToday({ rows, asOf }: { rows: DashboardSummary["recorded_today"]; asOf: string }) {
+function RecordedToday({
+  rows,
+  asOf,
+}: {
+  rows: DashboardSummary["recorded_today"];
+  asOf: string;
+}) {
   const { t } = useTranslation();
+  const readOnly = useReadOnly();
   if (rows.length === 0) return null;
   const label = t("home.recordedToday");
   return (
@@ -322,13 +418,17 @@ function RecordedToday({ rows, asOf }: { rows: DashboardSummary["recorded_today"
             facts={[
               formatMonthTitle(p.for_month),
               // Paid today goes without saying.
-              p.paid_date !== asOf && t("home.paidOn", { date: formatDayMonth(p.paid_date) }),
+              p.paid_date !== asOf &&
+                t("home.paidOn", { date: formatDayMonth(p.paid_date) }),
             ]}
             right={<AmountPill amount={p.amount} />}
           />
         ))}
       </StudentRows>
-      <p className="text-sm text-muted">{t("home.recordedTodayHint")}</p>
+      {/* Corrections need a connection: offline the hint would promise what the tap can't do. */}
+      {!readOnly && (
+        <p className="text-sm text-muted">{t("home.recordedTodayHint")}</p>
+      )}
     </section>
   );
 }
@@ -366,7 +466,9 @@ function attentionItems(data: DashboardSummary, t: TFunction): AttentionItem[] {
             id: `share-${pending.year}-${pending.month}`,
             to: "/reports/school",
             text: t("home.sharePending", {
-              month: formatMonthInSentence(`${pending.year}-${String(pending.month).padStart(2, "0")}`),
+              month: formatMonthInSentence(
+                `${pending.year}-${String(pending.month).padStart(2, "0")}`,
+              ),
               amount: formatMoney(pending.remaining),
             }),
             action: t("home.handOver"),
@@ -396,9 +498,15 @@ function Attention({ items }: { items: AttentionItem[] }) {
       <h3 className="font-bold text-warn">{t("home.attention")}</h3>
       <ul className="flex flex-col gap-2">
         {items.map((item) => (
-          <li key={`${item.id}-${item.action}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <li
+            key={`${item.id}-${item.action}`}
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
+          >
             <span className="text-ink">{item.text}</span>
-            <Link to={item.to} className="min-h-11 content-center font-bold text-warn underline">
+            <Link
+              to={item.to}
+              className="min-h-11 content-center font-bold text-warn underline"
+            >
               {item.action}
             </Link>
           </li>

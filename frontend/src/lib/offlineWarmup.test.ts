@@ -55,8 +55,9 @@ describe("warmOfflineData", () => {
     // Bilan: each month of the school year so far, both calendar years, École, Partis.
     const months = vi.mocked(endpoints.getMonthlyReport).mock.calls;
     expect(months).toEqual([[2026, 9], [2026, 10], [2026, 11]]);
+    // One school year (decision 0022): the address Bilan › Mois and Bilan › Année both read.
     expect(endpoints.getAnnualReport).toHaveBeenCalledWith(2026);
-    expect(endpoints.getAnnualReport).toHaveBeenCalledWith(2027);
+    expect(endpoints.getAnnualReport).toHaveBeenCalledTimes(1);
     expect(endpoints.getSchoolShare).toHaveBeenCalled();
     expect(endpoints.listLeaversWithDebt).toHaveBeenCalled();
   });

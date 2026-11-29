@@ -209,7 +209,9 @@ describe("ClassDetail", () => {
     await renderClass();
     expect(screen.getByRole("button", { name: "Rename" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Move students" })).toBeDisabled();
+    // Greyed out, not hidden: no link to follow, but the page doesn't change shape.
     expect(screen.queryByRole("link", { name: "Add student" })).toBeNull();
+    expect(screen.getByText("Add student")).toHaveAttribute("aria-disabled", "true");
     expect(rosterList().getAllByRole("link")).toHaveLength(2);
   });
 });

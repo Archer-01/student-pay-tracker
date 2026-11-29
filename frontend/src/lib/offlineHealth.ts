@@ -47,6 +47,21 @@ export function isInstalled(): boolean {
   return iosStandalone || Boolean(window.matchMedia?.("(display-mode: standalone)").matches);
 }
 
+/**
+ * What this is opened on, to say how to install it (decision 0021): an iPhone or iPad (Safari's
+ * Share menu), an Android phone or tablet (the browser's menu), or a computer, where installing
+ * doesn't matter: class happens on the phone. A tablet asking for the desktop site hides what it
+ * is: an iPad says it is a Mac, an Android tablet (the teacher's, in Brave) says Linux; touch
+ * gives both away.
+ */
+export function deviceKind(): "ios" | "android" | "computer" {
+  const ua = navigator.userAgent ?? "";
+  const touch = navigator.maxTouchPoints > 1;
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch)) return "ios";
+  if (/Android/.test(ua) || (/Linux/.test(ua) && touch)) return "android";
+  return "computer";
+}
+
 /** The offline helper (service worker) is in charge of this page: reading offline works. */
 export function workerActive(): boolean {
   return Boolean(navigator.serviceWorker?.controller);

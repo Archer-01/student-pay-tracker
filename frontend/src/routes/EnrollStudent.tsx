@@ -176,11 +176,13 @@ export function EnrollStudent() {
                 })),
               ]}
             />
-            <label className="flex items-center gap-2 text-sm text-ink">
+            {/* A 44 px row, the box at the task list's size: it was a 13 px target (decision 0021). */}
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-ink">
               <input
                 type="checkbox"
                 checked={isRepeating}
                 onChange={(e) => setIsRepeating(e.target.checked)}
+                className="h-5 w-5 shrink-0 accent-brand"
               />
               {t("student.repeating")}
             </label>
@@ -202,7 +204,7 @@ export function EnrollStudent() {
             {(similar.data ?? []).map((match) => (
               <p
                 key={match.student.id}
-                className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                className="rounded-xl bg-warn-soft p-3 text-sm text-warn"
               >
                 {t("debts.duplicateWarning", {
                   amount: formatMoney(match.amount_owed),

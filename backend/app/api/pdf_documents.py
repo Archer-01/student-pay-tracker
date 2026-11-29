@@ -421,6 +421,11 @@ def is_future(year: int, month: int, today: date) -> bool:
     return (year, month) > (today.year, today.month)
 
 
+def school_year_label(school_year: int) -> str:
+    """2026 → "2026–2027", as the app names a school year."""
+    return f"{school_year}\u2013{school_year + 1}"
+
+
 def annual_story(report: AnnualReport, today: date, locale: str) -> list[Flowable]:
     earning = [m for m in report.months if m.collected > 0]
     best = max(earning, key=lambda m: m.collected) if earning else None
@@ -428,7 +433,7 @@ def annual_story(report: AnnualReport, today: date, locale: str) -> list[Flowabl
     # September would otherwise look like it took a third of what it did.
     average = report.total_collected / len(earning) if earning else Decimal("0")
     story: list[Flowable] = [
-        *heading(translate("pdf.annual.eyebrow", locale), str(report.year)),
+        *heading(translate("pdf.annual.eyebrow", locale), school_year_label(report.school_year)),
         gap(16),
         figures(
             [
@@ -461,8 +466,8 @@ def annual_story(report: AnnualReport, today: date, locale: str) -> list[Flowabl
                     month_short(m.month, locale),
                     m.collected,
                     money(m.collected, locale, currency=False),
-                    highlight=best is not None and m.month == best.month,
-                    future=is_future(report.year, m.month, today),
+                    highlight=best is not None and m == best,
+                    future=is_future(m.year, m.month, today),
                 )
                 for m in report.months
             ]
@@ -485,7 +490,7 @@ def annual_story(report: AnnualReport, today: date, locale: str) -> list[Flowabl
     rows: list[list[Any]] = []
     for m in report.months:
         name = month_name(m.month, locale)
-        if is_future(report.year, m.month, today):
+        if is_future(m.year, m.month, today):
             rows.append(
                 [
                     cell(name, muted=True),

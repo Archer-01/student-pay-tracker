@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 const tabs = [
@@ -15,21 +15,33 @@ const tabs = [
  */
 export function ReportTabs() {
   const { t } = useTranslation();
+  // One header for every tab (decision 0021): « Bilan », then the tabs, then the view, without the
+  // gap there was. École keeps its own title (frozen until its rework, with #2).
+  const onSchool = useLocation().pathname === "/reports/school";
   return (
-    <div className="mb-6 flex gap-1 overflow-x-auto rounded-xl bg-surface p-1 ring-1 ring-line">
-      {tabs.map((tab) => (
-        <NavLink
-          key={tab.to}
-          to={tab.to}
-          className={({ isActive }) =>
-            `min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-lg px-2 py-2 sm:px-3 text-center text-sm font-bold ${
-              isActive ? "bg-brand text-brand-ink" : "text-muted hover:text-ink"
-            }`
-          }
-        >
-          {t(`reports.tabs.${tab.key}`)}
-        </NavLink>
-      ))}
-    </div>
+    <>
+      {!onSchool && (
+        <h1 className="font-display text-3xl font-extrabold tracking-tight">
+          {t("nav.reports")}
+        </h1>
+      )}
+      <div className="flex gap-1 overflow-x-auto rounded-xl bg-surface p-1 ring-1 ring-line">
+        {tabs.map((tab) => (
+          <NavLink
+            key={tab.to}
+            to={tab.to}
+            className={({ isActive }) =>
+              `min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-lg px-2 py-2 sm:px-3 text-center text-sm font-bold ${
+                isActive
+                  ? "bg-brand text-brand-ink"
+                  : "text-muted hover:text-ink"
+              }`
+            }
+          >
+            {t(`reports.tabs.${tab.key}`)}
+          </NavLink>
+        ))}
+      </div>
+    </>
   );
 }

@@ -61,7 +61,7 @@ export function AttendanceForm({ studentId, mode, onSuccess, onCancel }: Props) 
   if (debtWarning) {
     return (
       <div className="space-y-4">
-        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+        <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">
           <strong className="block">{t("debts.returnedWithDebt")}</strong>
           {debtWarning}
         </p>

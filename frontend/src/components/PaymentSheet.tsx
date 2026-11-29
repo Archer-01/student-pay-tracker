@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { deletePayment, listStudents } from "../api/endpoints";
+import { classLabel } from "../lib/classes";
 import type { StudentListItem } from "../api/types";
 import { useApi } from "../lib/useApi";
 import { useDebounced } from "../lib/useDebounced";
@@ -276,7 +277,7 @@ function StudentPicker({ onPick }: { onPick: (id: number) => void }) {
                     <span className="block truncate font-bold">{s.full_name}</span>
                     {s.school_class && (
                       <span className="block truncate text-sm text-muted">
-                        {s.school_class.level} {s.school_class.name}
+                        {classLabel(s.school_class)}
                       </span>
                     )}
                     {/* The pill is the server's count, which doesn't know about it yet. */}

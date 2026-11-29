@@ -30,11 +30,18 @@ def school_year_start(day: date) -> int:
     return day.year if day.month >= 9 else day.year - 1
 
 
-def _months_of(start_year: int) -> list[date]:
+def months_of(start_year: int) -> list[date]:
+    """The school year's twelve months, September to August, each as its first day: the one
+    order the student PDF's tiles and Bilan › Année (decision 0022) both use."""
     return [
         date(start_year if month >= 9 else start_year + 1, month, 1)
         for month in (9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8)
     ]
+
+
+def school_year_end(start_year: int) -> date:
+    """The school year's last day, 31 August of the year after its September."""
+    return date(start_year + 1, 8, 31)
 
 
 def month_tiles(
@@ -58,7 +65,7 @@ def month_tiles(
     join_month = join_date.replace(day=1)
     this_month = today.replace(day=1)
     tiles: list[MonthTile] = []
-    for month in _months_of(start_year):
+    for month in months_of(start_year):
         entry = by_month.get(month)
         if entry is not None:
             if entry.paid_date is not None:

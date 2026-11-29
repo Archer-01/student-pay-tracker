@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AuthContext } from "../lib/authContext";
 import { lastWarmup, WARMED_EVENT } from "../lib/offlineWarmup";
-import { isInstalled, lastSend, useStorageHealth, workerActive, type LastSend } from "../lib/offlineHealth";
+import { deviceKind, isInstalled, lastSend, useStorageHealth, workerActive, type LastSend } from "../lib/offlineHealth";
 import { outboxDamaged, resendSent, sentOf, useOutbox, type SentEntry } from "../lib/outbox";
 import { useReadOnly } from "../lib/connectivity";
 import { formatMoney } from "../lib/money";
@@ -68,17 +68,36 @@ export function OfflineHealth() {
   });
   const oldest = waiting.map((e) => e.queuedAt).sort()[0];
   const installed = isInstalled();
+  const device = deviceKind();
   const worker = workerActive();
   const nothingKept = waiting.length === 0 && refused.length === 0;
 
   const checks: Check[] = [
-    {
-      key: "installed",
-      ok: installed,
-      title: t(installed ? "health.installed" : "health.notInstalled"),
-      // An installed app on an iPhone doesn't see what Safari kept: send it before moving.
-      hint: installed ? "" : t(waiting.length > 0 ? "health.notInstalledWaitingHint" : "health.notInstalledHint"),
-    },
+    installed
+      ? { key: "installed", ok: true, title: t("health.installed"), hint: "" }
+      : device === "computer"
+        ? {
+            // Not a fault on a computer: class happens on the phone. A grey fact, no « ! ».
+            key: "installed",
+            ok: true,
+            neutral: true,
+            title: t("health.notInstalledComputer"),
+            hint: t("health.notInstalledComputerHint"),
+          }
+        : {
+            key: "installed",
+            ok: false,
+            title: t("health.notInstalled"),
+            // How to install, for this device. On an iPhone the installed app doesn't see what
+            // Safari kept: send it before moving. On Android it shares the browser's storage.
+            hint: t(
+              device === "android"
+                ? "health.notInstalledHintAndroid"
+                : waiting.length > 0
+                  ? "health.notInstalledWaitingHint"
+                  : "health.notInstalledHint",
+            ),
+          },
     {
       key: "worker",
       ok: worker,
@@ -106,10 +125,20 @@ export function OfflineHealth() {
         : [
           {
             key: "storage",
-            ok: storage.persisted,
+            ok: storage.persisted || device === "computer",
+            // On a computer it is a fact, not a fault (class happens on the phone): grey, never
+            // the summary, and no home-screen advice (decision 0021).
+            neutral: !storage.persisted && device === "computer",
             title: t(storage.persisted ? "health.storageKept" : "health.storageNotKept"),
             hint: [
-              !storage.persisted && t(installed ? "health.storageNotKeptHint" : "health.storageNotKeptInstallHint"),
+              !storage.persisted &&
+                t(
+                  device === "computer"
+                    ? "health.storageNotKeptComputerHint"
+                    : installed
+                      ? "health.storageNotKeptHint"
+                      : "health.storageNotKeptInstallHint",
+                ),
               storage.usedBytes !== null && t("health.storageUsed", { size: formatSize(storage.usedBytes, i18n.language) }),
               protectAnswer,
             ]
@@ -131,7 +160,9 @@ export function OfflineHealth() {
       key: "copy",
       ok: warmup !== null,
       title: t(warmup ? "offlineCopy.ready" : "offlineCopy.notYet"),
-      hint: warmup ? t("offlineCopy.madeAt", when(warmup.at)) : t("offlineCopy.notYetHint"),
+      hint: warmup
+        ? t("offlineCopy.madeAt", when(warmup.at))
+        : t(device === "computer" ? "offlineCopy.notYetHintComputer" : "offlineCopy.notYetHint"),
     },
     {
       key: "payments",

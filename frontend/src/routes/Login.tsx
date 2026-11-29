@@ -74,7 +74,7 @@ export function Login() {
             {sessionExpired && !formError && (
               <p
                 role="status"
-                className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                className="rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn"
               >
                 {t("auth.expired")}
               </p>
@@ -100,7 +100,7 @@ export function Login() {
             {formError && (
               <p
                 role="alert"
-                className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad"
               >
                 {formError}
               </p>

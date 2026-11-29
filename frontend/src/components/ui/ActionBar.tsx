@@ -16,7 +16,7 @@ export function ActionBar({ children, page = false }: { children: ReactNode; pag
     // A band across the page (the main column's padding undone), its buttons the width of a form.
     // Put it outside any `Card`: `overflow-hidden` there would stop it from pinning.
     return (
-      <div className="sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] z-30 -mx-4 border-t border-line bg-ground px-4 py-3 sm:-mx-6 sm:px-6 lg:bottom-0 lg:-mx-10 lg:px-10">
+      <div className="sticky bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] z-30 -mx-4 border-t border-line bg-ground px-4 py-3 sm:-mx-6 sm:px-6 lg:bottom-0 lg:mx-0 lg:px-0">
         <div className="flex max-w-lg flex-col gap-2">{children}</div>
       </div>
     );

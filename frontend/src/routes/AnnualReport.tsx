@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { getAnnualReport, downloadAnnualReportPdf } from "../api/endpoints";
 import { useApi } from "../lib/useApi";
 import { formatMoney } from "../lib/money";
-import { formatMonthShort } from "../lib/dates";
+import { formatMonthShort, todayIso } from "../lib/dates";
+import { schoolYearStart } from "../lib/schoolYear";
 import { resolveErrorMessage } from "../lib/errors";
 import { usePaymentsVersion } from "../lib/paymentSheetContext";
 import { ReportTabs } from "../components/ReportTabs";
@@ -11,10 +12,13 @@ import { AsyncView, Button } from "../components/ui";
 import { BarChart, Figure, Stepper } from "../components/report";
 import { ShareSplit } from "../components/ShareSplit";
 
-/** Bilan › Année: the calendar year's takings, month by month, with arrows between years. */
+/**
+ * Bilan › Année: a school year's takings, September to August, month by month, with arrows
+ * between school years (decision 0022): the year the teacher thinks in, as everywhere else.
+ */
 export function AnnualReport() {
   const { t, i18n } = useTranslation();
-  const thisYear = new Date().getFullYear();
+  const thisYear = schoolYearStart(todayIso());
   const [year, setYear] = useState(thisYear);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
@@ -33,7 +37,7 @@ export function AnnualReport() {
   async function handleDownload() {
     setDownloadError(null);
     try {
-      await downloadAnnualReportPdf(year, `annual-${year}.pdf`);
+      await downloadAnnualReportPdf(year, `annual-${year}-${year + 1}.pdf`);
     } catch (err) {
       setDownloadError(resolveErrorMessage(err, t));
     }
@@ -43,7 +47,7 @@ export function AnnualReport() {
     <div className="flex flex-col gap-5">
       <ReportTabs />
       <Stepper
-        label={String(year)}
+        label={`${year}\u2013${year + 1}`}
         previousLabel={t("reports.previousYear")}
         nextLabel={t("reports.nextYear")}
         onPrevious={() => setYear(year - 1)}
@@ -84,11 +88,11 @@ export function AnnualReport() {
                   <section className="rounded-2xl border border-line bg-surface p-4">
                     <BarChart
                       bars={report.months.map((m) => ({
-                        key: String(m.month),
-                        label: formatMonthShort(`${year}-${String(m.month).padStart(2, "0")}`),
-                        title: `${capitalized(m.month)} · ${formatMoney(m.collected)}`,
+                        key: `${m.year}-${m.month}`,
+                        label: formatMonthShort(`${m.year}-${String(m.month).padStart(2, "0")}`),
+                        title: `${capitalized(m.month)} ${m.year} · ${formatMoney(m.collected)}`,
                         value: Number(m.collected),
-                        selected: best?.month === m.month,
+                        selected: best === m,
                       }))}
                     />
                   </section>
@@ -100,12 +104,17 @@ export function AnnualReport() {
                   >
                     {report.months.map((m) => (
                       <li
-                        key={m.month}
+                        key={`${m.year}-${m.month}`}
                         className={`flex min-h-11 items-center gap-3 px-4 py-2 ${Number(m.collected) > 0 ? "" : "text-muted"}`}
                       >
-                        <span className="min-w-0 truncate font-bold">{capitalized(m.month)}</span>
-                        <span className="shrink-0 text-sm text-muted">
-                          {t("student.paymentsCount", { count: m.payments_count })}
+                        {/* The month with its year, never cut; the count under it (decision 0022). */}
+                        <span className="min-w-0">
+                          <span className="block font-bold">
+                            {capitalized(m.month)}&nbsp;{m.year}
+                          </span>
+                          <span className="block text-sm text-muted">
+                            {t("student.paymentsCount", { count: m.payments_count })}
+                          </span>
                         </span>
                         <span className="ml-auto shrink-0 font-bold tabular-nums">{formatMoney(m.collected)}</span>
                       </li>

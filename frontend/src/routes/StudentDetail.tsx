@@ -1,17 +1,50 @@
-import { useContext, useEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject, type SVGProps } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type RefObject,
+  type SVGProps,
+} from "react";
+import {
+  Link,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { backTo } from "../lib/back";
 import { useTranslation } from "react-i18next";
-import { deletePayment, getLedger, getStudent, listPeriods, downloadLedgerPdf } from "../api/endpoints";
-import type { EnrollmentPeriod, LedgerOut, StudentDetailOut } from "../api/types";
+import {
+  deletePayment,
+  getLedger,
+  getStudent,
+  listPeriods,
+  downloadLedgerPdf,
+} from "../api/endpoints";
+import type {
+  EnrollmentPeriod,
+  LedgerOut,
+  StudentDetailOut,
+} from "../api/types";
 import { useApi } from "../lib/useApi";
 import { formatMoney } from "../lib/money";
-import { formatDate, formatMonthInSentence, formatMonthTitle } from "../lib/dates";
+import {
+  formatDate,
+  formatMonthInSentence,
+  formatMonthTitle,
+} from "../lib/dates";
 import { classLabel } from "../lib/classes";
 import { slugify } from "../lib/slug";
 import { resolveErrorMessage } from "../lib/errors";
 import { payableMonths } from "../lib/paymentDefaults";
-import { monthTiles, schoolYearStart, schoolYears, type MonthTile } from "../lib/schoolYear";
+import {
+  monthTiles,
+  schoolYearStart,
+  schoolYears,
+  type MonthTile,
+} from "../lib/schoolYear";
 import { usePaymentSheet } from "../lib/paymentSheetContext";
 import { useReadOnly } from "../lib/connectivity";
 import { forgetSent, useWaitingMonths, type OutboxEntry } from "../lib/outbox";
@@ -25,7 +58,14 @@ import { EditStudentForm } from "../components/students/EditStudentForm";
 import { AttendanceForm } from "../components/students/AttendanceForm";
 import { EditPaymentForm } from "../components/students/EditPaymentForm";
 import { NoteSheet } from "../components/students/NoteSheet";
-import { ActionBar, ActionMenu, AsyncView, Button, ConfirmBox, Modal } from "../components/ui";
+import {
+  ActionBar,
+  ActionMenu,
+  AsyncView,
+  Button,
+  ConfirmBox,
+  Modal,
+} from "../components/ui";
 import { Avatar, PunctualityPill } from "../components/people";
 import {
   CalendarIcon,
@@ -42,7 +82,16 @@ import {
 } from "../components/icons";
 import { whatsappLink } from "../lib/phone";
 
-type OpenModal = null | { noteText: string } | "more" | "override" | "edit" | "note" | "leave" | "return" | { tile: MonthTile };
+type OpenModal =
+  | null
+  | { noteText: string }
+  | "more"
+  | "override"
+  | "edit"
+  | "note"
+  | "leave"
+  | "return"
+  | { tile: MonthTile };
 
 /**
  * One student, read top to bottom the way the teacher asks about them: who is this, are they up
@@ -57,7 +106,12 @@ export function StudentDetail() {
 
   const payments = usePaymentSheet();
   const state = useApi(
-    () => Promise.all([getStudent(studentId), getLedger(studentId), listPeriods(studentId)]),
+    () =>
+      Promise.all([
+        getStudent(studentId),
+        getLedger(studentId),
+        listPeriods(studentId),
+      ]),
     // `payments.version` refreshes the page after a payment taken from the shared sheet.
     [studentId, payments.version],
   );
@@ -103,7 +157,12 @@ export function StudentDetail() {
   const back = backTo(
     location.state,
     { to: "/students", label: t("nav.students") },
-    { "/": t("nav.home"), "/students": t("nav.students"), "/tasks": t("nav.tasks"), "/reports": t("nav.reports") },
+    {
+      "/": t("nav.home"),
+      "/students": t("nav.students"),
+      "/tasks": t("nav.tasks"),
+      "/reports": t("nav.reports"),
+    },
   );
   const close = () => setOpenModal(null);
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -115,7 +174,10 @@ export function StudentDetail() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
-        <Link to={back.to} className="-ml-1 flex min-h-11 items-center gap-1 font-bold text-brand">
+        <Link
+          to={back.to}
+          className="-ml-1 flex min-h-11 items-center gap-1 font-bold text-brand"
+        >
           <ChevronLeftIcon className="h-5 w-5" />
           {back.label}
         </Link>
@@ -136,63 +198,86 @@ export function StudentDetail() {
           const enrolled = isEnrolled(periods);
           return (
             <>
-              <header className="flex items-center gap-4">
-                <Avatar name={detail.full_name} size="lg" />
-                <div className="min-w-0 flex-1">
-                  <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
-                    {detail.full_name}
-                  </h1>
-                  {/* A former student who still owes leads with the debt below, as for anyone:
+              {/* Two columns on a computer (decision 0021, D4): who they are, how to reach them,
+                  where they stand and the teacher's notes; then the year, the details, absences.
+                  One column on a phone, in this same order. */}
+              <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-8">
+                <div className="flex min-w-0 flex-col gap-5">
+                  <header className="flex items-center gap-4">
+                    <Avatar name={detail.full_name} size="lg" />
+                    <div className="min-w-0 flex-1">
+                      <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
+                        {detail.full_name}
+                      </h1>
+                      {/* A former student who still owes leads with the debt below, as for anyone:
                       the header says they left, so they don't read as a current student. */}
-                  {!enrolled && lastLeaveDate(periods) && (
-                    <p className="font-bold text-ink">{t("student.leftOn", { date: formatDate(lastLeaveDate(periods)!) })}</p>
-                  )}
-                  <p className="text-muted">
-                    {[
-                      detail.school_class ? classLabel(detail.school_class) : t("classes.unassigned"),
-                      detail.pack?.name,
-                      detail.is_repeating ? t("student.repeatingShort") : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </div>
-              </header>
+                      {!enrolled && lastLeaveDate(periods) && (
+                        <p className="font-bold text-ink">
+                          {t("student.leftOn", {
+                            date: formatDate(lastLeaveDate(periods)!),
+                          })}
+                        </p>
+                      )}
+                      <p className="text-muted">
+                        {[
+                          detail.school_class
+                            ? classLabel(detail.school_class)
+                            : t("classes.unassigned"),
+                          detail.pack?.name,
+                          detail.is_repeating
+                            ? t("student.repeatingShort")
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                  </header>
 
-              {detail.phone && <ContactButtons phone={detail.phone} />}
+                  {detail.phone && <ContactButtons phone={detail.phone} />}
 
-              <StatusCard
-                detail={detail}
-                ledger={ledger}
-                periods={periods}
-                enrolled={enrolled}
-                waiting={waitingMonths}
-                onPay={(month) => payments.open(studentId, month)}
-                onEdit={() => setOpenModal("edit")}
-              />
+                  <StatusCard
+                    detail={detail}
+                    ledger={ledger}
+                    periods={periods}
+                    enrolled={enrolled}
+                    waiting={waitingMonths}
+                    onPay={(month) => payments.open(studentId, month)}
+                    onEdit={() => setOpenModal("edit")}
+                  />
 
-              {/* The teacher's own notes on the student, private, as one block: the note, then
+                  {/* The teacher's own notes on the student, private, as one block: the note, then
                   what there is to do about them. */}
-              <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-                <Note note={detail.note} readOnly={readOnly} onEdit={() => setOpenModal("note")} />
-                <StudentTasks studentId={studentId} studentName={detail.full_name} />
-              </div>
+                  <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+                    <Note
+                      note={detail.note}
+                      readOnly={readOnly}
+                      onEdit={() => setOpenModal("note")}
+                    />
+                    <StudentTasks
+                      studentId={studentId}
+                      studentName={detail.full_name}
+                    />
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-col gap-5">
+                  <YearTiles
+                    detail={detail}
+                    ledger={ledger}
+                    waiting={waitingMonths}
+                    enrolled={enrolled}
+                    shownYear={shownYear}
+                    onYear={setShownYear}
+                    onTile={(tile) => setOpenModal({ tile })}
+                  />
 
-              <YearTiles
-                detail={detail}
-                ledger={ledger}
-                waiting={waitingMonths}
-                enrolled={enrolled}
-                shownYear={shownYear}
-                onYear={setShownYear}
-                onTile={(tile) => setOpenModal({ tile })}
-              />
+                  <Facts detail={detail} />
 
-              <Facts detail={detail} />
-
-              {/* Only worth showing once there has been an absence: a single open period since
+                  {/* Only worth showing once there has been an absence: a single open period since
                   the join date says nothing the facts above don't. */}
-              {periods.length > 1 && <Periods periods={periods} />}
+                  {periods.length > 1 && <Periods periods={periods} />}
+                </div>
+              </div>
 
               {openModal === "more" && (
                 <MoreActions
@@ -204,49 +289,71 @@ export function StudentDetail() {
                   anchor={moreButton}
                 />
               )}
-              {typeof openModal === "object" && openModal !== null && "noteText" in openModal && (
-                <TaskSheet
-                  presetStudents={[{ id: studentId, full_name: detail.full_name }]}
-                  presetText={openModal.noteText}
-                  onClose={close}
-                  onDone={handleSaved}
-                />
-              )}
-              {typeof openModal === "object" && openModal !== null && "tile" in openModal && (
-                <TileDetails
-                  tile={openModal.tile}
-                  studentId={studentId}
-                  monthlyPrice={detail.monthly_price}
-                  readOnly={readOnly}
-                  payable={
-                    detail.price_status !== "free" &&
-                    !waitingMonths.has(openModal.tile.month) &&
-                    payableMonths(ledger.entries, detail.next_expected_date).some((m) => m.month === openModal.tile.month)
-                  }
-                  waiting={waitingMonths.get(openModal.tile.month)}
-                  onClose={close}
-                  onPay={() => {
-                    close();
-                    payments.open(studentId, openModal.tile.month);
-                  }}
-                  onChanged={(message) => {
-                    // `changed` bumps the shared version, which refreshes this page too.
-                    close();
-                    payments.changed(message);
-                  }}
-                />
-              )}
+              {typeof openModal === "object" &&
+                openModal !== null &&
+                "noteText" in openModal && (
+                  <TaskSheet
+                    presetStudents={[
+                      { id: studentId, full_name: detail.full_name },
+                    ]}
+                    presetText={openModal.noteText}
+                    onClose={close}
+                    onDone={handleSaved}
+                  />
+                )}
+              {typeof openModal === "object" &&
+                openModal !== null &&
+                "tile" in openModal && (
+                  <TileDetails
+                    tile={openModal.tile}
+                    studentId={studentId}
+                    monthlyPrice={detail.monthly_price}
+                    readOnly={readOnly}
+                    payable={
+                      detail.price_status !== "free" &&
+                      !waitingMonths.has(openModal.tile.month) &&
+                      payableMonths(
+                        ledger.entries,
+                        detail.next_expected_date,
+                      ).some((m) => m.month === openModal.tile.month)
+                    }
+                    waiting={waitingMonths.get(openModal.tile.month)}
+                    onClose={close}
+                    onPay={() => {
+                      close();
+                      payments.open(studentId, openModal.tile.month);
+                    }}
+                    onChanged={(message) => {
+                      // `changed` bumps the shared version, which refreshes this page too.
+                      close();
+                      payments.changed(message);
+                    }}
+                  />
+                )}
               {openModal === "override" && (
                 <Modal title={t("override.title")} onClose={close}>
-                  <CreateOverrideForm studentId={studentId} onSuccess={handleSaved} onCancel={close} />
+                  <CreateOverrideForm
+                    studentId={studentId}
+                    onSuccess={handleSaved}
+                    onCancel={close}
+                  />
                 </Modal>
               )}
               {(openModal === "leave" || openModal === "return") && (
                 <Modal
-                  title={t(openModal === "leave" ? "student.leaveTitle" : "student.returnTitle")}
+                  title={t(
+                    openModal === "leave"
+                      ? "student.leaveTitle"
+                      : "student.returnTitle",
+                  )}
                   onClose={close}
                 >
-                  <AttendanceForm studentId={studentId} mode={openModal} onSuccess={handleSaved} onCancel={close} />
+                  <AttendanceForm
+                    studentId={studentId}
+                    mode={openModal}
+                    onSuccess={handleSaved}
+                    onCancel={close}
+                  />
                 </Modal>
               )}
               {openModal === "note" && (
@@ -327,18 +434,38 @@ function StatusCard({
     const oldest = months.find((m) => m.overdue)?.month ?? months[0]!.month;
     // The server's figures don't know about payments kept on the phone: say so, and offer the
     // first month that is really still to pay, never one that the sheet would swap for another.
-    const keptOwed = months.filter((m) => m.overdue && waiting.has(m.month)).length;
+    const keptOwed = months.filter(
+      (m) => m.overdue && waiting.has(m.month),
+    ).length;
     const next = months.find((m) => m.overdue && !waiting.has(m.month))?.month;
-    const tone = detail.months_overdue === 1 ? "bg-warn-soft text-warn" : "bg-bad-soft text-bad";
+    const tone =
+      detail.months_overdue === 1
+        ? "bg-warn-soft text-warn"
+        : "bg-bad-soft text-bad";
     return (
-      <Panel className={tone} showing={`owes-${detail.months_overdue}-${detail.amount_owed}`}>
+      <Panel
+        className={tone}
+        showing={`owes-${detail.months_overdue}-${detail.amount_owed}`}
+      >
         <p className="font-display text-2xl font-extrabold tracking-tight">
-          {t("pay.owes", { count: detail.months_overdue, amount: formatMoney(detail.amount_owed) })}
+          {t("pay.owes", {
+            count: detail.months_overdue,
+            amount: formatMoney(detail.amount_owed),
+          })}
         </p>
-        <p className="text-ink">{t("student.oldestUnpaid", { month: formatMonthInSentence(oldest) })}</p>
-        {keptOwed > 0 && <p className="font-bold text-ink">{t("outbox.statusKept", { count: keptOwed })}</p>}
+        <p className="text-ink">
+          {t("student.oldestUnpaid", { month: formatMonthInSentence(oldest) })}
+        </p>
+        {keptOwed > 0 && (
+          <p className="font-bold text-ink">
+            {t("outbox.statusKept", { count: keptOwed })}
+          </p>
+        )}
         {next && (
-          <Button onClick={() => onPay(next)} className="min-h-12 text-lg sm:self-start">
+          <Button
+            onClick={() => onPay(next)}
+            className="min-h-12 text-lg sm:self-start"
+          >
             {t("student.payMonth", { month: formatMonthInSentence(next) })}
           </Button>
         )}
@@ -348,12 +475,22 @@ function StatusCard({
   if (detail.price_status !== "priced") {
     const free = detail.price_status === "free";
     return (
-      <Panel className="bg-off-soft text-off" showing={free ? "free" : "no-price"}>
+      <Panel
+        className="bg-off-soft text-off"
+        showing={free ? "free" : "no-price"}
+      >
         <p className="font-display text-2xl font-extrabold tracking-tight">
           {t(free ? "owed.free" : "owed.noPrice")}
         </p>
-        <p className="text-ink">{t(free ? "student.freeText" : "student.noPriceText")}</p>
-        <Button variant="secondary" onClick={onEdit} disabled={readOnly} className="sm:self-start">
+        <p className="text-ink">
+          {t(free ? "student.freeText" : "student.noPriceText")}
+        </p>
+        <Button
+          variant="secondary"
+          onClick={onEdit}
+          disabled={readOnly}
+          className="sm:self-start"
+        >
           {t(free ? "student.changePrice" : "home.choosePack")}
         </Button>
       </Panel>
@@ -363,16 +500,32 @@ function StatusCard({
     const lastLeave = lastLeaveDate(periods);
     return (
       <Panel className="bg-off-soft text-off" showing="left">
-        <p className="font-display text-2xl font-extrabold tracking-tight">{t("student.leftTitle")}</p>
-        {lastLeave && <p className="text-ink">{t("student.leftText", { date: formatDate(lastLeave) })}</p>}
+        <p className="font-display text-2xl font-extrabold tracking-tight">
+          {t("student.leftTitle")}
+        </p>
+        {lastLeave && (
+          <p className="text-ink">
+            {t("student.leftText", { date: formatDate(lastLeave) })}
+          </p>
+        )}
       </Panel>
     );
   }
   return (
     <Panel className="bg-ok-soft text-ok" showing="paid-up">
-      <p className="font-display text-2xl font-extrabold tracking-tight">{t("owed.paidUp")}</p>
-      <p className="text-ink">{t("student.nextPayment", { date: formatDate(detail.next_expected_date) })}</p>
-      <Button variant="secondary" onClick={() => onPay()} className="sm:self-start">
+      <p className="font-display text-2xl font-extrabold tracking-tight">
+        {t("owed.paidUp")}
+      </p>
+      <p className="text-ink">
+        {t("student.nextPayment", {
+          date: formatDate(detail.next_expected_date),
+        })}
+      </p>
+      <Button
+        variant="secondary"
+        onClick={() => onPay()}
+        className="sm:self-start"
+      >
         {t("home.pay")}
       </Button>
     </Panel>
@@ -391,8 +544,14 @@ function ContactButtons({ phone }: { phone: string }) {
   const button =
     "flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 font-bold text-brand transition active:scale-[0.97] hover:bg-brand-soft";
   return (
-    <div className={`grid gap-2 sm:flex ${whatsapp ? "grid-cols-2" : "grid-cols-1"}`}>
-      <a href={`tel:${phone.replace(/\s/g, "")}`} aria-label={t("student.callNumber", { phone })} className={button}>
+    <div
+      className={`grid gap-2 sm:flex ${whatsapp ? "grid-cols-2" : "grid-cols-1"}`}
+    >
+      <a
+        href={`tel:${phone.replace(/\s/g, "")}`}
+        aria-label={t("student.callNumber", { phone })}
+        className={button}
+      >
         <PhoneIcon className="h-5 w-5" />
         {t("student.call")}
       </a>
@@ -412,7 +571,15 @@ function ContactButtons({ phone }: { phone: string }) {
   );
 }
 
-function Panel({ className, showing, children }: { className: string; showing: string; children: ReactNode }) {
+function Panel({
+  className,
+  showing,
+  children,
+}: {
+  className: string;
+  showing: string;
+  children: ReactNode;
+}) {
   const { flashing, done } = useFlashOnChange(showing);
   return (
     <section
@@ -477,7 +644,9 @@ function YearTiles({
   });
   const index = years.indexOf(year);
   // The server's figures still count it owed; the phone knows a payment for it is on its way.
-  const isKept = (tile: MonthTile) => (tile.state === "due" || tile.state === "upcoming") && waiting.has(tile.month);
+  const isKept = (tile: MonthTile) =>
+    (tile.state === "due" || tile.state === "upcoming") &&
+    waiting.has(tile.month);
   const shortMonth = (month: string) =>
     new Intl.DateTimeFormat(i18n.language, { month: "short" })
       .format(new Date(`${month}-01T00:00:00`))
@@ -486,10 +655,16 @@ function YearTiles({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">{t("student.schoolYear", { from: year, to: year + 1 })}</h2>
+        <h2 className="text-lg font-bold">
+          {t("student.schoolYear", { from: year, to: year + 1 })}
+        </h2>
         {years.length > 1 && (
           <div className="flex gap-2">
-            <YearArrow label={t("student.prevYear")} disabled={index === 0} onClick={() => setYear(years[index - 1]!)}>
+            <YearArrow
+              label={t("student.prevYear")}
+              disabled={index === 0}
+              onClick={() => setYear(years[index - 1]!)}
+            >
               <ChevronLeftIcon className="h-5 w-5" />
             </YearArrow>
             <YearArrow
@@ -514,15 +689,29 @@ function YearTiles({
         ))}
       </ol>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-        {(["paid", "late", "due", "away", ...(tiles.some((x) => x.state === "free") ? ["free" as const] : [])] as const).map((state) => (
+        {(
+          [
+            "paid",
+            "late",
+            "due",
+            "away",
+            ...(tiles.some((x) => x.state === "free") ? ["free" as const] : []),
+          ] as const
+        ).map((state) => (
           <li key={state} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={`h-3 w-3 rounded border-2 ${tileStyles[state]}`} />
+            <span
+              aria-hidden="true"
+              className={`h-3 w-3 rounded border-2 ${tileStyles[state]}`}
+            />
             {t(`tiles.state.${state}`)}
           </li>
         ))}
         {tiles.some(isKept) && (
           <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={`h-3 w-3 rounded border-2 ${keptStyle}`} />
+            <span
+              aria-hidden="true"
+              className={`h-3 w-3 rounded border-2 ${keptStyle}`}
+            />
             {t("tiles.state.kept")}
           </li>
         )}
@@ -561,10 +750,10 @@ function Tile({
           {kept
             ? t("tiles.short.kept")
             : tile.state === "late"
-            ? t("tiles.late", { count: tile.entry?.days_late ?? 0 })
-            : tile.state === "none"
-              ? "\u00a0"
-              : t(`tiles.short.${tile.state}`)}
+              ? t("tiles.late", { count: tile.entry?.days_late ?? 0 })
+              : tile.state === "none"
+                ? "\u00a0"
+                : t(`tiles.short.${tile.state}`)}
         </span>
       </button>
     </li>
@@ -631,7 +820,10 @@ function TileDetails({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const e = tile.entry;
   const month = formatMonthTitle(tile.month);
-  const paid = e && e.paid_date !== null && e.amount !== null ? { ...e, paid_date: e.paid_date, amount: e.amount } : null;
+  const paid =
+    e && e.paid_date !== null && e.amount !== null
+      ? { ...e, paid_date: e.paid_date, amount: e.amount }
+      : null;
   // Offline, a correction couldn't be saved: back to the plain details. Nor while a payment for
   // this month waits on the phone: deleted now, it would be recorded again once sent.
   const showing = readOnly || waiting ? "view" : mode;
@@ -642,7 +834,8 @@ function TileDetails({
     try {
       await remove.mutate(studentId, paid.cycle_number);
       // Deleted on purpose: never sent again by « Renvoyer » (decision 0017).
-      if (account !== null) forgetSent({ account, studentId, forMonth: tile.month });
+      if (account !== null)
+        forgetSent({ account, studentId, forMonth: tile.month });
       onChanged(t("payment.deleted", { month }));
     } catch (err) {
       setDeleteError(resolveErrorMessage(err, t));
@@ -663,11 +856,15 @@ function TileDetails({
         <div className="flex flex-col gap-4">
           {paid ? (
             <dl className="divide-y divide-line rounded-2xl border border-line">
-              <Row label={t("tile.due")}>{formatDate(paid.expected_due_date)}</Row>
+              <Row label={t("tile.due")}>
+                {formatDate(paid.expected_due_date)}
+              </Row>
               <Row label={t("tile.paidOn")}>{formatDate(paid.paid_date)}</Row>
               <Row label={t("tile.amount")}>{formatMoney(paid.amount)}</Row>
               <Row label={t("tile.lateness")}>
-                {(paid.days_late ?? 0) > 0 ? t("tile.days", { count: paid.days_late ?? 0 }) : t("ledger.status.onTime")}
+                {(paid.days_late ?? 0) > 0
+                  ? t("tile.days", { count: paid.days_late ?? 0 })
+                  : t("ledger.status.onTime")}
               </Row>
             </dl>
           ) : (
@@ -677,22 +874,31 @@ function TileDetails({
                 : tile.state === "free"
                   ? t(e?.waived ? "tile.waived" : "tile.free")
                   : tile.state === "due" && e && waiting
-                  ? t("tile.dueOn", { date: formatDate(e.expected_due_date) })
-                  : tile.state === "due" && e
-                  ? t("tile.notPaid", { date: formatDate(e.expected_due_date) })
-                  : t("tile.upcoming")}
+                    ? t("tile.dueOn", { date: formatDate(e.expected_due_date) })
+                    : tile.state === "due" && e
+                      ? t("tile.notPaid", {
+                          date: formatDate(e.expected_due_date),
+                        })
+                      : t("tile.upcoming")}
             </p>
           )}
           {waiting && (
             <p className="rounded-2xl bg-brand-soft p-3 text-sm text-ink">
               {paid
                 ? t("outbox.tileWaiting")
-                : t("outbox.tileKept", { amount: formatMoney(waiting.amount), date: formatDate(waiting.paidDate) })}
+                : t("outbox.tileKept", {
+                    amount: formatMoney(waiting.amount),
+                    date: formatDate(waiting.paidDate),
+                  })}
             </p>
           )}
           {paid && !readOnly && !waiting && showing !== "edit" && (
             <div className="flex flex-col gap-1">
-              <Button variant="secondary" onClick={() => setMode("edit")} disabled={showing === "delete"}>
+              <Button
+                variant="secondary"
+                onClick={() => setMode("edit")}
+                disabled={showing === "delete"}
+              >
                 {t("tile.editPayment")}
               </Button>
               {/* Red words, no fill: destructive, but a step away from actually deleting, which
@@ -708,7 +914,9 @@ function TileDetails({
               )}
             </div>
           )}
-          {deleteError && <p className="text-sm font-bold text-bad">{deleteError}</p>}
+          {deleteError && (
+            <p className="text-sm font-bold text-bad">{deleteError}</p>
+          )}
           {/* The month's one action, or the question before deleting its payment, in the bar
               (decision 0021). A month with nothing to do has no bar. */}
           {(payable || (paid && showing === "delete")) && (
@@ -716,7 +924,12 @@ function TileDetails({
               {paid && showing === "delete" ? (
                 <ConfirmBox
                   danger
-                  messages={[t("tile.deleteConfirm", { month: formatMonthInSentence(tile.month), amount: formatMoney(paid.amount) })]}
+                  messages={[
+                    t("tile.deleteConfirm", {
+                      month: formatMonthInSentence(tile.month),
+                      amount: formatMoney(paid.amount),
+                    }),
+                  ]}
                   detail={t("tile.deleteMoveHint")}
                   confirmLabel={t("tile.deleteConfirmButton")}
                   pending={remove.status === "pending"}
@@ -729,7 +942,9 @@ function TileDetails({
               ) : (
                 <>
                   <Button onClick={onPay} className="min-h-12 w-full text-lg">
-                    {t("student.payMonth", { month: formatMonthInSentence(tile.month) })}
+                    {t("student.payMonth", {
+                      month: formatMonthInSentence(tile.month),
+                    })}
                   </Button>
                   <Button variant="ghost" onClick={onClose} className="w-full">
                     {t("common.cancel")}
@@ -748,7 +963,15 @@ function TileDetails({
  * The teacher's own note on the student, private: it never goes on a PDF. Shown under the
  * status so it's read before the money; with none, a quiet link to add one.
  */
-function Note({ note, readOnly, onEdit }: { note: string | null; readOnly: boolean; onEdit: () => void }) {
+function Note({
+  note,
+  readOnly,
+  onEdit,
+}: {
+  note: string | null;
+  readOnly: boolean;
+  onEdit: () => void;
+}) {
   const { t } = useTranslation();
   // Always there, with the same shape as the tasks under it (decision 0021): its button goes grey
   // offline rather than disappearing, so the page doesn't jump.
@@ -767,7 +990,11 @@ function Note({ note, readOnly, onEdit }: { note: string | null; readOnly: boole
           {t(note ? "student.editNote" : "tasks.addShort")}
         </button>
       </div>
-      {note ? <p className="whitespace-pre-line">{note}</p> : <p className="text-muted">{t("student.noNote")}</p>}
+      {note ? (
+        <p className="whitespace-pre-line">{note}</p>
+      ) : (
+        <p className="text-muted">{t("student.noNote")}</p>
+      )}
     </section>
   );
 }
@@ -777,7 +1004,10 @@ function Facts({ detail }: { detail: StudentDetailOut }) {
   const average = detail.average_days_late;
   // Two numbers read together in one row, so they don't seem to disagree: how late the student
   // usually pays (their last six payments) and the days late added up since joining (drift).
-  const total = detail.cumulative_drift > 0 ? t("punctuality.total", { count: detail.cumulative_drift }) : null;
+  const total =
+    detail.cumulative_drift > 0
+      ? t("punctuality.total", { count: detail.cumulative_drift })
+      : null;
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-bold">{t("student.details")}</h2>
@@ -790,7 +1020,12 @@ function Facts({ detail }: { detail: StudentDetailOut }) {
             <span className="flex flex-col items-end gap-1">
               <PunctualityPill averageDaysLate={average} />
               <span className="text-sm font-normal text-muted">
-                {[average === 0 ? t("punctuality.paysOnTime") : t("punctuality.averageShort", { count: average }), total]
+                {[
+                  average === 0
+                    ? t("punctuality.paysOnTime")
+                    : t("punctuality.averageShort", { count: average }),
+                  total,
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
@@ -802,18 +1037,27 @@ function Facts({ detail }: { detail: StudentDetailOut }) {
           {/* An agreed price is shown against the pack's, so the exception is visible. */}
           {detail.custom_price !== null && detail.pack && (
             <span className="block text-sm font-normal text-muted">
-              {t("student.insteadOf", { price: formatMoney(detail.pack.price) })}
+              {t("student.insteadOf", {
+                price: formatMoney(detail.pack.price),
+              })}
               {detail.price_note ? ` · ${detail.price_note}` : ""}
             </span>
           )}
         </Row>
         <Row label={t("student.pack")}>
-          {detail.pack ? packWithLevel(detail.pack.name, detail.pack.level) : t("student.noPack")}
-          {detail.pack && detail.school_class && detail.school_class.level !== detail.pack.level && (
-            <span className="block text-sm font-normal text-warn">
-              {t("student.levelMismatch", { packLevel: detail.pack.level, classLevel: detail.school_class.level })}
-            </span>
-          )}
+          {detail.pack
+            ? packWithLevel(detail.pack.name, detail.pack.level)
+            : t("student.noPack")}
+          {detail.pack &&
+            detail.school_class &&
+            detail.school_class.level !== detail.pack.level && (
+              <span className="block text-sm font-normal text-warn">
+                {t("student.levelMismatch", {
+                  packLevel: detail.pack.level,
+                  classLevel: detail.school_class.level,
+                })}
+              </span>
+            )}
         </Row>
         <Row label={t("detail.fields.class")}>
           {detail.school_class ? (
@@ -828,7 +1072,9 @@ function Facts({ detail }: { detail: StudentDetailOut }) {
           )}
         </Row>
         <Row label={t("detail.fields.phone")}>{detail.phone ?? "—"}</Row>
-        <Row label={t("detail.fields.joinDate")}>{formatDate(detail.join_date)}</Row>
+        <Row label={t("detail.fields.joinDate")}>
+          {formatDate(detail.join_date)}
+        </Row>
         <Row label={t("detail.fields.totalPaid")}>
           {formatMoney(detail.total_paid)}
           <span className="block text-sm font-normal text-muted">
@@ -863,9 +1109,12 @@ function Periods({ periods }: { periods: EnrollmentPeriod[] }) {
         {periods.map((p) => (
           <li key={p.id} className="flex flex-col gap-0.5 px-4 py-3">
             <span className="font-bold">
-              {formatDate(p.entry_date)} → {p.leave_date ? formatDate(p.leave_date) : t("student.stillHere")}
+              {formatDate(p.entry_date)} →{" "}
+              {p.leave_date ? formatDate(p.leave_date) : t("student.stillHere")}
             </span>
-            {p.leave_reason && <span className="text-sm text-muted">{p.leave_reason}</span>}
+            {p.leave_reason && (
+              <span className="text-sm text-muted">{p.leave_reason}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -899,7 +1148,10 @@ function MoreActions({
     setDownloadError(null);
     try {
       const slug = slugify(detail.full_name);
-      const stem = t("detail.pdfFilename", { id: detail.id, name: slug ? `-${slug}` : "" });
+      const stem = t("detail.pdfFilename", {
+        id: detail.id,
+        name: slug ? `-${slug}` : "",
+      });
       await downloadLedgerPdf(detail.id, `${stem}.pdf`);
     } catch (err) {
       setDownloadError(resolveErrorMessage(err, t));
@@ -911,8 +1163,18 @@ function MoreActions({
   // the action, to do once back online (« Noter pour plus tard », decision 0020). The student is
   // attached to the task, so the text doesn't repeat the name (and French « de » never has to
   // agree with it). Two end on « : », to complete.
-  const items: { label: string; icon: ComponentType<SVGProps<SVGSVGElement>>; onClick: () => void; note?: string }[] = [
-    { label: t("detail.actions.edit"), icon: PencilIcon, onClick: () => onPick("edit"), note: t("detail.noteLater.edit") },
+  const items: {
+    label: string;
+    icon: ComponentType<SVGProps<SVGSVGElement>>;
+    onClick: () => void;
+    note?: string;
+  }[] = [
+    {
+      label: t("detail.actions.edit"),
+      icon: PencilIcon,
+      onClick: () => onPick("edit"),
+      note: t("detail.noteLater.edit"),
+    },
     // Follows the enrolment, not `status`: see `isEnrolled`.
     {
       label: t(enrolled ? "student.markLeft" : "student.markReturned"),
@@ -925,7 +1187,11 @@ function MoreActions({
       onClick: () => onPick("override"),
       note: t("detail.noteLater.override"),
     },
-    { label: t("detail.downloadPdf"), icon: DownloadIcon, onClick: () => void handleDownload() },
+    {
+      label: t("detail.downloadPdf"),
+      icon: DownloadIcon,
+      onClick: () => void handleDownload(),
+    },
   ];
   return (
     // A bottom sheet on a phone, a menu under « ⋯ » on a computer (decision 0021, D2). Offline,
@@ -934,7 +1200,11 @@ function MoreActions({
       title={detail.full_name}
       anchor={anchor}
       onClose={onClose}
-      header={readOnly ? <p className="text-sm text-muted">{t("detail.noteLater.hint")}</p> : undefined}
+      header={
+        readOnly ? (
+          <p className="text-sm text-muted">{t("detail.noteLater.hint")}</p>
+        ) : undefined
+      }
     >
       <ul className="-mx-2 flex flex-col sm:mx-0">
         {items.map(({ label, icon: Icon, onClick, note }) => (
@@ -957,7 +1227,9 @@ function MoreActions({
           </li>
         ))}
       </ul>
-      {downloadError && <p className="mt-2 text-sm font-bold text-bad">{downloadError}</p>}
+      {downloadError && (
+        <p className="mt-2 text-sm font-bold text-bad">{downloadError}</p>
+      )}
     </ActionMenu>
   );
 }
@@ -975,15 +1247,16 @@ function linkedTile(
 ): { tile: MonthTile; year: number } | null {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
   const year = schoolYearStart(`${month}-01`);
-  if (!schoolYears(ledger.entries, detail.join_date, ledger.as_of).includes(year)) return null;
+  if (
+    !schoolYears(ledger.entries, detail.join_date, ledger.as_of).includes(year)
+  )
+    return null;
   const tile = monthTiles(ledger.entries, year, {
     joinDate: detail.join_date,
     today: ledger.as_of,
     enrolled,
     free: detail.price_status === "free",
-  }).find(
-    (t) => t.month === month,
-  );
+  }).find((t) => t.month === month);
   return tile && tile.state !== "none" ? { tile, year } : null;
 }
 

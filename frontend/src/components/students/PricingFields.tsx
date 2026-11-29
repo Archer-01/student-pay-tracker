@@ -91,7 +91,7 @@ export function PricingFields({
       />
       {pickedFromClass && <p className="-mt-2 text-sm text-muted">{t("student.packFromClass")}</p>}
       {mismatch && selected && (
-        <p className="-mt-2 text-xs text-amber-700 dark:text-amber-400">
+        <p className="-mt-2 text-sm text-warn">
           {t("student.levelMismatch", { packLevel: selected.level, classLevel })}
         </p>
       )}

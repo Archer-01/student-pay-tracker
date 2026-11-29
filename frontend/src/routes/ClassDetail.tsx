@@ -132,8 +132,17 @@ function ClassView({
         </p>
       </header>
 
-      {/* Pre-fills (and shows) the class on the enrolment form, never silently. */}
-      {!readOnly && (
+      {/* Pre-fills (and shows) the class on the enrolment form, never silently. Greyed out
+          offline rather than hidden, so nothing moves (decision 0021). */}
+      {readOnly ? (
+        <span
+          aria-disabled="true"
+          className="flex min-h-12 cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-brand px-5 font-bold text-brand-ink opacity-50 sm:self-start"
+        >
+          <PlusIcon className="h-5 w-5" />
+          {t("classes.addStudent")}
+        </span>
+      ) : (
         <Link
           to={`/students/new?class_id=${schoolClass.id}`}
           className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-5 font-bold text-brand-ink hover:opacity-90 sm:self-start"

@@ -47,6 +47,7 @@ class MonthlyReportOut(BaseModel):
 class AnnualMonthOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    year: int
     month: int
     collected: Decimal
     payments_count: int
@@ -54,9 +55,11 @@ class AnnualMonthOut(BaseModel):
 
 
 class AnnualReportOut(BaseModel):
+    """A school year, September of `school_year` to August of the next (decision 0022)."""
+
     model_config = ConfigDict(from_attributes=True)
 
-    year: int
+    school_year: int
     months: list[AnnualMonthOut]
     total_collected: Decimal
     payments_count: int

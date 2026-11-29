@@ -1,6 +1,6 @@
 # 0022. Bilan › Année follows the school year, September to August
 
-- Status: Accepted, not built (slice 4 of the UI rework, 0021)
+- Status: Accepted (built in slice 4 of the UI rework, 0021)
 - Decided: 2026-11-29 · Recorded: 2026-11-29
 
 ## Context

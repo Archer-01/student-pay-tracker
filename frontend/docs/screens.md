@@ -193,7 +193,10 @@ add: done at home once back online (decision 0020).
 
 Mois lists students in two groups, **Pas encore payé** (most owed first) then **Ont payé**, each
 with its count. A row's amount is everything the student owed at the month's end, coloured by how
-many months that is (`months_overdue`: amber for one, red for two or more), as on Accueil. Année is one line per month: the month, the number of payments, the amount; the
+many months that is (`months_overdue`: amber for one, red for two or more), as on Accueil. Every Bilan tab opens under one « Bilan » title and the tabs (École keeps its own, frozen until
+its rework). Année is a school year, September to August (decision 0022), named « 2026–2027 » with
+arrows between school years, one line per month: the month and its year (never cut), the number
+of payments under it, the amount; the
 school share lives in the Répartition card and in Bilan › École.
 
 ## Bilan › École
@@ -221,7 +224,10 @@ the phone (they stay there and go once that account signs in again).
 said in **one line** for the teacher: « Prêt pour le hors ligne » with when the last copy was made,
 or only the most important problem and what to do, in this order: payments not recorded,
 opened in a browser rather than installed (send waiting payments first: the installed app doesn't
-see Safari's), storage not protected, offline reading not active, no copy yet. « Voir les
+see Safari's, on an iPhone; how to install depends on the device: Safari's Share menu on an iPhone
+or iPad, the browser's menu on Android (a tablet asking for the desktop site counts, by its touch
+screen; the installed app there shares the browser's storage, so no « send first »), and on a computer a grey fact, « Ouverte sur un ordinateur », with
+no warning, since class happens on the phone), storage not protected, offline reading not active, no copy yet. « Voir les
 détails » unfolds every check for the developer (installed, service worker, storage and space
 used, last copy, payments waiting or refused and since when, the last sending from
 `ardoise.outboxLastSend`, per account), and « Envoyer ces détails » shares them as text through
@@ -229,7 +235,7 @@ the phone's share menu, or copies them, with the build time and the browser: cou
 student's name.
 
 **Niveaux et groupes** lists each level (3AC, 2BAC…) as a heading with
-its groups under it, and « Ajouter un groupe » opens the form with that level chosen. What the
+its groups under it; « Nouveau groupe » in the header is the one way to add a group. What the
 API calls a class is one group: a level and a name (« Groupe A »). The words say « groupe »
 wherever one is meant (the student forms' field, the group's page, its PDF list), because the
 teacher used to type the level again in the name (« 3APIC Groupe A »). « Niveaux », not

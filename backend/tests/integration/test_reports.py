@@ -3,9 +3,11 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.orm import Session
 
+import app.api.reports as reports_api
 from app.models import StudentStatus
 from app.services.payment_service import PaymentService
 from app.services.student_service import StudentService
@@ -146,35 +148,71 @@ async def test_invalid_month_is_422(client: AsyncClient) -> None:
 
 async def test_annual_report_endpoint(client: AsyncClient, db_session: Session) -> None:
     _seed_month(db_session)
-    resp = await client.get("/api/v1/reports/annual", params={"year": 2023})
+    # The seed's payments (April to June 2023) belong to the school year 2022–2023 (decision 0022).
+    resp = await client.get("/api/v1/reports/annual", params={"school_year": 2022})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["year"] == 2023
-    assert [m["month"] for m in body["months"]] == list(range(1, 13))
+    assert body["school_year"] == 2022
+    assert [(m["year"], m["month"]) for m in body["months"]] == [
+        (2022, 9), (2022, 10), (2022, 11), (2022, 12),
+        (2023, 1), (2023, 2), (2023, 3), (2023, 4), (2023, 5), (2023, 6), (2023, 7), (2023, 8),
+    ]  # fmt: skip
+    assert Decimal(body["total_collected"]) > 0
     assert Decimal(body["total_collected"]) == sum(Decimal(m["collected"]) for m in body["months"])
 
 
 async def test_annual_report_pdf(client: AsyncClient, db_session: Session) -> None:
     _seed_month(db_session)
-    resp = await client.get("/api/v1/reports/annual.pdf", params={"year": 2023})
+    resp = await client.get("/api/v1/reports/annual.pdf", params={"school_year": 2022})
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/pdf"
-    assert "annual-2023.pdf" in resp.headers["content-disposition"]
+    assert "annual-2022-2023.pdf" in resp.headers["content-disposition"]
     text = pdf_text(resp.content)
-    assert "annual report 2023" in text
+    assert "annual report" in text and "2022" in text and "2023" in text
     assert "total collected" in text and "best month" in text
-    assert "january" in text and "december" in text
+    assert "september" in text and "august" in text
 
 
 async def test_annual_report_pdf_is_localized(client: AsyncClient, db_session: Session) -> None:
     _seed_month(db_session)
-    resp = await client.get("/api/v1/reports/annual.pdf", params={"year": 2023, "lang": "fr"})
+    resp = await client.get(
+        "/api/v1/reports/annual.pdf", params={"school_year": 2022, "lang": "fr"}
+    )
     text = pdf_text(resp.content)
-    assert "bilan de l'année 2023" in text
+    assert "bilan de l'année" in text and "2022" in text
     assert "janvier" in text
     assert "meilleur mois" in text
 
 
 async def test_annual_report_pdf_of_an_empty_year_says_so(client: AsyncClient) -> None:
-    resp = await client.get("/api/v1/reports/annual.pdf", params={"year": 1999})
+    resp = await client.get("/api/v1/reports/annual.pdf", params={"school_year": 1999})
     assert "no payments were recorded" in pdf_text(resp.content)
+
+
+class _November29(date):
+    """Today as 29 November 2026, inside the school year 2026–2027."""
+
+    @classmethod
+    def today(cls) -> date:
+        return date(2026, 11, 29)
+
+
+async def test_annual_pdf_names_the_school_year_and_marks_the_months_to_come(
+    client: AsyncClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Decision 0022: « 2026–2027 » with an en dash, and only December to August « à venir »
+    (the change of calendar year in the middle must not confuse which months are past)."""
+    student = StudentService(db_session).enroll(
+        first_name="A", join_date=date(2026, 9, 5), custom_price=Decimal("300")
+    )
+    PaymentService(db_session).record_payment(
+        student_id=student.id, cycle_number=0, paid_date=date(2026, 9, 5), amount=Decimal("300")
+    )
+    monkeypatch.setattr(reports_api, "date", _November29)
+    resp = await client.get(
+        "/api/v1/reports/annual.pdf", params={"school_year": 2026, "lang": "fr"}
+    )
+    assert "annual-2026-2027.pdf" in resp.headers["content-disposition"]
+    text = pdf_text(resp.content)
+    assert "2026–2027" in text
+    assert text.count("à venir") == 9

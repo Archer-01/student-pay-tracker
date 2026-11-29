@@ -179,8 +179,6 @@
     },
     "backToClasses": "Niveaux et groupes",
     "none": "Aucun groupe",
-    "addGroup": "Ajouter un groupe",
-    "addGroupTo": "Ajouter un groupe en {{level}}",
     "submit": "Créer le groupe",
     "move": "Déplacer des élèves",
     "moveTitle": "Déplacer des élèves",
@@ -290,7 +288,7 @@
     "averageHint": "Calculée sur les mois avec des encaissements, pas sur douze",
     "best": "Meilleur mois",
     "downloadPdf": "Télécharger le PDF",
-    "empty": "Aucun paiement enregistré cette année.",
+    "empty": "Aucun paiement enregistré cette année scolaire.",
     "months": "Mois"
   },
   "debts": {
@@ -358,8 +356,8 @@
     "pay": "Encaisser un paiement",
     "chase": "À relancer",
     "allPaid": "Tout le monde est à jour.",
-    "lateTotal_one": "{{count}} j de retard",
-    "lateTotal_other": "{{count}} j de retard",
+    "lateTotal_one": "{{count}} j de retard",
+    "lateTotal_other": "{{count}} j de retard",
     "attention": "À vérifier",
     "noPrice": "{{name}} n'a pas de tarif : rien ne lui est facturé.",
     "choosePack": "Choisir un pack",
@@ -528,7 +526,8 @@
     "ready": "Tous les écrans sont consultables sans connexion",
     "notYet": "Pas encore copié pour le hors ligne",
     "madeAt": "Copie faite le {{date}} à {{time}}. Mise à jour toutes les 5 minutes quand Ardoise est ouverte et connectée.",
-    "notYetHint": "Cela se fait tout seul une fois Ardoise installée et connectée un moment."
+    "notYetHint": "Cela se fait tout seul une fois Ardoise installée et connectée un moment.",
+    "notYetHintComputer": "Cela se fait tout seul quand Ardoise reste ouverte et connectée un moment."
   },
   "outbox": {
     "kept": "Paiement gardé : {{amount}} pour {{name}}",
@@ -676,6 +675,10 @@
     "protect": "Protéger les données d'Ardoise",
     "protectRefused": "Le navigateur a refusé.",
     "storageBrave": "Stockage non protégé par Brave",
-    "storageBraveHint": "Brave ne peut pas protéger les données d'Ardoise à cette adresse. Rien à régler : envoyez simplement ce qui est en attente dès que possible."
+    "storageBraveHint": "Brave ne peut pas protéger les données d'Ardoise à cette adresse. Rien à régler : envoyez simplement ce qui est en attente dès que possible.",
+    "notInstalledHintAndroid": "Dans le menu du navigateur : « Installer l'application » ou « Ajouter à l'écran d'accueil ». Installée, Ardoise garde mieux les paiements.",
+    "notInstalledComputer": "Ouverte sur un ordinateur",
+    "notInstalledComputerHint": "Rien à faire ici : c'est sur le téléphone qu'Ardoise doit être installée.",
+    "storageNotKeptComputerHint": "Le navigateur peut effacer les données d'Ardoise s'il manque de place : envoyez ce qui est en attente dès que possible."
   }
 }

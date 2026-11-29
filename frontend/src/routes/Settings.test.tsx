@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Route, Routes } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { act, renderWithProviders, screen, waitFor, within } from "../test/render";
@@ -175,7 +175,44 @@ describe("Settings › Offline", () => {
   const openDetails = () => userEvent.click(screen.getByRole("button", { name: "Show details" }));
   const detailsList = () => within(screen.getByRole("list", { name: "Offline details" }));
 
-  afterEach(() => vi.unstubAllGlobals());
+  // On an iPhone, as the teacher uses it; Android and a computer are checked on their own below.
+  const userAgent = (ua: string) => vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(ua);
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
+  let agent: ReturnType<typeof userAgent>;
+  beforeEach(() => {
+    agent = userAgent(IPHONE);
+  });
+  afterEach(() => {
+    agent.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it("on an Android phone, says how to install from the browser's menu", () => {
+    agent.mockReturnValue("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36");
+    renderSettings();
+    expect(screen.getByText("Opened in the browser")).toBeInTheDocument();
+    expect(screen.getByText(/^In the browser's menu: “Install app”/)).toBeInTheDocument();
+    expect(screen.queryByText(/In Safari/)).toBeNull();
+  });
+
+  it("takes an Android tablet asking for the desktop site for Android, not a computer", () => {
+    agent.mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36");
+    // jsdom has no touch: a tablet has, which is how it gives itself away.
+    Object.defineProperty(window.navigator, "maxTouchPoints", { value: 5, configurable: true });
+    onTestFinished(() => {
+      delete (window.navigator as { maxTouchPoints?: number }).maxTouchPoints;
+    });
+    renderSettings();
+    expect(screen.getByText(/^In the browser's menu: “Install app”/)).toBeInTheDocument();
+  });
+
+  it("on a computer, says it plainly, with no warning and no iPhone steps (decision 0021)", async () => {
+    agent.mockReturnValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15");
+    renderSettings();
+    await openDetails();
+    expect(detailsList().getByText("Opened on a computer")).toBeInTheDocument();
+    expect(screen.queryByText(/In Safari/)).toBeNull();
+  });
 
   it("says in one line that all is ready, with when the copy was made", () => {
     installed();

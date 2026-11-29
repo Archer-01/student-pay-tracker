@@ -71,14 +71,11 @@ describe("ClassesList", () => {
     expect(endpoints.listClasses).toHaveBeenCalledTimes(2);
   });
 
-  it("adds a group to a level from that level, with the level already chosen", async () => {
+  it("adds a group from one place only, the header (decision 0021)", async () => {
     renderWithProviders(<ClassesList />);
     await screen.findByText("Sciences");
-    await userEvent.click(screen.getByRole("button", { name: "Add a group to 1BAC" }));
-    expect(dialog().getByLabelText("Level")).toHaveValue("1BAC");
-    await userEvent.type(dialog().getByLabelText("Group name"), "Groupe B");
-    await userEvent.click(dialog().getByRole("button", { name: "Create group" }));
-    expect(endpoints.createClass).toHaveBeenCalledWith({ level: "1BAC", name: "Groupe B" });
+    expect(screen.queryByRole("button", { name: "Add a group to 1BAC" })).toBeNull();
+    expect(screen.getByRole("button", { name: "New group" })).toBeInTheDocument();
   });
 
   it("creates a class at the chosen level, trimmed, then refreshes the list", async () => {

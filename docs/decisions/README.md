@@ -35,8 +35,8 @@ every change: a commit message is enough for those.
 | [0018](0018-to-do-list.md) | A to-do list: tasks about no student, one or several, kept on the phone offline too | Accepted (editing a task kept on the phone: 0020) |
 | [0019](0019-brave-storage-on-code-run.md) | No custom domain for now: Brave can't protect Ardoise's storage, and that is accepted | Accepted |
 | [0020](0020-notes-for-later-and-kept-tasks.md) | Offline, the student's menu offers « Noter pour plus tard », and a task added on the phone can be changed until it is sent | Accepted |
-| [0021](0021-ui-rework.md) | The UI rework (#7): questions in a pinned bar, a menu under « ⋯ », Accueil leads with who to chase, two columns on a computer | Accepted, not built |
-| [0022](0022-annual-report-on-the-school-year.md) | Bilan › Année follows the school year, September to August | Accepted, not built |
+| [0021](0021-ui-rework.md) | The UI rework (#7): questions in a pinned bar, a menu under « ⋯ », Accueil leads with who to chase, two columns on a computer | Accepted |
+| [0022](0022-annual-report-on-the-school-year.md) | Bilan › Année follows the school year, September to August | Accepted |
 
 ## Template
 

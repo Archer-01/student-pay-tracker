@@ -1,5 +1,5 @@
 import type { ComponentType, SVGProps } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../lib/authContext";
 import { usePaymentSheet } from "../lib/paymentSheetContext";
@@ -46,6 +46,7 @@ function Shell() {
   const payments = usePaymentSheet();
   // While signed in, keep a copy of every screen's data for when there's no signal.
   useOfflineWarmup();
+  const width = mainWidth(useLocation().pathname);
 
   return (
     // No full-height rule: `body` already paints the background, and `min-h-screen` (100vh) is
@@ -94,7 +95,7 @@ function Shell() {
       <OfflineBanner />
 
       {/* Bottom padding clears the tab bar on a phone, safe-area inset included. */}
-      <main className="mx-auto max-w-3xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))] sm:px-6 lg:max-w-4xl lg:px-10 lg:pb-12 lg:pt-[calc(2.5rem+env(safe-area-inset-top))]">
+      <main className={`mx-auto px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))] sm:px-6 lg:px-10 lg:pb-12 lg:pt-[calc(2.5rem+env(safe-area-inset-top))] ${width}`}>
         <Outlet />
       </main>
 
@@ -130,4 +131,19 @@ function Shell() {
       </nav>
     </div>
   );
+}
+
+/**
+ * How wide the page may grow on a computer (decision 0021, D4): Accueil and a student go to two
+ * columns from `xl` and need the room (Bilan › Mois's two fit the list width); forms and Réglages stay a narrower column,
+ * so their fields and switches stop stretching across the screen; the rest keeps the list width.
+ */
+function mainWidth(path: string): string {
+  // Every Bilan tab keeps the list width, Mois included (its two columns fit), so the title and
+  // tabs don't move from one tab to the next.
+  if (path === "/" || /^\/students\/\d+$/.test(path)) {
+    return "max-w-3xl lg:max-w-4xl xl:max-w-6xl";
+  }
+  if (path.startsWith("/settings") || path === "/students/new") return "max-w-3xl lg:max-w-2xl";
+  return "max-w-3xl lg:max-w-4xl";
 }

@@ -88,7 +88,7 @@ export function StudentsList() {
     { value: "punctuality", label: t("students.filters.punctuality") },
   ];
   const secondRow: { value: Filter; label: string }[] = [
-    ...(classes.data ?? []).map((c) => ({ value: c.id as Filter, label: `${c.level} ${c.name}` })),
+    ...(classes.data ?? []).map((c) => ({ value: c.id as Filter, label: classLabel(c) })),
     { value: "left", label: t("students.filters.left") },
   ];
   const chip = ({ value, label }: { value: Filter; label: string }) => (
@@ -107,7 +107,7 @@ export function StudentsList() {
   );
 
   return (
-    <div className="flex flex-col gap-4 pb-20 sm:pb-0">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-extrabold tracking-tight">
           {t("pages.students")}
@@ -115,14 +115,25 @@ export function StudentsList() {
             <span className="ml-2 text-lg font-bold text-muted">{shown(state.data, filter, q).length}</span>
           )}
         </h1>
-        {/* On a phone this is the floating button below. Neither shows offline (read only). */}
-        {!readOnly && (
-          <Link
-            to="/students/new"
-            className="hidden min-h-11 items-center gap-2 rounded-xl bg-brand px-4 font-bold text-brand-ink hover:opacity-90 sm:flex"
+        {/* In the header, as on every list (decision 0021): no floating button over the rows'
+            pills. Greyed out offline rather than hidden, so nothing moves. */}
+        {readOnly ? (
+          <span
+            aria-disabled="true"
+            className="flex min-h-11 cursor-not-allowed items-center gap-2 whitespace-nowrap rounded-xl bg-brand px-4 font-bold text-brand-ink opacity-50"
           >
             <PlusIcon className="h-5 w-5" />
-            {t("students.add")}
+            <span className="sm:hidden">{t("students.addShort")}</span>
+            <span className="hidden sm:inline">{t("students.add")}</span>
+          </span>
+        ) : (
+          <Link
+            to="/students/new"
+            className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-brand px-4 font-bold text-brand-ink hover:opacity-90"
+          >
+            <PlusIcon className="h-5 w-5" />
+            <span className="sm:hidden">{t("students.addShort")}</span>
+            <span className="hidden sm:inline">{t("students.add")}</span>
           </Link>
         )}
       </div>
@@ -135,7 +146,7 @@ export function StudentsList() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("pay.searchStudent")}
-          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-placeholder"
+          className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-placeholder"
         />
       </label>
 
@@ -187,15 +198,6 @@ export function StudentsList() {
         )}
       </AsyncView>
 
-      {!readOnly && (
-        <Link
-          to="/students/new"
-          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 items-center gap-2 rounded-2xl bg-brand px-5 font-bold text-brand-ink shadow-lg sm:hidden"
-        >
-          <PlusIcon className="h-5 w-5" />
-          {t("students.addShort")}
-        </Link>
-      )}
     </div>
   );
 }

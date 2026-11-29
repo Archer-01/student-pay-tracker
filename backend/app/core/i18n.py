@@ -433,8 +433,8 @@ MESSAGES: dict[str, dict[str, str]] = {
     "pdf.annual.col.collected": {"en": "Collected", "fr": "Encaissé"},
     "pdf.annual.to_come": {"en": "to come", "fr": "à venir"},
     "pdf.annual.empty": {
-        "en": "No payments were recorded in this year.",
-        "fr": "Aucun paiement enregistré cette année.",
+        "en": "No payments were recorded in this school year.",
+        "fr": "Aucun paiement enregistré cette année scolaire.",
     },
     # --- PDFs: a class (a group of a level, to the teacher) ---
     "pdf.roster.title": {"en": "Group roster", "fr": "Liste du groupe"},

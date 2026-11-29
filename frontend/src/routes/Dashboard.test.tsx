@@ -282,8 +282,8 @@ describe("Accueil, what was recorded today", () => {
     expect(rows[0]).toHaveAttribute("href", "/students/3?month=2026-11");
     expect(rows[1]).toHaveAttribute("href", "/students/8?month=2026-09");
     expect(screen.getByText("Tap a line to fix a typo.")).toBeInTheDocument();
-    // Under « À traiter », right after the pay button, before the chase list.
-    expect(screen.getByRole("button", { name: /record a payment/i }).nextElementSibling).toContainElement(heading);
+    // Inside « À traiter » (shown right after the pay button, by CSS order, before the chase list).
+    expect(screen.getByRole("button", { name: /^To handle/ }).closest("section")).toContainElement(heading);
   });
 
   it("leaves the section out when nothing was recorded today", async () => {

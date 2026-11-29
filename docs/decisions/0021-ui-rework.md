@@ -1,6 +1,6 @@
 # 0021. The UI rework (#7): questions in a pinned bar, a menu under « ⋯ », Accueil leads with who to chase, two columns on a computer
 
-- Status: Accepted, not built (in slices, below)
+- Status: Accepted (built in slices 0 to 4, 2026-11-29)
 - Decided: 2026-11-29 · Recorded: 2026-11-29
 
 ## Context

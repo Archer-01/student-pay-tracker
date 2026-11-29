@@ -526,7 +526,8 @@ export interface paths {
         };
         /**
          * Annual Report
-         * @description What came in over a year, month by month. Every month is present, including empty ones.
+         * @description What came in over a school year, September to August, month by month (decision 0022).
+         *     Every month is present, in school order, including empty ones.
          */
         get: operations["annual_report_api_v1_reports_annual_get"];
         put?: never;
@@ -677,6 +678,8 @@ export interface components {
     schemas: {
         /** AnnualMonthOut */
         AnnualMonthOut: {
+            /** Year */
+            year: number;
             /** Month */
             month: number;
             /** Collected */
@@ -685,10 +688,13 @@ export interface components {
             payments_count: number;
             share: components["schemas"]["ShareOut"];
         };
-        /** AnnualReportOut */
+        /**
+         * AnnualReportOut
+         * @description A school year, September of `school_year` to August of the next (decision 0022).
+         */
         AnnualReportOut: {
-            /** Year */
-            year: number;
+            /** School Year */
+            school_year: number;
             /** Months */
             months: components["schemas"]["AnnualMonthOut"][];
             /** Total Collected */
@@ -2845,7 +2851,7 @@ export interface operations {
     annual_report_api_v1_reports_annual_get: {
         parameters: {
             query: {
-                year: number;
+                school_year: number;
             };
             header?: never;
             path?: never;
@@ -2878,7 +2884,7 @@ export interface operations {
     annual_report_pdf_api_v1_reports_annual_pdf_get: {
         parameters: {
             query: {
-                year: number;
+                school_year: number;
                 /** @description Force a locale (en/fr); overrides Accept-Language. */
                 lang?: string | null;
             };

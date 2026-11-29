@@ -74,7 +74,7 @@ describe("StudentsList", () => {
     renderWithProviders(<StudentsList />);
     expect(await screen.findByRole("radio", { name: "All · 4" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Unpaid · 2" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "2BAC Groupe A" }));
+    await userEvent.click(screen.getByRole("radio", { name: "2BAC — Groupe A" }));
     expect(screen.getByRole("radio", { name: "All · 4" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Unpaid · 2" })).toBeInTheDocument();
   });
@@ -128,7 +128,7 @@ describe("StudentsList", () => {
   it("filters by class on the phone, without asking the server again", async () => {
     renderWithProviders(<StudentsList />);
     await screen.findByText("Karim Bennis");
-    await userEvent.click(screen.getByRole("radio", { name: "2BAC Groupe A" }));
+    await userEvent.click(screen.getByRole("radio", { name: "2BAC — Groupe A" }));
     await waitFor(() => expect(screen.queryByText("Karim Bennis")).not.toBeInTheDocument());
     expect(list().getAllByRole("link").map((a) => a.textContent)).toEqual([
       expect.stringMatching(/Amina Benali/),

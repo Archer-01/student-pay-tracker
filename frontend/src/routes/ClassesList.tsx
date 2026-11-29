@@ -64,17 +64,7 @@ export function ClassesList() {
                   <h2 id={`level-${level}`} className="font-display text-xl font-extrabold tracking-tight">
                     {level}
                   </h2>
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => setCreating(level)}
-                      aria-label={t("classes.addGroupTo", { level })}
-                      className="-mr-2 flex min-h-11 items-center gap-1 rounded-xl px-2 font-bold text-brand hover:bg-brand-soft"
-                    >
-                      <PlusIcon className="h-5 w-5" />
-                      {t("classes.addGroup")}
-                    </button>
-                  )}
+
                 </div>
           <ul
             aria-label={level}

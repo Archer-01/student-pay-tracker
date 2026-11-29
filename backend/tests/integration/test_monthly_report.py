@@ -51,7 +51,8 @@ def test_the_month_agrees_with_the_year_and_with_the_dashboard(db_session: Sessi
     _paid_october_then_left(db_session)
     reports = ReportsService(db_session)
     month = reports.monthly_report(2026, 10).total_collected
-    assert month == reports.annual_report(2026).months[9].collected
+    # October 2026 is the second month of the school year 2026–2027 (decision 0022).
+    assert month == reports.annual_report(2026).months[1].collected
     assert (
         month
         == DashboardService(db_session).get_summary(date(2026, 10, 31)).total_collected_this_month
@@ -75,7 +76,7 @@ def test_the_school_share_is_counted_on_the_same_money_everywhere(db_session: Se
     year = reports.annual_report(2026, share_percent=Decimal("25"))
     dash = DashboardService(db_session).get_summary(date(2026, 10, 31), share_percent=Decimal("25"))
     assert (month.school, month.teacher) == (Decimal("110.00"), Decimal("330.00"))
-    assert year.months[9].share == month
+    assert year.months[1].share == month
     assert year.share.school == Decimal("110.00")
     assert dash.share_this_month == month
 

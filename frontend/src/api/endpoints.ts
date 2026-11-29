@@ -117,8 +117,9 @@ export function unmarkShareHandedOver(year: number, month: number) {
   return apiRequest<void>(`/school-share/${year}/${month}`, { method: "DELETE" });
 }
 
-export function getAnnualReport(year: number) {
-  return apiRequest<AnnualReport>("/reports/annual", { query: { year } });
+/** A school year, September of `schoolYear` to August of the next (decision 0022). */
+export function getAnnualReport(schoolYear: number) {
+  return apiRequest<AnnualReport>("/reports/annual", { query: { school_year: schoolYear } });
 }
 
 // --- PDFs (saved by the browser; localized server-side via the `lang` the client attaches) --
@@ -127,8 +128,8 @@ export function downloadMonthlyReportPdf(year: number, month: number, filename: 
   return downloadFile("/reports/monthly.pdf", filename, { year, month });
 }
 
-export function downloadAnnualReportPdf(year: number, filename: string) {
-  return downloadFile("/reports/annual.pdf", filename, { year });
+export function downloadAnnualReportPdf(schoolYear: number, filename: string) {
+  return downloadFile("/reports/annual.pdf", filename, { school_year: schoolYear });
 }
 
 export function downloadLedgerPdf(studentId: number, filename: string) {

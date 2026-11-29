@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getAnnualReport, getMonthlyReport, downloadMonthlyReportPdf } from "../api/endpoints";
-import type { AnnualReport, MonthlyReport as MonthlyReportData } from "../api/types";
+import {
+  getAnnualReport,
+  getMonthlyReport,
+  downloadMonthlyReportPdf,
+} from "../api/endpoints";
+import type {
+  AnnualReport,
+  MonthlyReport as MonthlyReportData,
+} from "../api/types";
 import { useApi } from "../lib/useApi";
 import { formatMoney } from "../lib/money";
 import { formatDate, formatMonthShort, formatMonthTitle } from "../lib/dates";
@@ -16,7 +23,8 @@ import { ShareSplit } from "../components/ShareSplit";
 
 type YearMonth = { year: number; month: number };
 
-const key = ({ year, month }: YearMonth) => `${year}-${String(month).padStart(2, "0")}`;
+const key = ({ year, month }: YearMonth) =>
+  `${year}-${String(month).padStart(2, "0")}`;
 const shift = ({ year, month }: YearMonth, by: number): YearMonth => {
   const index = year * 12 + (month - 1) + by;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
@@ -33,17 +41,23 @@ const shift = ({ year, month }: YearMonth, by: number): YearMonth => {
 export function MonthlyReport() {
   const { t } = useTranslation();
   const now = new Date();
-  const current: YearMonth = { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const current: YearMonth = {
+    year: now.getFullYear(),
+    month: now.getMonth() + 1,
+  };
   const [selected, setSelected] = useState<YearMonth>(current);
   const { year, month } = selected;
   const schoolYear = month >= 9 ? year : year - 1;
 
   // Refreshes after a payment taken from the shared sheet, wherever it was opened.
   const paymentsVersion = usePaymentsVersion();
-  const report = useApi(() => getMonthlyReport(year, month), [year, month, paymentsVersion]);
-  // The school year spans two calendar years, which the API reports separately.
+  const report = useApi(
+    () => getMonthlyReport(year, month),
+    [year, month, paymentsVersion],
+  );
+  // The school year's months, September to August, for the bars (decision 0022).
   const annual = useApi(
-    () => Promise.all([getAnnualReport(schoolYear), getAnnualReport(schoolYear + 1)]),
+    () => getAnnualReport(schoolYear),
     [schoolYear, paymentsVersion],
   );
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -72,63 +86,93 @@ export function MonthlyReport() {
 
       <AsyncView state={report} onRetry={report.reload}>
         {(data) => (
-          <>
-            <section className="grid grid-cols-2 gap-3">
-              <Figure label={t("report.totalCollected")} value={formatMoney(data.total_collected)} />
-              <Figure
-                label={t("home.outstanding", { date: formatDate(data.as_of) })}
-                value={formatMoney(data.total_outstanding)}
-                alarming={Number(data.total_outstanding) > 0}
-              />
-            </section>
-
-            <ShareSplit share={data.share} />
-
-            {annual.status === "success" && (
-              <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
-                <h2 className="font-bold">{t("student.schoolYear", { from: schoolYear, to: schoolYear + 1 })}</h2>
-                <SchoolYearBars
-                  years={annual.data}
-                  startYear={schoolYear}
-                  selected={key(selected)}
-                  latest={key(current)}
-                  onSelect={(ym) => setSelected({ year: Number(ym.slice(0, 4)), month: Number(ym.slice(5, 7)) })}
+          // Two columns on a computer (decision 0021, D4): the month's figures and the year's
+          // bars beside who paid; one column on a phone, in this order.
+          <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-8">
+            <div className="flex min-w-0 flex-col gap-5">
+              <section className="grid grid-cols-2 gap-3">
+                <Figure
+                  label={t("report.totalCollected")}
+                  value={formatMoney(data.total_collected)}
+                />
+                <Figure
+                  label={t("home.outstanding", {
+                    date: formatDate(data.as_of),
+                  })}
+                  value={formatMoney(data.total_outstanding)}
+                  alarming={Number(data.total_outstanding) > 0}
                 />
               </section>
-            )}
 
-            <PerStudent data={data} />
-          </>
+              <ShareSplit share={data.share} />
+
+              {annual.status === "success" && (
+                <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+                  <h2 className="font-bold">
+                    {t("student.schoolYear", {
+                      from: schoolYear,
+                      to: schoolYear + 1,
+                    })}
+                  </h2>
+                  <SchoolYearBars
+                    report={annual.data}
+                    selected={key(selected)}
+                    latest={key(current)}
+                    onSelect={(ym) =>
+                      setSelected({
+                        year: Number(ym.slice(0, 4)),
+                        month: Number(ym.slice(5, 7)),
+                      })
+                    }
+                  />
+                </section>
+              )}
+              {/* On a computer, under the bars: after the long list it would sit alone. */}
+              <Button
+                variant="secondary"
+                onClick={handleDownload}
+                className="hidden self-start xl:inline-flex"
+              >
+                {t("report.downloadPdf")}
+              </Button>
+            </div>
+            <div className="flex min-w-0 flex-col gap-5">
+              <PerStudent data={data} />
+            </div>
+          </div>
         )}
       </AsyncView>
 
-      <Button variant="secondary" onClick={handleDownload} className="sm:self-start">
+      <Button
+        variant="secondary"
+        onClick={handleDownload}
+        className="sm:self-start xl:hidden"
+      >
         {t("report.downloadPdf")}
       </Button>
-      {downloadError && <p className="text-sm font-bold text-bad">{downloadError}</p>}
+      {downloadError && (
+        <p className="text-sm font-bold text-bad">{downloadError}</p>
+      )}
     </div>
   );
 }
 
 function SchoolYearBars({
-  years,
-  startYear,
+  report,
   selected,
   latest,
   onSelect,
 }: {
-  years: [AnnualReport, AnnualReport];
-  startYear: number;
+  report: AnnualReport;
   selected: string;
   latest: string;
   onSelect: (ym: string) => void;
 }) {
-  const months = Array.from({ length: 12 }, (_, i) => {
-    const month = ((8 + i) % 12) + 1;
-    const year = month >= 9 ? startYear : startYear + 1;
-    const report = month >= 9 ? years[0] : years[1];
-    return { ym: `${year}-${String(month).padStart(2, "0")}`, collected: report.months[month - 1]?.collected ?? "0" };
-  });
+  // Already in school order, each month with its own year.
+  const months = report.months.map((m) => ({
+    ym: `${m.year}-${String(m.month).padStart(2, "0")}`,
+    collected: m.collected,
+  }));
   return (
     <BarChart
       bars={months.map((m) => ({
@@ -156,16 +200,32 @@ type Row = MonthlyReportData["rows"][number];
 function PerStudent({ data }: { data: MonthlyReportData }) {
   const { t } = useTranslation();
   if (data.rows.length === 0) {
-    return <p className="rounded-2xl border border-line bg-surface p-4 text-muted">{t("report.empty")}</p>;
+    return (
+      <p className="rounded-2xl border border-line bg-surface p-4 text-muted">
+        {t("report.empty")}
+      </p>
+    );
   }
   const unpaid = data.rows
     .filter((row) => Number(row.outstanding) > 0)
-    .sort((a, b) => Number(b.outstanding) - Number(a.outstanding) || a.name.localeCompare(b.name));
-  const paid = data.rows.filter((row) => !(Number(row.outstanding) > 0)).sort((a, b) => a.name.localeCompare(b.name));
+    .sort(
+      (a, b) =>
+        Number(b.outstanding) - Number(a.outstanding) ||
+        a.name.localeCompare(b.name),
+    );
+  const paid = data.rows
+    .filter((row) => !(Number(row.outstanding) > 0))
+    .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
-      <StudentGroup title={t("reports.unpaidGroup", { count: unpaid.length })} rows={unpaid} />
-      <StudentGroup title={t("reports.paidGroup", { count: paid.length })} rows={paid} />
+      <StudentGroup
+        title={t("reports.unpaidGroup", { count: unpaid.length })}
+        rows={unpaid}
+      />
+      <StudentGroup
+        title={t("reports.paidGroup", { count: paid.length })}
+        rows={paid}
+      />
     </>
   );
 }
@@ -186,14 +246,19 @@ function StudentGroup({ title, rows }: { title: string; rows: Row[] }) {
               Number(row.collected) > 0
                 ? t("reports.paid", { amount: formatMoney(row.collected) })
                 : t("reports.paidNothing"),
-              row.cumulative_drift > 0 && t("home.lateTotal", { count: row.cumulative_drift }),
+              row.cumulative_drift > 0 &&
+                t("home.lateTotal", { count: row.cumulative_drift }),
               row.status === "inactive" && t("student.leftTitle"),
             ]}
             right={
               Number(row.outstanding) > 0 ? (
                 // Everything owed at the month's end, coloured by how many months it covers:
                 // amber for one, red for two or more, as everywhere else (decision 0021).
-                <OwedPill monthsOverdue={row.months_overdue} amountOwed={row.outstanding} priceStatus="priced" />
+                <OwedPill
+                  monthsOverdue={row.months_overdue}
+                  amountOwed={row.outstanding}
+                  priceStatus="priced"
+                />
               ) : (
                 <span className="shrink-0 whitespace-nowrap rounded-full bg-ok-soft px-3 py-1 text-sm font-bold text-ok">
                   {t("owed.paidUp")}

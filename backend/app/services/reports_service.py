@@ -16,6 +16,7 @@ from app.services.ledger_service import LedgerService
 from app.services.pricing_service import PriceStatus, PricingService
 from app.services.schedule import add_months
 from app.services.school_share import ShareSplit, split, split_months
+from app.services.school_year import months_of
 
 
 @dataclass(frozen=True)
@@ -36,8 +37,9 @@ class MonthlyReportRow:
 
 @dataclass(frozen=True)
 class AnnualMonth:
-    """One month of a year, present even when nothing came in."""
+    """One month of a school year, present even when nothing came in."""
 
+    year: int
     month: int
     collected: Decimal
     payments_count: int
@@ -46,7 +48,9 @@ class AnnualMonth:
 
 @dataclass(frozen=True)
 class AnnualReport:
-    year: int
+    """A school year, September of `school_year` to August of the next (decision 0022)."""
+
+    school_year: int
     months: list[AnnualMonth]
     total_collected: Decimal
     payments_count: int
@@ -125,19 +129,26 @@ class ReportsService:
             share=split(total_collected, share_percent),
         )
 
-    def annual_report(self, year: int, *, share_percent: Decimal = Decimal("0")) -> AnnualReport:
-        """What came in over a year, month by month.
+    def annual_report(
+        self, school_year: int, *, share_percent: Decimal = Decimal("0")
+    ) -> AnnualReport:
+        """What came in over a school year, month by month, September to August (decision 0022):
+        the year the teacher thinks in, as Bilan › Mois and the student page show it.
 
-        Every month is returned, including empty ones, so callers can chart or tabulate a year
-        without filling gaps themselves. Counts money by the date it was *paid*, not the cycle it
-        settled — this answers "how much did I take this year", not "what was owed for it".
+        Every month is returned, in school order, including empty ones, so callers can chart or
+        tabulate a year without filling gaps themselves. Counts money by the date it was *paid*,
+        not the cycle it settled: this answers "how much did I take this year", not "what was
+        owed for it".
         """
+        # The same months, in the same order, as the student PDF's tiles (`school_year`).
+        firsts = months_of(school_year)
+        order = [(first.year, first.month) for first in firsts]
+        position = {ym: index for index, ym in enumerate(order)}
         collected = [Decimal("0")] * 12
         counts = [0] * 12
-        year_start = date(year, 1, 1)
-        next_year_start = date(year + 1, 1, 1)
-        for payment in self.payments.list_paid_between(year_start, next_year_start):
-            index = payment.paid_date.month - 1
+        start, next_start = firsts[0], months_of(school_year + 1)[0]
+        for payment in self.payments.list_paid_between(start, next_start):
+            index = position[(payment.paid_date.year, payment.paid_date.month)]
             collected[index] += payment.amount
             counts[index] += 1
 
@@ -145,15 +156,16 @@ class ReportsService:
         shares, year_share = split_months(collected, share_percent)
         months = [
             AnnualMonth(
-                month=index + 1,
+                year=year,
+                month=month,
                 collected=collected[index],
                 payments_count=counts[index],
                 share=shares[index],
             )
-            for index in range(12)
+            for index, (year, month) in enumerate(order)
         ]
         return AnnualReport(
-            year=year,
+            school_year=school_year,
             months=months,
             total_collected=sum(collected, Decimal("0")),
             payments_count=sum(counts),

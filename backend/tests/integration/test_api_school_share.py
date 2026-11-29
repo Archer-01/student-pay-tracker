@@ -32,11 +32,11 @@ async def test_month_year_and_home_report_the_same_split(
     expected = {"percent": "25", "school": "60.00", "teacher": "180.00"}
 
     month = (await client.get("/api/v1/reports/monthly", params={"year": 2026, "month": 10})).json()
-    year = (await client.get("/api/v1/reports/annual", params={"year": 2026})).json()
+    year = (await client.get("/api/v1/reports/annual", params={"school_year": 2026})).json()
     home = (await client.get("/api/v1/dashboard/summary", params={"as_of": "2026-10-31"})).json()
 
     assert month["share"] == expected
-    assert year["months"][9]["share"] == expected
+    assert year["months"][1]["share"] == expected  # October, in school order
     assert year["share"] == expected
     assert home["share_this_month"] == expected
 
@@ -71,7 +71,7 @@ async def test_the_pdfs_show_both_parts_in_french(
     params = (
         {"year": 2026, "month": 10, "lang": "fr"}
         if kind == "monthly"
-        else {"year": 2026, "lang": "fr"}
+        else {"school_year": 2026, "lang": "fr"}
     )
     text = pdf_text((await client.get(f"/api/v1/reports/{kind}.pdf", params=params)).content)
     assert "part de l'école (25 %)" in text

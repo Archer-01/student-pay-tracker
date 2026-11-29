@@ -109,6 +109,11 @@ Unprefixed styles are the phone layout; `sm:` and up add what a wider screen can
 
 - **Lists of students are `StudentRow`s**: initials, name, one grey line of facts
   (`useMoneyFacts`), and an `OwedPill` (or similar) on the right. The amount goes in the pill.
+- **A computer gets two columns** where it fits (decision 0021, D4): Accueil, a student and Bilan ›
+  Mois, from `xl`; `Layout`'s `mainWidth` widens the column for those pages and narrows it for
+  forms and Réglages. Each page splits itself into two column `div`s; Accueil's are `contents` on
+  a phone with `order-*`, so the phone's single column keeps its own order. Every list's add button
+  is in its header, on a phone too: no floating button over the rows.
 - **Bottom bar on a phone, side menu from `lg`**, five places either way (`grid-cols-5`: one
   column per place, or the bar wraps and hides the bottom of every page). Five is the most a
   phone's bar takes. Anything rare goes
@@ -230,7 +235,8 @@ add another offline action without a decision record.
   d'envoi ».
 - **Signing out** with payments or tasks waiting asks first (Réglages): they stay on the phone,
   tagged with the account, and go once it signs in again. Asked, not refused: nothing is lost.
-- Everything else that saves stays disabled offline (`useReadOnly()`), and so does editing or
+- Everything else that saves stays disabled offline (`useReadOnly()`), **greyed out, never hidden**
+  (decision 0021: a hidden button made the page jump), and so does editing or
   deleting a task the server has. The student page's « ⋯ » actions instead open a new task
   about the student, worded after the action (« Noter pour plus tard », decision 0020), so the
   teacher notes them in class. The text never repeats the name (attached to the task): French

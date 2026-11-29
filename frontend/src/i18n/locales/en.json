@@ -179,8 +179,6 @@
     },
     "backToClasses": "Levels and groups",
     "none": "No group",
-    "addGroup": "Add a group",
-    "addGroupTo": "Add a group to {{level}}",
     "submit": "Create group",
     "move": "Move students",
     "moveTitle": "Move students",
@@ -290,7 +288,7 @@
     "averageHint": "Averaged over the months that earned, not over twelve",
     "best": "Best month",
     "downloadPdf": "Download PDF",
-    "empty": "No payments recorded in this year.",
+    "empty": "No payments recorded in this school year.",
     "months": "Months"
   },
   "debts": {
@@ -358,8 +356,8 @@
     "pay": "Record a payment",
     "chase": "Who to chase",
     "allPaid": "Everyone is up to date.",
-    "lateTotal_one": "{{count}} day late",
-    "lateTotal_other": "{{count}} days late",
+    "lateTotal_one": "{{count}} day late",
+    "lateTotal_other": "{{count}} days late",
     "attention": "Needs attention",
     "noPrice": "{{name}} has no price, so nothing is being charged.",
     "choosePack": "Choose a pack",
@@ -528,7 +526,8 @@
     "ready": "Every screen can be read without a connection",
     "notYet": "Not copied for offline use yet",
     "madeAt": "Copied on {{date}} at {{time}}. Updated every 5 minutes while Ardoise is open and online.",
-    "notYetHint": "It happens on its own once Ardoise is installed and online for a moment."
+    "notYetHint": "It happens on its own once Ardoise is installed and online for a moment.",
+    "notYetHintComputer": "This happens by itself while Ardoise stays open and connected for a while."
   },
   "outbox": {
     "kept": "Payment kept: {{amount}} for {{name}}",
@@ -623,7 +622,7 @@
   "health": {
     "installed": "Installed on the home screen",
     "notInstalled": "Opened in the browser",
-    "notInstalledHint": "In Safari: Share, then “Add to Home Screen”. Installed, Ardoise keeps payments more safely.",
+    "notInstalledHint": "In Safari: Share, then “Add to Home Screen”. Installed, Ardoise keeps payments safer.",
     "workerOn": "Offline reading on",
     "workerOff": "Offline reading not on yet",
     "workerOffHint": "Close Ardoise and open it again once online.",
@@ -676,6 +675,10 @@
     "protect": "Protect Ardoise's data",
     "protectRefused": "The browser said no.",
     "storageBrave": "Storage not protected by Brave",
-    "storageBraveHint": "Brave can't protect Ardoise's data at this address. Nothing to change: just send anything waiting as soon as you can."
+    "storageBraveHint": "Brave can't protect Ardoise's data at this address. Nothing to change: just send anything waiting as soon as you can.",
+    "notInstalledHintAndroid": "In the browser's menu: “Install app” or “Add to Home screen”. Installed, Ardoise keeps payments safer.",
+    "notInstalledComputer": "Opened on a computer",
+    "notInstalledComputerHint": "Nothing to do here: it's on the phone that Ardoise should be installed.",
+    "storageNotKeptComputerHint": "The browser may clear Ardoise's data if it runs out of space: send anything waiting as soon as you can."
   }
 }

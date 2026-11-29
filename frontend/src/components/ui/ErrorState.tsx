@@ -5,7 +5,7 @@ export function ErrorState({ message, onRetry }: { message?: string; onRetry?: (
   const { t } = useTranslation();
   return (
     <div className="flex flex-col items-center gap-3 py-10 text-center">
-      <p className="text-sm text-rose-600 dark:text-rose-400">{message ?? t("common.error")}</p>
+      <p className="text-sm font-bold text-bad">{message ?? t("common.error")}</p>
       {onRetry && (
         <button
           onClick={onRetry}

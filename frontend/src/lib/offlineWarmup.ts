@@ -95,9 +95,8 @@ async function run(now: Date): Promise<number> {
     () => api.getSchoolShare(),
     () => api.listLeaversWithDebt(),
     () => api.listPacks(),
-    // Bilan › Mois shows the school year's two calendar years; Bilan › Année opens on this one.
+    // The school year (decision 0022): Bilan › Mois's bars and the year Bilan › Année opens on.
     () => api.getAnnualReport(schoolYear),
-    () => api.getAnnualReport(schoolYear + 1),
     ...monthsSoFar(schoolYear, now).map(([y, m]) => () => api.getMonthlyReport(y, m)),
     ...studentIds.flatMap((id) => [
       () => api.getStudent(id),
