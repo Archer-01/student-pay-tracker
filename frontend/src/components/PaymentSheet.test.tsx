@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../test/render";
@@ -256,6 +256,42 @@ describe("taking a payment without a connection (decision 0017)", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     expect(await screen.findByText("Payment sent")).toBeInTheDocument();
+  });
+
+  it("doesn't try when the app comes back on screen while the phone says it has no network", async () => {
+    // Airplane mode in class: a try could only fail, and would make the entry tried, no longer
+    // the phone's to take back or change (decision 0020).
+    kept("a");
+    act(() => reportOffline());
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    onTestFinished(() => onLine.mockRestore());
+    renderSheet();
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await act(async () => {});
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+    expect(outboxEntries()[0]).toMatchObject({ attempted: false });
+    // Back in range: it goes.
+    onLine.mockRestore();
+    act(() => resetConnectivity());
+    expect(await screen.findByText("Payment sent")).toBeInTheDocument();
+  });
+
+  it("still tries when the app comes back on screen if reads succeed though the phone says no network", async () => {
+    // `onLine` can be wrong: a payment kept after a server hiccup mustn't wait for a relaunch.
+    kept("a");
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    onTestFinished(() => onLine.mockRestore());
+    act(() => reportOffline());
+    renderSheet();
+    act(() => resetConnectivity()); // a screen got a fresh answer
+    expect(await screen.findByText("Payment sent")).toBeInTheDocument();
+    kept("b");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(outboxEntries()).toEqual([]));
   });
 
   it("says when the server refused one, which stays on the phone to be checked", async () => {

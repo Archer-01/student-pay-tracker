@@ -202,8 +202,13 @@ function useOutboxSending(show: (toast: Omit<Toast, "id" | "leaving">) => void, 
   }, [live, flush]);
 
   useEffect(() => {
+    // Not while the phone says it has no network and reads have failed (airplane mode in class):
+    // the try could only fail, and a tried entry can no longer be taken back or changed on the
+    // phone (decision 0020). A read that just succeeded wins over `onLine`, which can be wrong.
     const onVisible = () => {
-      if (document.visibilityState === "visible") void flush();
+      if (document.visibilityState !== "visible") return;
+      if (navigator.onLine === false && connectivity().mode !== "live") return;
+      void flush();
     };
     const onOnline = () => void flush();
     document.addEventListener("visibilitychange", onVisible);

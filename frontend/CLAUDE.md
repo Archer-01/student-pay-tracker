@@ -199,7 +199,7 @@ done online; don't add another offline action without a decision record.
   safe to send again; other writes have no key and would be typed twice) counts as no network,
   so nothing hung holds up the payments behind it. An answer that can't even be noted (storage
   full: a refusal to mark, or an accepted one to remove) leaves the entry kept, skipped for the
-  rest of the session so it doesn't block the others. Tried on connectivity turning live, `visibilitychange`, `online`, and every
+  rest of the session so it doesn't block the others. Tried on connectivity turning live, `visibilitychange` (unless `navigator.onLine` is false and the app isn't live), `online`, and every
   minute while some wait (iOS has no Background Sync). An entry is `attempted` before its first
   sending: from then on it can't be taken back on the phone alone.
 - **Sent payments are kept 30 more days** (`ardoise.outbox.sent`, `markSent`), against a server
