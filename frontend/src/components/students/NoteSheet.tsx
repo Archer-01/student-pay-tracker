@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { updateStudent } from "../../api/endpoints";
 import { useMutation } from "../../lib/useMutation";
 import { fieldErrors, resolveErrorMessage } from "../../lib/errors";
-import { Button, Modal, TextAreaField } from "../ui";
+import { ActionBar, Button, Modal, TextAreaField } from "../ui";
 
 /** The server's limit on a note (backend `NOTE_MAX_LENGTH`), as in `EditStudentForm`. */
 const NOTE_MAX_LENGTH = 500;
@@ -60,14 +60,19 @@ export function NoteSheet({ studentId, name, note, onSaved, onClose }: Props) {
           rows={4}
         />
         {formError && <p className="text-sm font-bold text-bad">{formError}</p>}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" pending={update.status === "pending"} disabled={trimmed === (note ?? "").trim()}>
+        <ActionBar>
+          <Button
+            type="submit"
+            pending={update.status === "pending"}
+            disabled={trimmed === (note ?? "").trim()}
+            className="min-h-12 w-full"
+          >
             {t("common.save")}
           </Button>
-        </div>
+          <Button type="button" variant="ghost" onClick={onClose} className="w-full">
+            {t("common.cancel")}
+          </Button>
+        </ActionBar>
       </form>
     </Modal>
   );

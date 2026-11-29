@@ -9,7 +9,7 @@ import { useMutation } from "../lib/useMutation";
 import { fieldErrors, resolveErrorMessage } from "../lib/errors";
 import { formatMoney } from "../lib/money";
 import { CLASS_LEVELS } from "../lib/classes";
-import { AsyncView, Button, ConfirmBox, Modal, MoneyField, Select, TextField } from "../components/ui";
+import { ActionBar, AsyncView, Button, ConfirmBox, Modal, MoneyField, Select, TextField } from "../components/ui";
 import { ChevronLeftIcon, PlusIcon } from "../components/icons";
 
 /**
@@ -228,60 +228,69 @@ function PackForm({ pack, onDone, onCancel }: { pack: PackDetail | null; onDone:
           error={errors.price}
           placeholder="400"
         />
-        {/* A price change reaches the students already on the pack, unpaid months included. */}
-        {priceChanged && students > 0 && (
-          <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">{t("packs.affects", { count: students })}</p>
-        )}
         {formError && <p className="text-sm font-bold text-bad">{formError}</p>}
-
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="ghost" onClick={onCancel}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" pending={create.status === "pending" || update.status === "pending"}>
-            {t("common.save")}
-          </Button>
-        </div>
 
         {pack && (
           <div className="flex flex-col gap-2 border-t border-line pt-4">
             {/* Retiring keeps the pack for the students on it but stops offering it to new
-                ones; deleting is only for a pack nobody has. */}
+                ones; deleting is only for a pack nobody has. Both rare: in the body, under the
+                fields, away from « Enregistrer ». */}
             <Button
               type="button"
               variant="secondary"
-              disabled={pending}
+              disabled={pending || askingDelete}
               onClick={() => run(() => update.mutate(pack.id, { is_active: !pack.is_active }))}
             >
               {t(pack.is_active ? "packs.retire" : "packs.restore")}
             </Button>
             {pack.is_active && <p className="text-sm text-muted">{t("packs.retireHint")}</p>}
-            {/* Deleting can't be undone (retiring can, with « Remettre »): asked first, in the
-                sheet, never a browser pop-up. */}
-            {students === 0 &&
-              (askingDelete ? (
-                <ConfirmBox
-                  danger
-                  messages={[t("packs.deleteConfirm", { name: pack.name })]}
-                  confirmLabel={t("packs.deleteYes")}
-                  pending={remove.status === "pending"}
-                  // Refused, the question gives way to the reason, shown above.
-                  onConfirm={() => void run(() => remove.mutate(pack.id)).then(() => setAskingDelete(false))}
-                  onCancel={() => setAskingDelete(false)}
-                />
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={pending}
-                  onClick={() => setAskingDelete(true)}
-                  className="text-bad"
-                >
-                  {t("packs.delete")}
-                </Button>
-              ))}
+            {students === 0 && !askingDelete && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => setAskingDelete(true)}
+                className="w-full text-bad hover:bg-bad-soft"
+              >
+                {t("packs.delete")}
+              </Button>
+            )}
           </div>
         )}
+
+        <ActionBar>
+          {/* Deleting can't be undone (retiring can, with « Remettre »): asked first, in the bar,
+              never a browser pop-up. */}
+          {pack && askingDelete ? (
+            <ConfirmBox
+              danger
+              messages={[t("packs.deleteConfirm", { name: pack.name })]}
+              confirmLabel={t("packs.deleteYes")}
+              pending={remove.status === "pending"}
+              // Refused, the question gives way to the reason, shown above.
+              onConfirm={() => void run(() => remove.mutate(pack.id)).then(() => setAskingDelete(false))}
+              onCancel={() => setAskingDelete(false)}
+            />
+          ) : (
+            <>
+              {/* A price change reaches the students already on the pack, unpaid months included:
+                  said right above the button that saves it. */}
+              {priceChanged && students > 0 && (
+                <p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">{t("packs.affects", { count: students })}</p>
+              )}
+              <Button
+                type="submit"
+                pending={create.status === "pending" || update.status === "pending"}
+                className="min-h-12 w-full"
+              >
+                {t("common.save")}
+              </Button>
+              <Button type="button" variant="ghost" onClick={onCancel} className="w-full">
+                {t("common.cancel")}
+              </Button>
+            </>
+          )}
+        </ActionBar>
       </form>
     </Modal>
   );

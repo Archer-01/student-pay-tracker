@@ -327,12 +327,13 @@ function ResendList({
           </li>
         ))}
       </ul>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          {t("common.noGoBack")}
-        </Button>
-        <Button type="button" disabled={ticked.size === 0} onClick={() => onResend([...ticked])} className="min-h-12">
+      {/* The same order as every question (decision 0021): the answer that acts, then « Non, revenir ». */}
+      <div className="flex flex-col gap-2">
+        <Button type="button" disabled={ticked.size === 0} onClick={() => onResend([...ticked])} className="min-h-12 w-full">
           {t("health.resendYes", { count: ticked.size })}
+        </Button>
+        <Button type="button" variant="ghost" onClick={onCancel} className="w-full">
+          {t("common.noGoBack")}
         </Button>
       </div>
     </div>

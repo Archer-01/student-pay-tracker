@@ -8,7 +8,7 @@ import { formatMoney } from "../../lib/money";
 import { todayIso } from "../../lib/dates";
 import { AuthContext } from "../../lib/authContext";
 import { updateSent } from "../../lib/outbox";
-import { Button, DateField, MoneyField } from "../ui";
+import { ActionBar, Button, DateField, MoneyField } from "../ui";
 
 type Props = {
   studentId: number;
@@ -103,19 +103,19 @@ export function EditPaymentForm({ studentId, entry, monthlyPrice, onSuccess, onC
         error={errors.paid_date}
       />
       {formError && <p className="text-sm font-bold text-bad">{formError}</p>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          {t("common.cancel")}
-        </Button>
+      <ActionBar>
         <Button
           type="submit"
           pending={update.status === "pending"}
           disabled={!amountChanged && !dateChanged}
-          className="min-h-12 text-lg sm:min-w-40"
+          className="min-h-12 w-full text-lg"
         >
           {t("common.save")}
         </Button>
-      </div>
+        <Button type="button" variant="ghost" onClick={onCancel} className="w-full">
+          {t("common.cancel")}
+        </Button>
+      </ActionBar>
     </form>
   );
 }

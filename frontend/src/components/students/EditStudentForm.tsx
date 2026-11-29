@@ -10,7 +10,7 @@ import { formatDate } from "../../lib/dates";
 import { classLabel } from "../../lib/classes";
 import { NameFields } from "./NameFields";
 import { PricingFields } from "./PricingFields";
-import { Button, ConfirmBox, DateField, Select, TextAreaField, TextField } from "../ui";
+import { ActionBar, Button, ConfirmBox, DateField, Select, TextAreaField, TextField } from "../ui";
 
 /** The server's refusals of a join date correction (decision 0015). Some lock the date for good;
  *  the others only rule out the date chosen, so another can still be tried. */
@@ -228,23 +228,26 @@ export function EditStudentForm({ studentId, initial, onSuccess, onCancel }: Pro
         maxLength={NOTE_MAX_LENGTH}
       />
       {formError && <p className="text-sm font-bold text-bad">{formError}</p>}
-      {asking ? (
-        <ConfirmBox
-          messages={asking}
-          pending={update.status === "pending"}
-          onConfirm={() => void save()}
-          onCancel={() => setAsking(null)}
-        />
-      ) : (
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onCancel}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" pending={update.status === "pending"}>
-            {t("common.save")}
-          </Button>
-        </div>
-      )}
+      {/* The question takes the button's place in the bar, where the thumb tapped (decision 0021). */}
+      <ActionBar>
+        {asking ? (
+          <ConfirmBox
+            messages={asking}
+            pending={update.status === "pending"}
+            onConfirm={() => void save()}
+            onCancel={() => setAsking(null)}
+          />
+        ) : (
+          <>
+            <Button type="submit" pending={update.status === "pending"} className="min-h-12 w-full">
+              {t("common.save")}
+            </Button>
+            <Button type="button" variant="ghost" onClick={onCancel} className="w-full">
+              {t("common.cancel")}
+            </Button>
+          </>
+        )}
+      </ActionBar>
     </form>
   );
 }

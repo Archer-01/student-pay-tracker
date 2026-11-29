@@ -83,6 +83,11 @@ with smaller text than on the phone.
   4. the computer layout (D4), with Bilan's header, text size, add buttons, group names, theme
      colours, offline greying, Réglages › Hors ligne, targets, and Bilan › Année on the school
      year (0022).
+- **Bilan › École is frozen** (settled with the developer, 2026-11-29): the school share and its
+  handovers will be reworked on their own, with the teacher's percentage (#2), so later slices
+  leave the École tab as it is (its headers, rows, layout). Slice 1's sheet bar applies there
+  too, and bugs are still fixed: slice 1 fixed « Annuler » in « Tout marquer comme remis », which
+  had no `type` inside its form and so recorded every outstanding month as handed over.
 - `frontend/CLAUDE.md` (Dialogs, Mobile first, Look and feel) and `frontend/docs/screens.md`
   change with each slice; Accueil's order in screens.md is rewritten in slice 3.
 - The « Noter pour plus tard » rows (0020) move into the new menu in slice 2, with the offline

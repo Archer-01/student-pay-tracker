@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -19,6 +19,11 @@ const FOCUSABLE =
  * - Tab and Shift+Tab wrap inside it rather than walking onto the page underneath;
  * - closing returns focus to whatever opened it, so the user keeps their place;
  * - the page behind is locked from scrolling while it is open.
+ *
+ * It fills the part of the screen that is actually visible (`visualViewport`), not the layout
+ * viewport: with the on-screen keyboard up, a sheet sized in `vh` ran behind the keyboard, and so
+ * did its main button (decision 0021). The sheet scrolls inside itself; on a computer it is
+ * centred and never taller than the window.
  */
 export function Modal({
   title,
@@ -33,6 +38,7 @@ export function Modal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const visible = useVisibleViewport();
 
   // Escape closes. Kept in its own effect so it re-binds if `onClose` changes identity.
   useEffect(() => {
@@ -89,7 +95,8 @@ export function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center overflow-y-auto bg-black/45 sm:items-start sm:p-4 sm:pt-20"
+      className="fixed inset-x-0 top-0 z-50 flex h-full animate-fade-in items-end justify-center bg-black/45 sm:items-center sm:p-4"
+      style={visible}
       onClick={onClose}
       role="presentation"
     >
@@ -101,7 +108,7 @@ export function Modal({
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={trapTab}
-        className="max-h-[92vh] w-full animate-sheet-up overflow-y-auto rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-2xl focus:outline-none sm:max-w-md sm:animate-dialog-in sm:rounded-3xl sm:pb-0"
+        className="max-h-[92%] w-full animate-sheet-up scroll-pb-40 overflow-y-auto overscroll-contain rounded-t-3xl bg-surface shadow-2xl focus:outline-none sm:max-h-full sm:max-w-md sm:animate-dialog-in sm:rounded-3xl"
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-surface px-5 pb-2 pt-5">
           <h2 id={titleId} className="font-display text-xl font-extrabold tracking-tight text-ink">
@@ -116,11 +123,42 @@ export function Modal({
             ✕
           </button>
         </div>
-        <div ref={bodyRef} className="px-5 pb-6 pt-2">
+        <div ref={bodyRef} className="px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2">
           {children}
         </div>
       </div>
     </div>,
     document.body,
   );
+}
+
+/**
+ * The visible part of the screen, as a position for a fixed overlay: the keyboard on a phone or
+ * a tablet shrinks it, and on iOS it can also be scrolled down within the page. Without
+ * `visualViewport` (old browsers, tests) the overlay simply fills the window.
+ */
+function useVisibleViewport(): CSSProperties | undefined {
+  const [style, setStyle] = useState<CSSProperties | undefined>(undefined);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      setStyle({ height: vv.height, top: vv.offsetTop });
+      // The keyboard just opened or closed: the field being typed in may now sit under the
+      // sheet's bar. Brought back to the middle of what is visible (the sheet's `scroll-pb`
+      // keeps it clear of the bar when the browser scrolls to it itself).
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && focused.closest('[role="dialog"]')) {
+        requestAnimationFrame(() => focused.scrollIntoView?.({ block: "center" }));
+      }
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, []);
+  return style;
 }

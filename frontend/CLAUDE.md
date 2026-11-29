@@ -117,7 +117,8 @@ Unprefixed styles are the phone layout; `sm:` and up add what a wider screen can
 - **Dialogs are bottom sheets on a phone** and centred panels from `sm` (`Modal`).
 - **Arrows, not dropdowns**, for stepping through months and years (`Stepper`).
 - Anything with a fixed pixel width needs a `hidden sm:…` escape, or it pushes content off a
-  375px screen. Something fixed to the bottom sits above the tab bar, safe-area inset included.
+  375px screen. Something fixed to the bottom sits above the tab bar, safe-area inset included
+  (the tab bar is `4rem + 1px + env(safe-area-inset-bottom)`; `ActionBar page` sits there).
 
 ## Installed as an app
 
@@ -304,6 +305,21 @@ installed app. Focus moves to the first field
 (not the × button), with the caret at the end of a textarea already filled in (a note, a task to
 complete), Tab wraps inside the panel, closing returns focus to the opener, and the page behind
 can't scroll.
+
+**The bottom of every sheet and long form is an `ActionBar`** (decision 0021), pinned to the
+bottom of what scrolls: the sheet's bottom edge, or above the tab bar on a page (`page`, outside
+any `Card`, whose `overflow-hidden` stops it pinning). It holds the main button, full width, with
+« Annuler » as text under it, or a `ConfirmBox` in its place when a save needs a question; never
+more. On a page the band has no « Annuler » (the page's « ‹ » goes back, and the band stays short
+enough not to hide the field a question is about). Its margins are `!important`: a form spaced
+with `space-y-*` would otherwise override them. The sheet keeps `scroll-pb` room for the bar, and
+the field being typed in is brought back into view when the keyboard opens. A line about the main button (the offline « gardé sur le téléphone », a price change
+reaching students) goes inside the bar, above it. Deletes, « Retirer » and other rare actions stay
+in the body and ask through the bar. A sheet with nothing to do (the « ⋯ » menu, a month in view)
+has no bar. Questions are answered « Oui, <verbe> » / « Non, revenir », the acting answer first,
+full width; `ConfirmBox` scrolls itself into view clear of the tab bar. `Modal` fills the visible
+viewport (`visualViewport`), so the keyboard never covers the bar, scrolls inside itself, and is
+centred on a computer, never taller than the window.
 
 ## Tests
 

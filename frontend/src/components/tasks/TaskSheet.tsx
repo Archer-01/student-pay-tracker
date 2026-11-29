@@ -11,7 +11,7 @@ import { PaymentSheetContext } from "../../lib/paymentSheetContext";
 import { useMutation } from "../../lib/useMutation";
 import { resolveErrorMessage } from "../../lib/errors";
 import { matchesName } from "../../lib/search";
-import { Button, ConfirmBox, Modal, TextAreaField } from "../ui";
+import { ActionBar, Button, ConfirmBox, Modal, TextAreaField } from "../ui";
 import { PlusIcon } from "../icons";
 
 /** The server's limit on a task's text (backend `TASK_TEXT_MAX`). */
@@ -222,33 +222,41 @@ export function TaskSheet({ task, presetStudents = [], presetText = "", onDone, 
           )}
         </fieldset>
 
-        {readOnly && (!task || task.keptKey) && <p className="text-sm text-muted">{t("tasks.formOffline")}</p>}
-
-        {askingDelete ? (
-          <ConfirmBox
-            danger
-            messages={[t("tasks.deleteConfirm")]}
-            confirmLabel={t("tasks.deleteYes")}
-            pending={remove.status === "pending"}
-            onConfirm={() => void confirmDelete()}
-            onCancel={() => setAskingDelete(false)}
-          />
-        ) : (
-          <div className="flex flex-col gap-2">
-            <Button type="submit" pending={save.status === "pending"} className="min-h-12">
-              {t(task ? "common.save" : "tasks.add")}
-            </Button>
-            {task && (
-              <button
-                type="button"
-                onClick={() => setAskingDelete(true)}
-                className="min-h-11 rounded-xl px-4 font-bold text-bad hover:bg-bad-soft"
-              >
-                {t("tasks.delete")}
-              </button>
-            )}
-          </div>
+        {/* Rare and destructive: in the body, under what it deletes; it asks through the bar. */}
+        {task && !askingDelete && (
+          <button
+            type="button"
+            onClick={() => setAskingDelete(true)}
+            className="min-h-11 w-full rounded-xl px-4 font-bold text-bad hover:bg-bad-soft"
+          >
+            {t("tasks.delete")}
+          </button>
         )}
+
+        <ActionBar>
+          {askingDelete ? (
+            <ConfirmBox
+              danger
+              messages={[t("tasks.deleteConfirm")]}
+              confirmLabel={t("tasks.deleteYes")}
+              pending={remove.status === "pending"}
+              onConfirm={() => void confirmDelete()}
+              onCancel={() => setAskingDelete(false)}
+            />
+          ) : (
+            <>
+              {readOnly && (!task || task.keptKey) && (
+                <p className="rounded-xl bg-brand-soft p-3 text-sm text-ink">{t("tasks.formOffline")}</p>
+              )}
+              <Button type="submit" pending={save.status === "pending"} className="min-h-12 w-full">
+                {t(task ? "common.save" : "tasks.add")}
+              </Button>
+              <Button type="button" variant="ghost" onClick={onClose} className="w-full">
+                {t("common.cancel")}
+              </Button>
+            </>
+          )}
+        </ActionBar>
       </form>
     </Modal>
   );

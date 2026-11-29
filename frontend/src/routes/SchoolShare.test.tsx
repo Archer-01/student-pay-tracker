@@ -59,6 +59,28 @@ describe("Bilan › École", () => {
     expect(markAll).toHaveBeenCalledWith(todayIso(), "452.50");
   });
 
+  it("marks nothing when « Annuler » closes the catch-up sheet", async () => {
+    // Regression: « Annuler » had no type inside the form, so it submitted it and recorded every
+    // outstanding month as handed over today.
+    const markAll = vi.spyOn(endpoints, "handOverAllShare").mockResolvedValue(share as never);
+    renderWithProviders(<SchoolShare />);
+    const due = await screen.findByRole("region", { name: /to hand over/i });
+    await userEvent.click(within(due).getByRole("button", { name: "Mark all as handed over" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(markAll).not.toHaveBeenCalled();
+  });
+
+  it("marks nothing when « Annuler » closes a month's sheet", async () => {
+    const mark = vi.spyOn(endpoints, "markShareHandedOver").mockResolvedValue({} as never);
+    renderWithProviders(<SchoolShare />);
+    const due = await screen.findByRole("region", { name: /to hand over/i });
+    await userEvent.click(within(due).getByRole("button", { name: "Mark as handed over" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mark).not.toHaveBeenCalled();
+  });
+
   it("shows the new total when it changed meanwhile, and marks only once it is confirmed", async () => {
     const markAll = vi
       .spyOn(endpoints, "handOverAllShare")
@@ -113,9 +135,12 @@ describe("Bilan › École", () => {
     await userEvent.click(await screen.findByRole("button", { name: /august 2026/i }));
     await userEvent.click(screen.getByRole("button", { name: /mark as not handed over/i }));
     expect(unmark).not.toHaveBeenCalled();
-    // The confirm button, in the red box, says the same as the link that opened it.
-    const confirm = within(screen.getByRole("dialog")).getAllByRole("button", { name: /mark as not handed over/i });
-    await userEvent.click(confirm[confirm.length - 1]!);
+    // Asked in the sheet's bar: « Oui, … » / « Non, revenir », like every question (decision 0021).
+    const sheet = within(screen.getByRole("dialog"));
+    await userEvent.click(sheet.getByRole("button", { name: "No, go back" }));
+    expect(unmark).not.toHaveBeenCalled();
+    await userEvent.click(sheet.getByRole("button", { name: /mark as not handed over/i }));
+    await userEvent.click(sheet.getByRole("button", { name: "Yes, mark as not handed over" }));
     expect(unmark).toHaveBeenCalledWith(2026, 8);
   });
 

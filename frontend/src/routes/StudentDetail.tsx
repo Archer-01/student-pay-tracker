@@ -24,7 +24,7 @@ import { EditStudentForm } from "../components/students/EditStudentForm";
 import { AttendanceForm } from "../components/students/AttendanceForm";
 import { EditPaymentForm } from "../components/students/EditPaymentForm";
 import { NoteSheet } from "../components/students/NoteSheet";
-import { AsyncView, Button, Modal } from "../components/ui";
+import { ActionBar, AsyncView, Button, ConfirmBox, Modal } from "../components/ui";
 import { Avatar, PunctualityPill } from "../components/people";
 import {
   CalendarIcon,
@@ -321,7 +321,7 @@ function StatusCard({
         {keptOwed > 0 && <p className="font-bold text-ink">{t("outbox.statusKept", { count: keptOwed })}</p>}
         {next && (
           <Button onClick={() => onPay(next)} className="min-h-12 text-lg sm:self-start">
-            {t("student.payMonth", { month: formatMonthTitle(next) })}
+            {t("student.payMonth", { month: formatMonthInSentence(next) })}
           </Button>
         )}
       </Panel>
@@ -672,42 +672,53 @@ function TileDetails({
                 : t("outbox.tileKept", { amount: formatMoney(waiting.amount), date: formatDate(waiting.paidDate) })}
             </p>
           )}
-          {payable && (
-            <Button onClick={onPay} className="min-h-12 text-lg">
-              {t("student.payMonth", { month })}
-            </Button>
-          )}
-          {paid && !readOnly && !waiting && showing === "view" && (
+          {paid && !readOnly && !waiting && showing !== "edit" && (
             <div className="flex flex-col gap-1">
-              <Button variant="secondary" onClick={() => setMode("edit")}>
+              <Button variant="secondary" onClick={() => setMode("edit")} disabled={showing === "delete"}>
                 {t("tile.editPayment")}
               </Button>
-              {/* Red words, no fill: destructive, but a step away from actually deleting. */}
-              <button
-                type="button"
-                onClick={() => setMode("delete")}
-                className="min-h-11 rounded-xl px-4 font-bold text-bad transition hover:bg-bad-soft active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              >
-                {t("tile.deletePayment")}
-              </button>
+              {/* Red words, no fill: destructive, but a step away from actually deleting, which
+                  is asked in the bar below. */}
+              {showing === "view" && (
+                <button
+                  type="button"
+                  onClick={() => setMode("delete")}
+                  className="min-h-11 rounded-xl px-4 font-bold text-bad transition hover:bg-bad-soft active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  {t("tile.deletePayment")}
+                </button>
+              )}
             </div>
           )}
-          {paid && showing === "delete" && (
-            <div className="flex flex-col gap-3 rounded-2xl bg-bad-soft p-4">
-              <p className="font-bold text-bad">
-                {t("tile.deleteConfirm", { month, amount: formatMoney(paid.amount) })}
-              </p>
-              <p className="text-sm text-ink">{t("tile.deleteMoveHint")}</p>
-              {deleteError && <p className="text-sm font-bold text-bad">{deleteError}</p>}
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button variant="ghost" onClick={() => setMode("view")}>
-                  {t("common.cancel")}
-                </Button>
-                <Button variant="danger" pending={remove.status === "pending"} onClick={() => void confirmDelete()}>
-                  {t("tile.deleteConfirmButton")}
-                </Button>
-              </div>
-            </div>
+          {deleteError && <p className="text-sm font-bold text-bad">{deleteError}</p>}
+          {/* The month's one action, or the question before deleting its payment, in the bar
+              (decision 0021). A month with nothing to do has no bar. */}
+          {(payable || (paid && showing === "delete")) && (
+            <ActionBar>
+              {paid && showing === "delete" ? (
+                <ConfirmBox
+                  danger
+                  messages={[t("tile.deleteConfirm", { month: formatMonthInSentence(tile.month), amount: formatMoney(paid.amount) })]}
+                  detail={t("tile.deleteMoveHint")}
+                  confirmLabel={t("tile.deleteConfirmButton")}
+                  pending={remove.status === "pending"}
+                  onConfirm={() => void confirmDelete()}
+                  onCancel={() => {
+                    setDeleteError(null);
+                    setMode("view");
+                  }}
+                />
+              ) : (
+                <>
+                  <Button onClick={onPay} className="min-h-12 w-full text-lg">
+                    {t("student.payMonth", { month: formatMonthInSentence(tile.month) })}
+                  </Button>
+                  <Button variant="ghost" onClick={onClose} className="w-full">
+                    {t("common.cancel")}
+                  </Button>
+                </>
+              )}
+            </ActionBar>
           )}
         </div>
       )}

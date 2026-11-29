@@ -98,7 +98,7 @@ describe("StudentDetail status", () => {
     vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
     renderPage();
     expect(await screen.findByText(/1 month unpaid · 200 DH/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Record November 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Record November\s2026$/ })).toBeInTheDocument();
     // The year as tiles: September paid, October paid late, November owed.
     expect(screen.getByRole("button", { name: /September 2026 · paid$/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /October 2026 · paid late/ })).toBeInTheDocument();
@@ -313,7 +313,7 @@ describe("StudentDetail correcting a payment", () => {
       { route: "/students/5" },
     );
     expect(await screen.findByText(/including 1 month kept on the phone/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^record november 2026$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^record november\s2026$/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^record october 2026$/i })).toBeNull();
     // October's tile says it is on its way, not owed; November stays owed.
     expect(screen.getByRole("button", { name: "October 2026 · paid, waiting to be sent" })).toHaveTextContent("waiting");
@@ -385,7 +385,7 @@ describe("StudentDetail correcting a payment", () => {
     await userEvent.click(screen.getByRole("button", { name: /delete this payment/i }));
     expect(screen.getByText(/the month will be owed again/i)).toBeInTheDocument();
     expect(remove).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
     expect(remove).toHaveBeenCalledWith(5, 1);
     expect(await screen.findByText(/payment deleted: october 2026/i)).toBeInTheDocument();
   });
@@ -413,7 +413,7 @@ describe("StudentDetail correcting a payment", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: /^October 2026 · paid late/ }));
     await userEvent.click(screen.getByRole("button", { name: /delete this payment/i }));
-    await userEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
     await screen.findByText(/payment deleted: october 2026/i);
     expect(sentOf(7)).toEqual([]);
   });

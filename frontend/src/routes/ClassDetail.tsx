@@ -16,7 +16,7 @@ import { useMutation } from "../lib/useMutation";
 import { resolveErrorMessage } from "../lib/errors";
 import { classLabel } from "../lib/classes";
 import { slugify } from "../lib/slug";
-import { AsyncView, Button, ConfirmBox, Modal, Select, TextField } from "../components/ui";
+import { ActionBar, AsyncView, Button, ConfirmBox, Modal, Select, TextField } from "../components/ui";
 import { OwedPill } from "../components/people";
 import { StudentRow, StudentRows } from "../components/StudentRow";
 import { ChevronLeftIcon, PlusIcon } from "../components/icons";
@@ -278,9 +278,14 @@ function RenameClassModal({
           error={error ?? undefined}
           required
         />
-        <Button type="submit" pending={rename.status === "pending"} className="w-full">
-          {t("classes.rename")}
-        </Button>
+        <ActionBar>
+          <Button type="submit" pending={rename.status === "pending"} className="min-h-12 w-full">
+            {t("classes.rename")}
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose} className="w-full">
+            {t("common.cancel")}
+          </Button>
+        </ActionBar>
       </form>
     </Modal>
   );
@@ -404,14 +409,19 @@ function MoveStudentsModal({
                 </ul>
               </fieldset>
               {error && <p className="text-sm font-bold text-bad">{error}</p>}
-              <Button
-                type="submit"
-                pending={move.status === "pending"}
-                disabled={picked.size === 0 || !chosen(choices)}
-                className="min-h-12"
-              >
-                {picked.size === 0 ? t("classes.moveNothing") : t("classes.moveSubmit", { count: picked.size })}
-              </Button>
+              <ActionBar>
+                <Button
+                  type="submit"
+                  pending={move.status === "pending"}
+                  disabled={picked.size === 0 || !chosen(choices)}
+                  className="min-h-12 w-full"
+                >
+                  {picked.size === 0 ? t("classes.moveNothing") : t("classes.moveSubmit", { count: picked.size })}
+                </Button>
+                <Button type="button" variant="ghost" onClick={onClose} className="w-full">
+                  {t("common.cancel")}
+                </Button>
+              </ActionBar>
             </form>
           );
         }}

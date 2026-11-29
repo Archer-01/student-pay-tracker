@@ -12,7 +12,7 @@ import { formatMoney, formatPercent } from "../lib/money";
 import { formatDate, formatDayMonth, formatMonthTitle, todayIso } from "../lib/dates";
 import { ReportTabs } from "../components/ReportTabs";
 import { Chip } from "../components/students/Chip";
-import { AsyncView, Button, DateField, Modal } from "../components/ui";
+import { ActionBar, AsyncView, Button, ConfirmBox, DateField, Modal } from "../components/ui";
 import { ChevronRightIcon } from "../components/icons";
 
 const ym = (m: ShareMonth) => `${m.year}-${String(m.month).padStart(2, "0")}`;
@@ -223,40 +223,49 @@ function MonthSheet({
           <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
             <HandedOnField date={date} />
             {error && <p className="text-sm font-bold text-bad">{error}</p>}
-            <Button type="submit" pending={mark.status === "pending"} className="min-h-12 text-lg">
-              {t("schoolShare.mark")}
-            </Button>
+            <ActionBar>
+              <Button type="submit" pending={mark.status === "pending"} className="min-h-12 w-full text-lg">
+                {t("schoolShare.mark")}
+              </Button>
+              <Button type="button" variant="ghost" onClick={onClose} className="w-full">
+                {t("common.cancel")}
+              </Button>
+            </ActionBar>
           </form>
         )}
 
-        {mode === "view" && !readOnly && (
+        {(mode === "view" || mode === "undo") && !readOnly && (
           <div className="flex flex-col gap-1">
             <Button variant="secondary" onClick={() => setMode("mark")}>
               {t("schoolShare.changeDate")}
             </Button>
-            <button
-              type="button"
-              onClick={() => setMode("undo")}
-              className="min-h-11 rounded-xl px-4 font-bold text-bad transition hover:bg-bad-soft active:scale-[0.97]"
-            >
-              {t("schoolShare.undo")}
-            </button>
+            {mode === "view" && (
+              <button
+                type="button"
+                onClick={() => setMode("undo")}
+                className="min-h-11 rounded-xl px-4 font-bold text-bad transition hover:bg-bad-soft active:scale-[0.97]"
+              >
+                {t("schoolShare.undo")}
+              </button>
+            )}
           </div>
         )}
 
+        {/* Undoing a handover is asked in the bar, where « Marquer comme non remis » was tapped. */}
         {mode === "undo" && (
-          <div className="flex flex-col gap-3 rounded-2xl bg-bad-soft p-4">
-            <p className="font-bold text-bad">{t("schoolShare.undoConfirm", { month: title })}</p>
+          <>
             {error && <p className="text-sm font-bold text-bad">{error}</p>}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button variant="ghost" onClick={() => setMode("view")}>
-                {t("common.cancel")}
-              </Button>
-              <Button variant="danger" pending={unmark.status === "pending"} onClick={() => void undo()}>
-                {t("schoolShare.undoButton")}
-              </Button>
-            </div>
-          </div>
+            <ActionBar>
+              <ConfirmBox
+                danger
+                messages={[t("schoolShare.undoConfirm", { month: title })]}
+                confirmLabel={t("schoolShare.undoButton")}
+                pending={unmark.status === "pending"}
+                onConfirm={() => void undo()}
+                onCancel={() => setMode("view")}
+              />
+            </ActionBar>
+          </>
         )}
       </div>
     </Modal>
@@ -307,14 +316,15 @@ function CatchUpSheet({
         <p>{t("schoolShare.markAllText", counted)}</p>
         <HandedOnField date={date} />
         {error && <p className="text-sm font-bold text-bad">{error}</p>}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" pending={markAll.status === "pending"} disabled={readOnly} className="min-h-12">
+        <ActionBar>
+          <Button type="submit" pending={markAll.status === "pending"} disabled={readOnly} className="min-h-12 w-full">
             {t("schoolShare.markAllButton", counted)}
           </Button>
-        </div>
+          {/* type="button": a plain button in a form submits it. */}
+          <Button type="button" variant="ghost" onClick={onClose} className="w-full">
+            {t("common.cancel")}
+          </Button>
+        </ActionBar>
       </form>
     </Modal>
   );

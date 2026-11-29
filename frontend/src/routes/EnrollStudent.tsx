@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { createStudent, findSimilarLeavers, listClasses } from "../api/endpoints";
+import {
+  createStudent,
+  findSimilarLeavers,
+  listClasses,
+} from "../api/endpoints";
 import { useApi } from "../lib/useApi";
 import { useDebounced } from "../lib/useDebounced";
 import { useMutation } from "../lib/useMutation";
@@ -10,7 +14,15 @@ import { classLabel } from "../lib/classes";
 import { formatMoney, isZeroAmount } from "../lib/money";
 import { NameFields } from "../components/students/NameFields";
 import { PricingFields } from "../components/students/PricingFields";
-import { Button, Card, ConfirmBox, DateField, Select, TextField } from "../components/ui";
+import {
+  ActionBar,
+  Button,
+  Card,
+  ConfirmBox,
+  DateField,
+  Select,
+  TextField,
+} from "../components/ui";
 import { ChevronLeftIcon } from "../components/icons";
 
 export function EnrollStudent() {
@@ -62,8 +74,12 @@ export function EnrollStudent() {
 
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
-    if (!firstName.trim()) next.first_name = t("enroll.validation.firstNameRequired");
-    if (customPrice.trim() !== "" && (Number.isNaN(Number(customPrice)) || Number(customPrice) < 0)) {
+    if (!firstName.trim())
+      next.first_name = t("enroll.validation.firstNameRequired");
+    if (
+      customPrice.trim() !== "" &&
+      (Number.isNaN(Number(customPrice)) || Number(customPrice) < 0)
+    ) {
       next.custom_price = t("enroll.validation.priceInvalid");
     }
     return next;
@@ -110,84 +126,104 @@ export function EnrollStudent() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/students" className="-ml-1 flex min-h-11 items-center gap-1 self-start font-bold text-brand">
+      <Link
+        to="/students"
+        className="-ml-1 flex min-h-11 items-center gap-1 self-start font-bold text-brand"
+      >
         <ChevronLeftIcon className="h-5 w-5" />
         {t("nav.students")}
       </Link>
-      <h1 className="font-display text-3xl font-extrabold tracking-tight">{t("pages.enroll")}</h1>
-      <Card className="max-w-lg">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <NameFields
-            firstName={firstName}
-            onFirstName={setFirstName}
-            lastName={lastName}
-            onLastName={setLastName}
-            errors={errors}
-          />
-          <DateField
-            id="enroll-join-date"
-            label={t("enroll.fields.joinDate")}
-            value={joinDate}
-            onChange={setJoinDate}
-            hint={t("enroll.joinDateHint")}
-            error={errors.join_date}
-            required
-          />
-          <TextField
-            id="enroll-phone"
-            label={t("enroll.fields.phone")}
-            value={phone}
-            onChange={setPhone}
-            error={errors.phone}
-          />
-          <Select
-            id="enroll-class"
-            label={t("enroll.fields.class")}
-            value={classId}
-            onChange={setClassId}
-            error={errors.class_id}
-            options={[
-              { value: "", label: t("classes.none") },
-              ...(classes.data ?? []).map((c) => ({
-                value: String(c.id),
-                label: classLabel(c),
-              })),
-            ]}
-          />
-          <label className="flex items-center gap-2 text-sm text-ink">
-            <input
-              type="checkbox"
-              checked={isRepeating}
-              onChange={(e) => setIsRepeating(e.target.checked)}
+      <h1 className="font-display text-3xl font-extrabold tracking-tight">
+        {t("pages.enroll")}
+      </h1>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Card className="max-w-lg">
+          <div className="space-y-4">
+            <NameFields
+              firstName={firstName}
+              onFirstName={setFirstName}
+              lastName={lastName}
+              onLastName={setLastName}
+              errors={errors}
             />
-            {t("student.repeating")}
-          </label>
-          <PricingFields
-            packId={packId}
-            onPackId={setPackId}
-            customPrice={customPrice}
-            onCustomPrice={setCustomPrice}
-            priceNote={priceNote}
-            onPriceNote={setPriceNote}
-            classLevel={(classes.data ?? []).find((c) => String(c.id) === classId)?.level}
-            pickFromClass
-            errors={errors}
-          />
+            <DateField
+              id="enroll-join-date"
+              label={t("enroll.fields.joinDate")}
+              value={joinDate}
+              onChange={setJoinDate}
+              hint={t("enroll.joinDateHint")}
+              error={errors.join_date}
+              required
+            />
+            <TextField
+              id="enroll-phone"
+              label={t("enroll.fields.phone")}
+              value={phone}
+              onChange={setPhone}
+              error={errors.phone}
+            />
+            <Select
+              id="enroll-class"
+              label={t("enroll.fields.class")}
+              value={classId}
+              onChange={setClassId}
+              error={errors.class_id}
+              options={[
+                { value: "", label: t("classes.none") },
+                ...(classes.data ?? []).map((c) => ({
+                  value: String(c.id),
+                  label: classLabel(c),
+                })),
+              ]}
+            />
+            <label className="flex items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                checked={isRepeating}
+                onChange={(e) => setIsRepeating(e.target.checked)}
+              />
+              {t("student.repeating")}
+            </label>
+            <PricingFields
+              packId={packId}
+              onPackId={setPackId}
+              customPrice={customPrice}
+              onCustomPrice={setCustomPrice}
+              priceNote={priceNote}
+              onPriceNote={setPriceNote}
+              classLevel={
+                (classes.data ?? []).find((c) => String(c.id) === classId)
+                  ?.level
+              }
+              pickFromClass
+              errors={errors}
+            />
 
-          {(similar.data ?? []).map((match) => (
-            <p
-              key={match.student.id}
-              className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-            >
-              {t("debts.duplicateWarning", { amount: formatMoney(match.amount_owed) })}{" "}
-              <Link to={`/students/${match.student.id}`} className="underline">
-                {match.student.full_name}
-              </Link>
-            </p>
-          ))}
+            {(similar.data ?? []).map((match) => (
+              <p
+                key={match.student.id}
+                className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+              >
+                {t("debts.duplicateWarning", {
+                  amount: formatMoney(match.amount_owed),
+                })}{" "}
+                <Link
+                  to={`/students/${match.student.id}`}
+                  className="underline"
+                >
+                  {match.student.full_name}
+                </Link>
+              </p>
+            ))}
 
-          {formError && <p className="text-sm font-bold text-bad">{formError}</p>}
-
+            {formError && (
+              <p className="text-sm font-bold text-bad">{formError}</p>
+            )}
+          </div>
+        </Card>
+        {/* Pinned above the tab bar, so the button, and the question that takes its place (a price
+          of 0), are in view wherever the form is scrolled (decision 0021). */}
+        <ActionBar page>
           {asking ? (
             <ConfirmBox
               messages={[t("student.freeConfirm")]}
@@ -197,12 +233,16 @@ export function EnrollStudent() {
               onCancel={() => setAsking(false)}
             />
           ) : (
-            <Button type="submit" pending={create.status === "pending"} className="w-full">
+            <Button
+              type="submit"
+              pending={create.status === "pending"}
+              className="min-h-12 w-full"
+            >
               {t("enroll.submit")}
             </Button>
           )}
-        </form>
-      </Card>
+        </ActionBar>
+      </form>
     </div>
   );
 }

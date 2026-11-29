@@ -153,6 +153,15 @@ describe("Tasks", () => {
     expect(screen.getByRole("checkbox", { name: "Mark as done: Vérifier avec le propriétaire" })).not.toBeChecked();
   });
 
+  it("closes the sheet with « Annuler », saving nothing", async () => {
+    renderWithProviders(<Tasks />);
+    await userEvent.click(await screen.findByRole("button", { name: "New task" }));
+    await userEvent.type(dialog().getByLabelText("What needs doing"), "Rappeler Karim");
+    await userEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(endpoints.createTask).not.toHaveBeenCalled();
+  });
+
   it("edits a task, and deletes one only once confirmed", async () => {
     renderWithProviders(<Tasks />);
     await userEvent.click(await screen.findByRole("button", { name: /Vérifier avec le propriétaire/ }));

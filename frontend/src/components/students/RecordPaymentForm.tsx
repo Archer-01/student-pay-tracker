@@ -22,7 +22,7 @@ import {
 } from "../../lib/outbox";
 import { later } from "../../lib/outboxSender";
 import { ApiError } from "../../api/client";
-import { AsyncView, Button, DateField, MoneyField } from "../ui";
+import { ActionBar, AsyncView, Button, DateField, MoneyField } from "../ui";
 import { Avatar } from "../people";
 import { Chip } from "./Chip";
 
@@ -323,19 +323,20 @@ function PaymentFields({
       </fieldset>
 
       {formError && <p className="text-sm font-bold text-bad">{formError}</p>}
-      {/* Said before the button, not only after: this one won't reach the server yet. */}
-      {offline && <p className="rounded-xl bg-brand-soft p-3 text-sm text-ink">{t("outbox.formOffline")}</p>}
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          {t("common.cancel")}
-        </Button>
-        <Button type="submit" pending={create.status === "pending"} className="min-h-12 text-lg sm:min-w-48">
+      <ActionBar>
+        {/* Said before the button, not only after: this one won't reach the server yet. In the
+            bar, so it is read right above the button it is about. */}
+        {offline && <p className="rounded-xl bg-brand-soft p-3 text-sm text-ink">{t("outbox.formOffline")}</p>}
+        <Button type="submit" pending={create.status === "pending"} className="min-h-12 w-full text-lg">
           {normalized && !Number.isNaN(Number(normalized)) && Number(normalized) > 0
             ? t("pay.submit", { amount: formatMoney(normalized) })
             : t("pay.submitEmpty")}
         </Button>
-      </div>
+        <Button type="button" variant="ghost" onClick={onCancel} className="w-full">
+          {t("common.cancel")}
+        </Button>
+      </ActionBar>
     </form>
   );
 }

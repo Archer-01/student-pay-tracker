@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { recordLeave, recordReturn } from "../../api/endpoints";
 import { useMutation } from "../../lib/useMutation";
 import { fieldErrors, resolveErrorMessage } from "../../lib/errors";
-import { Button, DateField, TextField } from "../ui";
+import { ActionBar, Button, DateField, TextField } from "../ui";
 
 type Props = {
   studentId: number;
@@ -92,15 +92,15 @@ export function AttendanceForm({ studentId, mode, onSuccess, onCancel }: Props) 
           error={errors.reason}
         />
       )}
-      {formError && <p className="text-sm text-rose-600 dark:text-rose-400">{formError}</p>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={onCancel}>
-          {t("common.cancel")}
-        </Button>
-        <Button type="submit" pending={pending}>
+      {formError && <p className="text-sm font-bold text-bad">{formError}</p>}
+      <ActionBar>
+        <Button type="submit" pending={pending} className="min-h-12 w-full">
           {t(leaving ? "student.markLeft" : "student.markReturned")}
         </Button>
-      </div>
+        <Button type="button" variant="ghost" onClick={onCancel} className="w-full">
+          {t("common.cancel")}
+        </Button>
+      </ActionBar>
     </form>
   );
 }

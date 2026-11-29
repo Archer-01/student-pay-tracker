@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../test/render";
 import { Modal } from "./Modal";
 
@@ -134,5 +134,31 @@ describe("Modal focus handling", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(document.body.style.overflow).not.toBe("hidden"));
+  });
+});
+
+describe("Modal and the on-screen keyboard", () => {
+  it("fills only the part of the screen still visible, and follows it as the keyboard opens and closes", async () => {
+    // A phone's visual viewport: 844 px tall, then 500 once the keyboard is up.
+    const listeners: Record<string, () => void> = {};
+    const viewport = {
+      height: 844,
+      offsetTop: 0,
+      addEventListener: (type: string, fn: () => void) => (listeners[type] = fn),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal("visualViewport", viewport);
+    renderWithProviders(<Host />);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    const overlay = screen.getByRole("dialog").parentElement!;
+    expect(overlay.style.height).toBe("844px");
+
+    viewport.height = 500;
+    viewport.offsetTop = 120;
+    act(() => listeners.resize!());
+    // The sheet, and the bar at its bottom, now end where the keyboard begins.
+    expect(overlay.style.height).toBe("500px");
+    expect(overlay.style.top).toBe("120px");
+    vi.unstubAllGlobals();
   });
 });

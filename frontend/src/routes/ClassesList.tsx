@@ -8,7 +8,7 @@ import { useReadOnly } from "../lib/connectivity";
 import { useMutation } from "../lib/useMutation";
 import { fieldErrors, resolveErrorMessage } from "../lib/errors";
 import { CLASS_LEVELS } from "../lib/classes";
-import { AsyncView, Button, Modal, Select, TextField } from "../components/ui";
+import { ActionBar, AsyncView, Button, Modal, Select, TextField } from "../components/ui";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "../components/icons";
 
 /**
@@ -161,10 +161,15 @@ function CreateClassModal({
           error={errors.name}
           required
         />
-        {formError && <p className="text-sm text-rose-600 dark:text-rose-400">{formError}</p>}
-        <Button type="submit" pending={create.status === "pending"} className="w-full">
-          {t("classes.submit")}
-        </Button>
+        {formError && <p className="text-sm font-bold text-bad">{formError}</p>}
+        <ActionBar>
+          <Button type="submit" pending={create.status === "pending"} className="min-h-12 w-full">
+            {t("classes.submit")}
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose} className="w-full">
+            {t("common.cancel")}
+          </Button>
+        </ActionBar>
       </form>
     </Modal>
   );

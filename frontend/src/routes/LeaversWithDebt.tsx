@@ -9,7 +9,7 @@ import { resolveErrorMessage } from "../lib/errors";
 import { formatMoney } from "../lib/money";
 import { ReportTabs } from "../components/ReportTabs";
 import { formatDate } from "../lib/dates";
-import { AsyncView, Button, Modal, TextField } from "../components/ui";
+import { ActionBar, AsyncView, Button, Modal, TextField } from "../components/ui";
 import { Figure } from "../components/report";
 import { Avatar } from "../components/people";
 
@@ -137,14 +137,14 @@ function WriteOffModal({
           error={error ?? undefined}
           required
         />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" variant="danger" pending={writeOff.status === "pending"}>
+        <ActionBar>
+          <Button type="submit" variant="danger" pending={writeOff.status === "pending"} className="min-h-12 w-full">
             {t("debts.writeOffConfirm", { amount: formatMoney(status.amount_owed) })}
           </Button>
-        </div>
+          <Button type="button" variant="ghost" onClick={onClose} className="w-full">
+            {t("common.cancel")}
+          </Button>
+        </ActionBar>
       </form>
     </Modal>
   );
