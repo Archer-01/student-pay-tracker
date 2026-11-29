@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { listClasses, listStudents } from "../api/endpoints";
 import { matchesName } from "../lib/search";
@@ -30,8 +29,24 @@ type Filter = "all" | "owing" | "punctuality" | "left" | number;
  */
 export function StudentsList() {
   const { t } = useTranslation();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [search, setSearch] = useState("");
+  // In the address, not in state: coming back from a student (« ‹ Élèves ») finds the list as it
+  // was left, filter and search included (decision 0021). Replaced, not pushed: no history entry
+  // per keystroke.
+  const [params, setParams] = useSearchParams();
+  const filter = parseFilter(params.get("filter"));
+  const search = params.get("q") ?? "";
+  const setParam = (key: string, value: string | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === null || value === "") next.delete(key);
+        else next.set(key, value);
+        return next;
+      },
+      { replace: true },
+    );
+  const setFilter = (value: Filter) => setParam("filter", value === "all" ? null : String(value));
+  const setSearch = (value: string) => setParam("q", value);
   const q = useDebounced(search.trim(), 250);
   const moneyFacts = useMoneyFacts();
   const punctualityText = usePunctualityText();
@@ -183,6 +198,13 @@ export function StudentsList() {
       )}
     </div>
   );
+}
+
+/** A filter from the address: a known word or a class id; anything else is « Tous ». */
+function parseFilter(raw: string | null): Filter {
+  if (raw === "owing" || raw === "punctuality" || raw === "left") return raw;
+  if (raw && /^\d+$/.test(raw)) return Number(raw);
+  return "all";
 }
 
 /**

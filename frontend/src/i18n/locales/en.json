@@ -280,7 +280,8 @@
     "freeText": "This student pays nothing: no payment is ever asked of them.",
     "changePrice": "Change the price",
     "freeConfirm": "An agreed price of 0 DH: this student will pay nothing and never be chased. Is that intended?",
-    "leftOn": "Left on {{date}}"
+    "leftOn": "Left on {{date}}",
+    "noNote": "No note yet."
   },
   "annual": {
     "payments": "Payments",
@@ -606,7 +607,8 @@
     "tickNotKept": "This change couldn't be kept on the phone. Try again later.",
     "kept": "Task kept on the phone",
     "waitingKept": "Waiting to be sent, editable once sent",
-    "sendingNow": "This task is being sent: you can change or delete it once it's sent."
+    "sendingNow": "This task is being sent: you can change or delete it once it's sent.",
+    "emptyForStudent": "No tasks yet."
   },
   "health": {
     "installed": "Installed on the home screen",

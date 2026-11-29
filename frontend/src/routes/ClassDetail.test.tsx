@@ -59,26 +59,28 @@ describe("ClassDetail", () => {
     await renderClass();
     expect(endpoints.getClass).toHaveBeenCalledWith(5);
     expect(endpoints.listStudents).toHaveBeenCalledWith({ class_id: 5 });
-    expect(screen.getByText("3 students · 12 days late")).toBeInTheDocument();
+    // Two current students: Karim has left, and is counted apart.
+    expect(screen.getByText("2 students · 12 days late")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /levels and groups/i })).toHaveAttribute("href", "/settings/classes");
   });
 
   it("leaves lateness out of the summary when nobody is late", async () => {
     vi.mocked(endpoints.getClass).mockResolvedValue({ ...schoolClass, cumulative_drift: 0 } as never);
     await renderClass();
-    expect(screen.getByText("3 students")).toBeInTheDocument();
+    expect(screen.getByText("2 students")).toBeInTheDocument();
   });
 
-  it("lists its students by name, each row linking to the student", async () => {
+  it("lists its current students by name, and those who left apart, each row linking to the student", async () => {
     await renderClass();
     const rows = rosterList().getAllByRole("link");
-    expect(rows.map((r) => r.getAttribute("href"))).toEqual(["/students/1", "/students/2", "/students/3"]);
+    expect(rows.map((r) => r.getAttribute("href"))).toEqual(["/students/1", "/students/3"]);
     expect(rows[0]).toHaveTextContent("Amina Benali");
     expect(rows[0]).toHaveTextContent("Up to date");
-    expect(rows[1]).toHaveTextContent("Karim Bennis");
-    expect(rows[1]).toHaveTextContent("Left");
-    expect(rows[2]).toHaveTextContent("600 DH");
-    expect(rows[2]).toHaveTextContent("2 months unpaid · 9 days late");
+    expect(rows[1]).toHaveTextContent("600 DH");
+    expect(rows[1]).toHaveTextContent("2 months unpaid · 9 days late");
+    const former = within(screen.getByRole("list", { name: "Former" })).getAllByRole("link");
+    expect(former.map((r) => r.getAttribute("href"))).toEqual(["/students/2"]);
+    expect(former[0]).toHaveTextContent("Karim Bennis");
   });
 
   it("says so when the class has no students yet", async () => {
@@ -208,7 +210,7 @@ describe("ClassDetail", () => {
     expect(screen.getByRole("button", { name: "Rename" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Move students" })).toBeDisabled();
     expect(screen.queryByRole("link", { name: "Add student" })).toBeNull();
-    expect(rosterList().getAllByRole("link")).toHaveLength(3);
+    expect(rosterList().getAllByRole("link")).toHaveLength(2);
   });
 });
 
@@ -250,7 +252,9 @@ describe("ClassDetail, moving students to another group", () => {
     expect(sheet.getAllByRole("checkbox").some((box) => (box as HTMLInputElement).checked)).toBe(false);
     await userEvent.click(sheet.getByRole("button", { name: "Tick all" }));
     await userEvent.click(sheet.getByRole("button", { name: "Move 3 students" }));
-    expect(move).toHaveBeenCalledWith(9, [1, 2, 3]);
+    // Former students too, listed last: a group can only be deleted once empty.
+    expect(move).toHaveBeenCalledWith(9, expect.arrayContaining([1, 2, 3]));
+    expect(vi.mocked(move).mock.calls[0]![1]).toHaveLength(3);
   });
 
   it("never picks a group at another level by itself", async () => {

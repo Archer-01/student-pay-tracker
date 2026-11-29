@@ -216,7 +216,8 @@ describe("StudentDetail offline", () => {
     expect(screen.getByRole("link", { name: /^Call/ })).toBeInTheDocument(); // a phone call needs no internet
     await userEvent.click(screen.getByRole("button", { name: /more actions/i }));
     // Each action says it can only be noted, and opens a task already worded (decision 0020).
-    expect(screen.getAllByText("Offline · note it for later")).toHaveLength(4);
+    // Said once at the top (decision 0021); each action opens a task already worded (0020).
+    expect(screen.getAllByText("Offline · note it for later")).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: /mark as left/i }));
     const sheet = within(screen.getByRole("dialog", { name: "New task" }));
     expect(sheet.getByLabelText("What needs doing")).toHaveValue("Mark as left");
@@ -468,7 +469,8 @@ describe("StudentDetail note", () => {
     renderPage();
     await screen.findByText("Paie le samedi");
     act(() => reportStored("2026-11-14T09:41:00"));
-    expect(screen.queryByRole("button", { name: /^edit$/i })).toBeNull();
+    // Greyed out rather than gone, so the page doesn't jump (decision 0021).
+    expect(screen.getByRole("button", { name: /^edit$/i })).toBeDisabled();
     act(() => resetConnectivity());
   });
 });

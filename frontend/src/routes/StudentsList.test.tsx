@@ -62,6 +62,14 @@ describe("StudentsList", () => {
     expect(names[1]).toMatch(/Karim/);
   });
 
+  it("opens on the filter and search in the address, so « ‹ Élèves » finds the list as it was left", async () => {
+    renderWithProviders(<StudentsList />, { route: "/students?filter=owing&q=you" });
+    await waitFor(() => expect(list().getAllByRole("link")).toHaveLength(1));
+    expect(screen.getByRole("radio", { name: /^Unpaid/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("searchbox")).toHaveValue("you");
+    expect(list().getByRole("link")).toHaveTextContent("Youssef");
+  });
+
   it("counts everyone and who owes on their chips, whichever chip is picked", async () => {
     renderWithProviders(<StudentsList />);
     expect(await screen.findByRole("radio", { name: "All · 4" })).toBeInTheDocument();

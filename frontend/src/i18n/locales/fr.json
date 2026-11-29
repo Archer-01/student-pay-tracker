@@ -280,7 +280,8 @@
     "freeText": "Cet élève ne paie rien : aucun mois ne lui est réclamé.",
     "changePrice": "Modifier le tarif",
     "freeConfirm": "Tarif convenu à 0 DH : cet élève ne paiera rien et ne sera jamais relancé. C'est voulu ?",
-    "leftOn": "Départ le {{date}}"
+    "leftOn": "Départ le {{date}}",
+    "noNote": "Aucune note pour l'instant."
   },
   "annual": {
     "payments": "Paiements",
@@ -606,7 +607,8 @@
     "tickNotKept": "Ce changement n'a pas pu être gardé sur le téléphone. Réessayez plus tard.",
     "kept": "Tâche gardée sur le téléphone",
     "waitingKept": "En attente d'envoi, modifiable une fois envoyée",
-    "sendingNow": "Cette tâche est en cours d'envoi : vous pourrez la modifier ou la supprimer une fois envoyée."
+    "sendingNow": "Cette tâche est en cours d'envoi : vous pourrez la modifier ou la supprimer une fois envoyée.",
+    "emptyForStudent": "Aucune tâche pour l'instant."
   },
   "health": {
     "installed": "Installée sur l'écran d'accueil",

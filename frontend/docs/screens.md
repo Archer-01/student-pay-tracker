@@ -69,6 +69,8 @@ from the same override-aware schedule as the student page.
 
 ## Élèves
 
+The filter and the search live in the address (`?filter=owing&q=…`), so coming back from a
+student finds the list as it was left.
 The filters sit on wrapping rows, all visible on a phone: "Tous · n", "Impayés · n",
 "Ponctualité", then the classes and "Anciens". Active students are fetched once and filtered by
 class here, so the counts don't depend on the chip selected. The search filters them here too
@@ -122,9 +124,12 @@ phone and the reason, until « J'ai vérifié ».
 A former student's header says « Départ le … » above the group and pack, so one who still owes
 (whose page leads with the debt, like anyone's) doesn't read as a current student.
 
-An « À faire » section under the note: the tasks still to do about this student (alone or with
-others, naming only the others), and « Ajouter » with the student already picked, offline too.
-With none, only « + Ajouter une tâche ».
+Under the status card, the teacher's own notes as one block (decision 0021): « Note » with its
+text (or « Aucune note pour l'instant. ») and « Modifier » / « + Ajouter », greyed out offline
+rather than hidden; then « À faire », the tasks still to do about this student (alone or with
+others, naming only the others), with « + Ajouter » picking the student, offline too, or « Aucune tâche
+pour l'instant. ». « ‹ » at the top goes back to the page the student was opened from
+(Accueil, Bilan, a group by its name, Élèves with its filter), else to Élèves.
 
 The school year is twelve tiles, September to August (`src/lib/schoolYear.ts`, with its own
 tests): paid, paid late, owed, away (not owed), not yet due, or nothing expected (before joining,
@@ -162,17 +167,19 @@ the PDF); one with no price says « Sans tarif » with « Choisir un pack ». On
 given a price, the months that fell due while they were free stay « gratuit » (`waived` in the
 ledger, decision 0014), say so when tapped, and are never offered for payment.
 
-Under the status card sits the teacher's **note** on the student (`student.note`, up to 500
-characters), or a quiet "Ajouter une note" link when there is none; both open `NoteSheet`, a sheet
-with just the note (the full edit form keeps the field too). It is private: it never goes on a
+The teacher's **note** on the student (`student.note`, up to 500 characters) heads the notes
+block described above; « Modifier » or « + Ajouter » opens `NoteSheet`, a sheet with just the note
+(the full edit form keeps the field too). It is private: it never goes on a
 PDF, since those are sent to parents.
 
 The departure/return action follows the **enrolment periods**, not `status`: a student set to
 inactive by hand still has an open period, and only "Marquer comme parti" fixes that. The edit
 form has no status field for the same reason.
 
-Offline, none of the « ⋯ » menu's actions can be done, so each row says « Hors ligne · noter pour
-plus tard » with a « + » and opens a new task about the student, worded after the action
+« ⋯ » opens the student's actions as a bottom sheet on a phone and, on a computer, as a small menu
+under the button (arrows move, Escape or a click outside closes). Offline, none of them can be
+done: « Hors ligne · noter pour plus tard » is said once at the top, each row has a « + », and it
+opens a new task about the student, worded after the action
 (« Marquer comme parti »; « Modifier la fiche : » to complete, the caret at the end), to edit and
 add: done at home once back online (decision 0020).
 
@@ -227,6 +234,9 @@ without the teacher choosing it), and « Déplacer N élèves » moves them in o
 or nothing (`POST /classes/{id}/students`). It exists for splitting a level into groups without
 editing each student; a group only organises students, so payments and lateness never change.
 The page then says how many moved and where. Offline it is switched off like every change.
+Students who left are listed apart under « Anciens », out of the header's count; « Déplacer des
+élèves » lists them after the current ones (marked « Parti »), since a group can only be deleted
+once empty.
 
 « Supprimer le groupe », alone at the bottom, is offered only for an empty group (every student
 assigned counts, former ones too, as on the server); otherwise the page says to move its students

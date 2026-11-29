@@ -128,7 +128,11 @@ chrome:
 - **Edges pad by `env(safe-area-inset-*)`** (`viewport-fit=cover` in `index.html` makes them
   real); `Layout`, the tab bar and the login page already do.
 - **No back or reload button**: every page needs its own way back ("‹" links), and screens
-  refresh themselves after a change.
+  refresh themselves after a change. A student page's « ‹ » goes back where it was opened from
+  (decision 0021): `StudentRow` puts the page it is on (path and search) in the router's state,
+  and `backTo` (`lib/back.ts`) turns it into the link and its label (a group passes its own name as
+  `backLabel`); opened from a link or bookmark, it goes to Élèves. Élèves keeps its filter and
+  search in the address (`?filter=…&q=…`, replaced, not pushed), so going back finds it as left.
 - The status bar follows the theme (`<meta name="theme-color">`, set by `lib/theme.tsx` and the
   pre-paint script in `index.html`). Android's bottom bar can't: it takes the manifest's
   `theme_color`, fixed at install, so that stays the brand green.

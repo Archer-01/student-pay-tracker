@@ -1,5 +1,6 @@
-import { useContext, useEffect, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useContext, useEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject, type SVGProps } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { backTo } from "../lib/back";
 import { useTranslation } from "react-i18next";
 import { deletePayment, getLedger, getStudent, listPeriods, downloadLedgerPdf } from "../api/endpoints";
 import type { EnrollmentPeriod, LedgerOut, StudentDetailOut } from "../api/types";
@@ -24,7 +25,7 @@ import { EditStudentForm } from "../components/students/EditStudentForm";
 import { AttendanceForm } from "../components/students/AttendanceForm";
 import { EditPaymentForm } from "../components/students/EditPaymentForm";
 import { NoteSheet } from "../components/students/NoteSheet";
-import { ActionBar, AsyncView, Button, ConfirmBox, Modal } from "../components/ui";
+import { ActionBar, ActionMenu, AsyncView, Button, ConfirmBox, Modal } from "../components/ui";
 import { Avatar, PunctualityPill } from "../components/people";
 import {
   CalendarIcon,
@@ -74,6 +75,7 @@ export function StudentDetail() {
   // closing the sheet and refreshing the page doesn't bring it back. A month the page can't show
   // is simply ignored.
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const linkedMonth = searchParams.get("month");
   const loaded = state.status === "success" ? state.data : undefined;
   useEffect(() => {
@@ -90,11 +92,21 @@ export function StudentDetail() {
         next.delete("month");
         return next;
       },
-      { replace: true },
+      // The state too: it says where « ‹ » goes back to (Accueil, for a row of « Encaissé
+      // aujourd'hui »), and a navigation without it would drop it.
+      { replace: true, state: location.state },
     );
-  }, [linkedMonth, loaded, setSearchParams]);
+  }, [linkedMonth, loaded, setSearchParams, location.state]);
 
+  // Back where the teacher came from (Accueil, Bilan, a group, Élèves with its filter), not
+  // always to Élèves: in the installed app this link is the only way back (decision 0021).
+  const back = backTo(
+    location.state,
+    { to: "/students", label: t("nav.students") },
+    { "/": t("nav.home"), "/students": t("nav.students"), "/tasks": t("nav.tasks"), "/reports": t("nav.reports") },
+  );
   const close = () => setOpenModal(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const handleSaved = () => {
     close();
     state.reload();
@@ -103,13 +115,15 @@ export function StudentDetail() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
-        <Link to="/students" className="-ml-1 flex min-h-11 items-center gap-1 font-bold text-brand">
+        <Link to={back.to} className="-ml-1 flex min-h-11 items-center gap-1 font-bold text-brand">
           <ChevronLeftIcon className="h-5 w-5" />
-          {t("nav.students")}
+          {back.label}
         </Link>
         <button
+          ref={moreButton}
           type="button"
-          onClick={() => setOpenModal("more")}
+          aria-expanded={openModal === "more"}
+          onClick={() => setOpenModal(openModal === "more" ? null : "more")}
           aria-label={t("student.more")}
           className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink hover:bg-ground"
         >
@@ -157,9 +171,12 @@ export function StudentDetail() {
                 onEdit={() => setOpenModal("edit")}
               />
 
-              <Note note={detail.note} readOnly={readOnly} onEdit={() => setOpenModal("note")} />
-
-              <StudentTasks studentId={studentId} studentName={detail.full_name} />
+              {/* The teacher's own notes on the student, private, as one block: the note, then
+                  what there is to do about them. */}
+              <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+                <Note note={detail.note} readOnly={readOnly} onEdit={() => setOpenModal("note")} />
+                <StudentTasks studentId={studentId} studentName={detail.full_name} />
+              </div>
 
               <YearTiles
                 detail={detail}
@@ -184,6 +201,7 @@ export function StudentDetail() {
                   onClose={close}
                   onPick={(next) => setOpenModal(next)}
                   onNote={(noteText) => setOpenModal({ noteText })}
+                  anchor={moreButton}
                 />
               )}
               {typeof openModal === "object" && openModal !== null && "noteText" in openModal && (
@@ -732,30 +750,24 @@ function TileDetails({
  */
 function Note({ note, readOnly, onEdit }: { note: string | null; readOnly: boolean; onEdit: () => void }) {
   const { t } = useTranslation();
-  if (!note) {
-    if (readOnly) return null;
-    return (
-      <button
-        type="button"
-        onClick={onEdit}
-        className="-my-2 flex min-h-11 items-center gap-1.5 self-start font-bold text-brand"
-      >
-        <PlusIcon className="h-4 w-4" />
-        {t("student.addNote")}
-      </button>
-    );
-  }
+  // Always there, with the same shape as the tasks under it (decision 0021): its button goes grey
+  // offline rather than disappearing, so the page doesn't jump.
   return (
-    <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-4">
+    <section className="flex flex-col gap-1 p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold text-muted">{t("student.note")}</h2>
-        {!readOnly && (
-          <button type="button" onClick={onEdit} className="-my-2 min-h-11 px-1 text-sm font-bold text-brand">
-            {t("student.editNote")}
-          </button>
-        )}
+        <h2 className="font-bold">{t("student.note")}</h2>
+        <button
+          type="button"
+          onClick={onEdit}
+          disabled={readOnly}
+          aria-label={note ? undefined : t("student.addNote")}
+          className="-my-2 -mr-2 flex min-h-11 items-center gap-1 rounded-xl px-2 font-bold text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+        >
+          {!note && <PlusIcon className="h-5 w-5" />}
+          {t(note ? "student.editNote" : "tasks.addShort")}
+        </button>
       </div>
-      <p className="whitespace-pre-line">{note}</p>
+      {note ? <p className="whitespace-pre-line">{note}</p> : <p className="text-muted">{t("student.noNote")}</p>}
     </section>
   );
 }
@@ -868,6 +880,7 @@ function MoreActions({
   onClose,
   onPick,
   onNote,
+  anchor,
 }: {
   detail: StudentDetailOut;
   enrolled: boolean;
@@ -875,6 +888,8 @@ function MoreActions({
   onPick: (modal: "edit" | "leave" | "return" | "override") => void;
   /** Offline: open a new task about this student, starting with this text (decision 0020). */
   onNote: (text: string) => void;
+  /** The « ⋯ » button the menu opens under, on a computer. */
+  anchor: RefObject<HTMLButtonElement | null>;
 }) {
   const { t } = useTranslation();
   const readOnly = useReadOnly();
@@ -913,33 +928,37 @@ function MoreActions({
     { label: t("detail.downloadPdf"), icon: DownloadIcon, onClick: () => void handleDownload() },
   ];
   return (
-    <Modal title={detail.full_name} onClose={onClose}>
-      <ul className="-mx-2 flex flex-col">
+    // A bottom sheet on a phone, a menu under « ⋯ » on a computer (decision 0021, D2). Offline,
+    // « noter pour plus tard » is said once at the top, and each row's « + » says the rest.
+    <ActionMenu
+      title={detail.full_name}
+      anchor={anchor}
+      onClose={onClose}
+      header={readOnly ? <p className="text-sm text-muted">{t("detail.noteLater.hint")}</p> : undefined}
+    >
+      <ul className="-mx-2 flex flex-col sm:mx-0">
         {items.map(({ label, icon: Icon, onClick, note }) => (
           <li key={label}>
             <button
               type="button"
               onClick={readOnly ? () => onNote(note ?? label) : onClick}
-              className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left font-bold hover:bg-ground"
+              className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left font-bold hover:bg-ground focus-visible:bg-ground focus-visible:outline-none sm:min-h-11 sm:px-2 sm:py-1.5"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                <Icon className="h-5 w-5" />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand sm:h-8 sm:w-8">
+                <Icon className="h-5 w-5 sm:h-4 sm:w-4" />
               </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                {label}
-                {readOnly && <span className="text-sm font-normal text-muted">{t("detail.noteLater.hint")}</span>}
-              </span>
+              <span className="min-w-0 flex-1">{label}</span>
               {readOnly ? (
                 <PlusIcon className="h-5 w-5 shrink-0 text-brand" />
               ) : (
-                <ChevronRightIcon className="h-5 w-5 shrink-0 text-muted" />
+                <ChevronRightIcon className="h-5 w-5 shrink-0 text-muted sm:hidden" />
               )}
             </button>
           </li>
         ))}
       </ul>
       {downloadError && <p className="mt-2 text-sm font-bold text-bad">{downloadError}</p>}
-    </Modal>
+    </ActionMenu>
   );
 }
 

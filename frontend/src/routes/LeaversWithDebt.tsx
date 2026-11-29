@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import type { BackState } from "../lib/back";
 import { useTranslation } from "react-i18next";
 import { listLeaversWithDebt, writeOffDebt } from "../api/endpoints";
 import type { DebtStatus } from "../api/types";
@@ -21,6 +22,7 @@ import { Avatar } from "../components/people";
  */
 export function LeaversWithDebt() {
   const { t } = useTranslation();
+  const location = useLocation();
   const [writingOff, setWritingOff] = useState<DebtStatus | null>(null);
   const state = useApi(() => listLeaversWithDebt(), []);
 
@@ -56,6 +58,8 @@ export function LeaversWithDebt() {
                 <li key={s.student.id}>
                   <Link
                     to={`/students/${s.student.id}`}
+                    // « ‹ Bilan » on the student page, back to this list (decision 0021).
+                    state={{ from: location.pathname } satisfies BackState}
                     className="flex min-h-16 items-center gap-3 px-4 pb-2 pt-3 hover:bg-ground"
                   >
                     <Avatar name={s.student.full_name} />

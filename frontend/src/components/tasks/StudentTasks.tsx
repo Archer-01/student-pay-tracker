@@ -11,8 +11,8 @@ import { TaskSheet } from "./TaskSheet";
 /**
  * A student's page: the tasks about them still to do (alone or with others), and adding one with
  * them already picked (offline too: kept on the phone). The whole list is read and filtered here,
- * so it reads offline too. With
- * none, only a quiet « + Ajouter une tâche », like the note's.
+ * so it reads offline too. It sits under the note in one block, with the same heading-and-button
+ * shape; with none, a line says so.
  */
 export function StudentTasks({ studentId, studentName }: { studentId: number; studentName: string }) {
   const { t } = useTranslation();
@@ -34,51 +34,43 @@ export function StudentTasks({ studentId, studentName }: { studentId: number; st
     />
   );
 
-  if (tasks.length === 0) {
-    return (
-      <>
-        <button
-          type="button"
-          onClick={() => setSheet({})}
-          className="-my-2 flex min-h-11 items-center gap-1.5 self-start font-bold text-brand"
-        >
-          <PlusIcon className="h-4 w-4" />
-          {t("tasks.addForStudent")}
-        </button>
-        {sheetView}
-      </>
-    );
-  }
-
+  // Inside the student's notes block (`StudentDetail`): a heading and « + Ajouter » always, then
+  // the tasks or a line saying there are none, like the note above it (decision 0021).
   return (
-    <section aria-labelledby="student-tasks" className="flex flex-col gap-2">
+    <section aria-labelledby="student-tasks" className="flex flex-col gap-1 p-4 pb-2">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="student-tasks" className="text-lg font-bold">
+        <h2 id="student-tasks" className="font-bold">
           {t("tasks.title")}
         </h2>
         <button
           type="button"
           onClick={() => setSheet({})}
-          className="-mr-2 flex min-h-11 items-center gap-1 rounded-xl px-2 font-bold text-brand hover:bg-brand-soft"
+          aria-label={t("tasks.addForStudent")}
+          className="-my-2 -mr-2 flex min-h-11 items-center gap-1 rounded-xl px-2 font-bold text-brand hover:bg-brand-soft"
         >
           <PlusIcon className="h-5 w-5" />
           {t("tasks.addShort")}
         </button>
       </div>
-      <ul aria-label={t("tasks.title")} className="divide-y divide-line rounded-2xl border border-line bg-surface">
-        {tasks.map((task) => (
-          <TaskRow
-            key={rowKey(task)}
-            task={task}
-            done={ticks.isDone(task)}
-            error={ticks.errorFor(task)}
-            readOnly={readOnly}
-            hideStudentId={studentId}
-            onToggle={(x) => void ticks.toggle(x)}
-            onEdit={(x) => setSheet({ task: x })}
-          />
-        ))}
-      </ul>
+      {tasks.length === 0 ? (
+        <p className="pb-2 text-muted">{t("tasks.emptyForStudent")}</p>
+      ) : (
+        // Pulled left so the boxes line up with the headings (each row's box sits in a 44 px label).
+        <ul aria-label={t("tasks.title")} className="-mx-3 divide-y divide-line">
+          {tasks.map((task) => (
+            <TaskRow
+              key={rowKey(task)}
+              task={task}
+              done={ticks.isDone(task)}
+              error={ticks.errorFor(task)}
+              readOnly={readOnly}
+              hideStudentId={studentId}
+              onToggle={(x) => void ticks.toggle(x)}
+              onEdit={(x) => setSheet({ task: x })}
+            />
+          ))}
+        </ul>
+      )}
       {sheetView}
     </section>
   );

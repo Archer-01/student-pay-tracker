@@ -19,3 +19,4 @@ export { MonthField } from "./fields/MonthField";
 export { Select } from "./fields/Select";
 export type { SelectOption } from "./fields/Select";
 export { ActionBar } from "./ActionBar";
+export { ActionMenu } from "./ActionMenu";

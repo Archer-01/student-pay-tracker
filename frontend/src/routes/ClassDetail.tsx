@@ -77,6 +77,19 @@ function ClassView({
   const moneyFacts = useMoneyFacts();
   const readOnly = useReadOnly();
   const label = classLabel(schoolClass);
+  const byName = (a: StudentListItem, b: StudentListItem) => a.full_name.localeCompare(b.full_name);
+  const current = roster.filter((s) => s.status !== "inactive").sort(byName);
+  const former = roster.filter((s) => s.status === "inactive").sort(byName);
+  const row = (s: StudentListItem) => (
+    <StudentRow
+      key={s.id}
+      to={`/students/${s.id}`}
+      name={s.full_name}
+      backLabel={label}
+      facts={moneyFacts({ monthsOverdue: s.months_overdue, drift: s.cumulative_drift })}
+      right={<OwedPill monthsOverdue={s.months_overdue} amountOwed={s.amount_owed} priceStatus={s.price_status} />}
+    />
+  );
 
   async function handleDelete() {
     setActionError(null);
@@ -111,7 +124,7 @@ function ClassView({
         <h1 className="font-display text-3xl font-extrabold tracking-tight">{label}</h1>
         <p className="text-muted">
           {[
-            t("dashboard.activeStudents", { count: schoolClass.student_count }),
+            t("dashboard.activeStudents", { count: current.length }),
             schoolClass.cumulative_drift > 0 && t("home.lateTotal", { count: schoolClass.cumulative_drift }),
           ]
             .filter(Boolean)
@@ -159,27 +172,19 @@ function ClassView({
         </p>
       )}
 
-      {roster.length === 0 ? (
+      {/* The group's current students; those who left in a section of their own below, out of
+          the count, so the group reads as it is today (decision 0021). They stay listed, and
+          movable, because a group with former students in it can't be deleted. */}
+      {current.length === 0 ? (
         <p className="rounded-2xl border border-line bg-surface p-4 text-muted">{t("classes.rosterEmpty")}</p>
       ) : (
-        <StudentRows label={label}>
-          {[...roster]
-            .sort((a, b) => a.full_name.localeCompare(b.full_name))
-            .map((s) => (
-              <StudentRow
-                key={s.id}
-                to={`/students/${s.id}`}
-                name={s.full_name}
-                facts={[
-                  ...moneyFacts({ monthsOverdue: s.months_overdue, drift: s.cumulative_drift }),
-                  s.status === "inactive" && t("student.leftTitle"),
-                ]}
-                right={
-                  <OwedPill monthsOverdue={s.months_overdue} amountOwed={s.amount_owed} priceStatus={s.price_status} />
-                }
-              />
-            ))}
-        </StudentRows>
+        <StudentRows label={label}>{current.map(row)}</StudentRows>
+      )}
+      {former.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-bold">{t("students.filters.left")}</h2>
+          <StudentRows label={t("students.filters.left")}>{former.map(row)}</StudentRows>
+        </section>
       )}
 
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -314,7 +319,13 @@ function MoveStudentsModal({
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [target, setTarget] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const students = [...roster].sort((a, b) => a.full_name.localeCompare(b.full_name));
+  // Current students first, those who left after them (each says « Parti »): they can still be
+  // moved, so the group can be emptied.
+  const byName = (a: StudentListItem, b: StudentListItem) => a.full_name.localeCompare(b.full_name);
+  const students = [
+    ...roster.filter((s) => s.status !== "inactive").sort(byName),
+    ...roster.filter((s) => s.status === "inactive").sort(byName),
+  ];
 
   // The same level's other groups first: splitting 3AC into A and B is the usual move.
   const others = (rows: ClassListItem[]) =>
