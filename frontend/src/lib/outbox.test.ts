@@ -5,8 +5,11 @@ import {
   OUTBOX_KEY,
   allEntriesOf,
   cancelQueued,
+  deleteKeptTask,
+  editKeptTask,
   entriesOf,
   markAttempted,
+  markRefused,
   newPaymentKey,
   outboxDamaged,
   outboxEntries,
@@ -23,6 +26,7 @@ import {
   updateSent,
   resetOutboxForTests,
   sumAmounts,
+  wasTakenBack,
 } from "./outbox";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -274,6 +278,34 @@ describe("tasks and ticks in the same queue (decision 0018)", () => {
     removeEntry("t1");
     expect(setKeptTaskDone("t1", null)).toBe(false);
     expect(allEntriesOf(7)).toEqual([]);
+  });
+
+  it("edit or delete a task kept here until a sending is tried, never after (decision 0020)", () => {
+    task("t1");
+    task("t2");
+    task("t3");
+    keep("p1");
+    const karim = [{ id: 14, full_name: "Karim Bennis" }];
+    expect(editKeptTask("t1", { text: "Rappeler Karim lundi", students: karim })).toBe(true);
+    expect(deleteKeptTask("t2")).toBe(true);
+    expect(wasTakenBack("t2")).toBe(true);
+    expect(allEntriesOf(7)).toEqual([
+      expect.objectContaining({ key: "t1", text: "Rappeler Karim lundi", students: karim, attempted: false }),
+      expect.objectContaining({ key: "t3" }),
+      expect.objectContaining({ key: "p1" }),
+    ]);
+    // Tried: the server may hold it as first sent. Refused: listed apart, to be checked.
+    markAttempted("t1");
+    markRefused("t3", { message: "Refusée" });
+    for (const key of ["t1", "t3", "p1", "gone"]) {
+      expect(editKeptTask(key, { text: "Autre", students: [] })).toBe(false);
+      expect(deleteKeptTask(key)).toBe(false);
+    }
+    expect(allEntriesOf(7).map((e) => [e.key, "text" in e ? e.text : null])).toEqual([
+      ["t1", "Rappeler Karim lundi"],
+      ["t3", "Rappeler Karim"],
+      ["p1", null],
+    ]);
   });
 
   it("turn a task into a tick for the id the server gave, in its place", () => {

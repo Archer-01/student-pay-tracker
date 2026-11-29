@@ -1,6 +1,6 @@
 # 0018. A to-do list: tasks about no student, one or several, kept on the phone offline too
 
-- Status: Accepted (built in three steps: the server, the screens, offline)
+- Status: Accepted (built in three steps: the server, the screens, offline); a task added on the phone can be edited or deleted until sent: 0020
 - Decided: 2026-11-28 · Recorded: 2026-11-28
 
 ## Context

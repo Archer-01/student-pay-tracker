@@ -74,6 +74,11 @@
       "phone": "Phone",
       "class": "Group",
       "monthlyPrice": "Monthly price"
+    },
+    "noteLater": {
+      "hint": "Offline · note it for later",
+      "edit": "Edit details: ",
+      "override": "Change the payment day: "
     }
   },
   "ledger": {
@@ -594,7 +599,8 @@
     "refusedUntick": "Unticked on the phone",
     "tickNotKept": "This change couldn't be kept on the phone. Try again later.",
     "kept": "Task kept on the phone",
-    "waitingKept": "Waiting to be sent, editable once sent"
+    "waitingKept": "Waiting to be sent, editable once sent",
+    "sendingNow": "This task is being sent: you can change or delete it once it's sent."
   },
   "health": {
     "installed": "Installed on the home screen",

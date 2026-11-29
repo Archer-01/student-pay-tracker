@@ -19,6 +19,10 @@ export function RefusedTasks({ entries }: { entries: (TaskEntry | TickEntry)[] }
         {entries.map((e) => (
           <li key={e.key} className="flex flex-col gap-2 rounded-xl bg-surface p-3">
             <span className="whitespace-pre-line break-words font-bold">{e.text}</span>
+            {/* Who it is about: a noted action (« Marquer comme parti ») doesn't name them itself. */}
+            {e.kind === "task" && e.students.length > 0 && (
+              <span className="text-sm">{e.students.map((s) => s.full_name).join(", ")}</span>
+            )}
             <span className="text-sm text-muted">
               {t(e.kind === "task" ? "tasks.refusedCreate" : e.done ? "tasks.refusedTick" : "tasks.refusedUntick")}
             </span>

@@ -50,6 +50,11 @@ export function Modal({
     // "close" is a poor first stop. Falls back to the panel itself when there is nothing to fill in.
     const firstField = bodyRef.current?.querySelector<HTMLElement>(FOCUSABLE);
     (firstField ?? dialogRef.current)?.focus();
+    // A text already filled in (a task to complete, a note to edit) is continued, not typed in
+    // front of: focus alone leaves the caret at its start.
+    if (firstField instanceof HTMLTextAreaElement) {
+      firstField.setSelectionRange(firstField.value.length, firstField.value.length);
+    }
 
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";

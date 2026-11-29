@@ -13,8 +13,9 @@ import { TaskSheet } from "../components/tasks/TaskSheet";
 /**
  * À faire (decision 0018): what there is to do, newest first, each ticked from its own box; the
  * tasks done fold away below, with the day each was done. A task is about no student, one or
- * several. Offline, adding and ticking are kept on the phone and sent later; editing and deleting
- * need a connection. What the server refused is listed first, to be checked.
+ * several. Offline, adding and ticking are kept on the phone and sent later; a task added here
+ * can be edited or deleted until it starts being sent (decision 0020), others need a connection.
+ * What the server refused is listed first, to be checked.
  */
 export function Tasks() {
   const { t } = useTranslation();

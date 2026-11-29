@@ -109,8 +109,11 @@ list is one read (`GET /tasks`), filtered on the phone for every screen, so it r
 
 Offline (or when the server can't be reached), adding and ticking still work: they are kept on
 the phone and sent later (0018), and the task says « En attente d'envoi ». The sheet says so
-first (« Hors ligne : la tâche sera gardée… »). A task added here can't be opened to edit until
-it is sent; editing and deleting need a connection. What the server refused is listed at the
+first (« Hors ligne : la tâche sera gardée… »). A task added here opens to edit or delete, on the
+phone alone, until it starts being sent (decision 0020); from then it reads « En attente d'envoi,
+modifiable une fois envoyée » and can't be opened until the server has it (if it started being
+sent while open, the sheet says « Cette tâche est en cours d'envoi… »). Editing and deleting a
+task the server has need a connection. What the server refused is listed at the
 top, in red (« N tâche(s) non enregistrée(s) : à vérifier »), with the text, what was done on the
 phone and the reason, until « J'ai vérifié ».
 
@@ -164,6 +167,11 @@ PDF, since those are sent to parents.
 The departure/return action follows the **enrolment periods**, not `status`: a student set to
 inactive by hand still has an open period, and only "Marquer comme parti" fixes that. The edit
 form has no status field for the same reason.
+
+Offline, none of the « ⋯ » menu's actions can be done, so each row says « Hors ligne · noter pour
+plus tard » with a « + » and opens a new task about the student, worded after the action
+(« Marquer comme parti »; « Modifier la fiche : » to complete, the caret at the end), to edit and
+add: done at home once back online (decision 0020).
 
 ## Bilan › Mois and Année
 

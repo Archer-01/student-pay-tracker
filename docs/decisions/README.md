@@ -32,8 +32,9 @@ every change: a commit message is enough for those.
 | [0015](0015-correcting-a-join-date.md) | A mistyped join date can be corrected, until something depends on it | Accepted |
 | [0016](0016-deploy-from-github-actions.md) | GitHub Actions deploys main, after the tests, and waits until it is live | Accepted |
 | [0017](0017-record-payments-offline.md) | Payments can be recorded offline, kept on the phone and sent later | Accepted |
-| [0018](0018-to-do-list.md) | A to-do list: tasks about no student, one or several, kept on the phone offline too | Accepted |
+| [0018](0018-to-do-list.md) | A to-do list: tasks about no student, one or several, kept on the phone offline too | Accepted (editing a task kept on the phone: 0020) |
 | [0019](0019-brave-storage-on-code-run.md) | No custom domain for now: Brave can't protect Ardoise's storage, and that is accepted | Accepted |
+| [0020](0020-notes-for-later-and-kept-tasks.md) | Offline, the student's menu offers « Noter pour plus tard », and a task added on the phone can be changed until it is sent | Accepted |
 
 ## Template
 

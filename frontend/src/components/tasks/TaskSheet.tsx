@@ -1,11 +1,11 @@
 import { useContext, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { createTask, deleteTask, listStudents, updateTask } from "../../api/endpoints";
-import type { Task } from "../../api/types";
+import type { ShownTask } from "../../lib/tasks";
 import { useApi } from "../../lib/useApi";
 import { useAccount } from "../../lib/authContext";
 import { useReadOnly } from "../../lib/connectivity";
-import { newPaymentKey, queueTask } from "../../lib/outbox";
+import { deleteKeptTask, editKeptTask, newPaymentKey, queueTask } from "../../lib/outbox";
 import { later } from "../../lib/outboxSender";
 import { PaymentSheetContext } from "../../lib/paymentSheetContext";
 import { useMutation } from "../../lib/useMutation";
@@ -23,12 +23,18 @@ type Picked = { id: number; full_name: string };
 
 /** The phone couldn't keep a task (storage full or blocked): said as such, not as a server error. */
 class NotKept extends Error {}
+/** A task kept here whose sending started meanwhile: no longer the phone's alone to change. */
+class SentMeanwhile extends Error {}
+/** Editing or deleting a task kept here, refused by storage (blocked): nothing changed. */
+class ChangeNotKept extends Error {}
 
 type Props = {
-  /** The task to edit; none to create one. */
-  task?: Task;
+  /** The task to edit (one kept on the phone too, decision 0020); none to create one. */
+  task?: ShownTask;
   /** Students already picked for a new task (opened from a student's page). */
   presetStudents?: Picked[];
+  /** The text a new task starts with (« Noter pour plus tard », decision 0020). */
+  presetText?: string;
   onDone: () => void;
   onClose: () => void;
 };
@@ -39,11 +45,12 @@ type Props = {
  *
  * A new task is sent with its own key and account. Offline, or when the server can't be reached,
  * it is kept on the phone and sent later (with the same key: if the first try did arrive, the
- * server answers with what it has). Editing and deleting need a connection.
+ * server answers with what it has). Editing and deleting a task the server has need a connection;
+ * one kept here and never tried is changed or taken out on the phone alone (decision 0020).
  */
-export function TaskSheet({ task, presetStudents = [], onDone, onClose }: Props) {
+export function TaskSheet({ task, presetStudents = [], presetText = "", onDone, onClose }: Props) {
   const { t } = useTranslation();
-  const [text, setText] = useState(task?.text ?? "");
+  const [text, setText] = useState(task?.text ?? presetText);
   const [picked, setPicked] = useState<Picked[]>(task?.students ?? presetStudents);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +61,16 @@ export function TaskSheet({ task, presetStudents = [], onDone, onClose }: Props)
   const announce = useContext(PaymentSheetContext)?.changed;
   const save = useMutation(async (students: Picked[]) => {
     const body = { text: text.trim(), student_ids: students.map((s) => s.id) };
+    if (task?.keptKey) {
+      let edited: boolean;
+      try {
+        edited = editKeptTask(task.keptKey, { text: body.text, students });
+      } catch {
+        throw new ChangeNotKept();
+      }
+      if (!edited) throw new SentMeanwhile();
+      return;
+    }
     if (task) {
       await updateTask(task.id, body);
       return;
@@ -68,7 +85,9 @@ export function TaskSheet({ task, presetStudents = [], onDone, onClose }: Props)
         throw new NotKept();
       }
     };
-    if (readOnly) return keep(false);
+    // Known to be offline (the phone says so even before a read fails): kept untried, so it can
+    // still be changed on the phone (decision 0020).
+    if (readOnly || navigator.onLine === false) return keep(false);
     try {
       await createTask({ ...body, idempotency_key: key, ...(account !== null ? { account_id: account } : {}) });
     } catch (err) {
@@ -102,18 +121,35 @@ export function TaskSheet({ task, presetStudents = [], onDone, onClose }: Props)
       await save.mutate([...picked, ...typed]);
       onDone();
     } catch (err) {
-      setError(err instanceof NotKept ? t("tasks.notKept") : resolveErrorMessage(err, t));
+      setError(message(err));
     }
+  }
+
+  function message(err: unknown): string {
+    if (err instanceof NotKept) return t("tasks.notKept");
+    if (err instanceof ChangeNotKept) return t("tasks.tickNotKept");
+    if (err instanceof SentMeanwhile) return t("tasks.sendingNow");
+    return resolveErrorMessage(err, t);
   }
 
   async function confirmDelete() {
     if (!task) return;
     try {
-      await remove.mutate(task.id);
+      if (task.keptKey) {
+        let deleted: boolean;
+        try {
+          deleted = deleteKeptTask(task.keptKey);
+        } catch {
+          throw new ChangeNotKept();
+        }
+        if (!deleted) throw new SentMeanwhile();
+      } else {
+        await remove.mutate(task.id);
+      }
       onDone();
     } catch (err) {
       setAskingDelete(false);
-      setError(resolveErrorMessage(err, t));
+      setError(message(err));
     }
   }
 
@@ -186,7 +222,7 @@ export function TaskSheet({ task, presetStudents = [], onDone, onClose }: Props)
           )}
         </fieldset>
 
-        {readOnly && !task && <p className="text-sm text-muted">{t("tasks.formOffline")}</p>}
+        {readOnly && (!task || task.keptKey) && <p className="text-sm text-muted">{t("tasks.formOffline")}</p>}
 
         {askingDelete ? (
           <ConfirmBox

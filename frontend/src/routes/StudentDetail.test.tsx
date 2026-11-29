@@ -7,7 +7,7 @@ import * as endpoints from "../api/endpoints";
 import { PaymentSheetProvider } from "../components/PaymentSheet";
 import { StudentDetail } from "./StudentDetail";
 import { reportStored, resetConnectivity } from "../lib/connectivity";
-import { markSent, queuePayment, sentOf } from "../lib/outbox";
+import { markSent, OUTBOX_KEY, queuePayment, sentOf } from "../lib/outbox";
 import { SignedIn } from "../test/auth";
 
 function student(over: Partial<Record<string, unknown>> = {}) {
@@ -36,16 +36,16 @@ function Location() {
   return <output data-testid="location">{pathname + search}</output>;
 }
 
-function renderPage(route = "/students/5") {
-  renderWithProviders(
+function renderPage(route = "/students/5", { signedIn = false } = {}) {
+  const page = (
     <PaymentSheetProvider>
       <Routes>
         <Route path="/students/:id" element={<StudentDetail />} />
       </Routes>
       <Location />
-    </PaymentSheetProvider>,
-    { route },
+    </PaymentSheetProvider>
   );
+  renderWithProviders(signedIn ? <SignedIn>{page}</SignedIn> : page, { route });
 }
 
 beforeEach(() => {
@@ -184,19 +184,65 @@ describe("StudentDetail contact buttons", () => {
 });
 
 describe("StudentDetail offline", () => {
-  it("keeps calling and paying possible but switches off everything else that would save", async () => {
+  it("keeps calling and paying possible, and turns the menu's actions into notes for later", async () => {
     vi.spyOn(endpoints, "getStudent").mockResolvedValue(student({ phone: "0612345678" }) as never);
     vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
-    renderPage();
+    vi.spyOn(endpoints, "listStudents").mockResolvedValue([] as never);
+    const create = vi.spyOn(endpoints, "createTask");
+    const leave = vi.spyOn(endpoints, "recordLeave");
+    renderPage("/students/5", { signedIn: true });
     await screen.findByRole("link", { name: /^Call/ });
     act(() => reportStored("2026-11-14T09:41:00"));
     // A payment taken offline is kept on the phone (decision 0017); the rest needs the server.
     expect(screen.getByRole("button", { name: /record a payment/i })).toBeEnabled();
-    await userEvent.click(screen.getByRole("button", { name: /more actions/i }));
-    expect(screen.getByRole("button", { name: /mark as left/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /edit details/i })).toBeDisabled();
     expect(screen.getByRole("link", { name: /^Call/ })).toBeInTheDocument(); // a phone call needs no internet
+    await userEvent.click(screen.getByRole("button", { name: /more actions/i }));
+    // Each action says it can only be noted, and opens a task already worded (decision 0020).
+    expect(screen.getAllByText("Offline · note it for later")).toHaveLength(4);
+    await userEvent.click(screen.getByRole("button", { name: /mark as left/i }));
+    const sheet = within(screen.getByRole("dialog", { name: "New task" }));
+    expect(sheet.getByLabelText("What needs doing")).toHaveValue("Mark as left");
+    expect(sheet.getByRole("button", { name: "Remove Fatima Zahra" })).toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("button", { name: "Add task" }));
+    expect(JSON.parse(localStorage.getItem(OUTBOX_KEY) ?? "[]")).toEqual([
+      expect.objectContaining({
+        kind: "task", text: "Mark as left", students: [{ id: 5, full_name: "Fatima Zahra" }], attempted: false,
+      }),
+    ]);
+    expect(create).not.toHaveBeenCalled();
+    expect(leave).not.toHaveBeenCalled();
     act(() => resetConnectivity());
+  });
+
+  it("words the note after the action: a return for a student who left, details to complete, the caret at the end", async () => {
+    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
+    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([closed] as never);
+    vi.spyOn(endpoints, "listStudents").mockResolvedValue([] as never);
+    renderPage();
+    await screen.findByRole("heading", { name: "Fatima Zahra" });
+    act(() => reportStored("2026-11-14T09:41:00"));
+    await openMenu();
+    await userEvent.click(screen.getByRole("button", { name: /mark as returned/i }));
+    expect(screen.getByLabelText("What needs doing")).toHaveValue("Mark as returned");
+    await userEvent.click(screen.getByRole("button", { name: /close/i }));
+    await openMenu();
+    await userEvent.click(screen.getByRole("button", { name: /edit details/i }));
+    const text = screen.getByLabelText<HTMLTextAreaElement>("What needs doing");
+    expect(text).toHaveValue("Edit details: ");
+    // The caret waits at the end, so typing completes the sentence.
+    expect(text).toHaveFocus();
+    expect(text.selectionStart).toBe("Edit details: ".length);
+    act(() => resetConnectivity());
+  });
+
+  it("opens the actions themselves online, with no note for later", async () => {
+    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
+    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
+    renderPage();
+    await openMenu();
+    expect(screen.queryByText("Offline · note it for later")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /mark as left/i }));
+    expect(screen.queryByLabelText("What needs doing")).toBeNull();
   });
 });
 

@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "../test/render";
 import * as endpoints from "../api/endpoints";
 import { reportOffline } from "../lib/connectivity";
 import { ApiError } from "../api/client";
-import { markRefused, OUTBOX_KEY, queueTask, queueTick, removeEntry } from "../lib/outbox";
+import { editKeptTask, markAttempted, markRefused, OUTBOX_KEY, queueTask, queueTick, removeEntry } from "../lib/outbox";
 import { SignedIn } from "../test/auth";
 import { Tasks } from "./Tasks";
 
@@ -172,11 +172,11 @@ describe("Tasks", () => {
     expect(endpoints.deleteTask).toHaveBeenCalledWith(3);
   });
 
-  it("offline, edits and deletes nothing, but adds and ticks on the phone (decision 0018)", async () => {
+  it("offline, edits no task the server has, but adds and ticks on the phone (decision 0018)", async () => {
     renderSignedIn();
     await screen.findByText("Appeler le propriétaire");
     act(() => reportOffline());
-    // Editing needs a connection: the text no longer opens the task.
+    // Editing the server's tasks needs a connection: their text no longer opens them.
     expect(screen.queryByRole("button", { name: /Appeler le propriétaire/ })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "New task" }));
@@ -184,11 +184,11 @@ describe("Tasks", () => {
     await userEvent.type(dialog().getByLabelText("What needs doing"), "Rappeler Karim");
     await userEvent.click(dialog().getByRole("button", { name: "Add task" }));
     expect(endpoints.createTask).not.toHaveBeenCalled();
-    // On top, said to be waiting, and not editable until sent.
+    // On top, said to be waiting, and still the phone's to change (decision 0020).
     const first = within(openList().getAllByRole("listitem")[0]!);
     expect(first.getByText("Rappeler Karim")).toBeInTheDocument();
-    expect(first.getByText(/Waiting to be sent/)).toBeInTheDocument();
-    expect(first.queryByRole("button")).toBeNull();
+    expect(first.getByText("Waiting to be sent")).toBeInTheDocument();
+    expect(first.getByRole("button", { name: /Rappeler Karim/ })).toBeInTheDocument();
 
     // Ticking it goes into the task itself; ticking a server task keeps a tick.
     await userEvent.click(screen.getByRole("checkbox", { name: "Mark as done: Rappeler Karim" }));
@@ -198,6 +198,86 @@ describe("Tasks", () => {
       expect.objectContaining({ kind: "task", account: 7, text: "Rappeler Karim", doneOn: today, attempted: false }),
       expect.objectContaining({ kind: "tick", account: 7, taskId: 3, done: true, on: today }),
     ]);
+  });
+
+  it("offline, edits and deletes a task added on the phone until it starts being sent (decision 0020)", async () => {
+    queueTask({ key: "k1", account: 7, text: "Rappeler Karim", students: [], doneOn: null });
+    queueTask({ key: "k2", account: 7, text: "Demander le numéro", students: [], doneOn: null }, { attempted: true });
+    renderSignedIn();
+    await screen.findByText("Appeler le propriétaire");
+    act(() => reportOffline());
+    // Tried already: the server may have it, so it waits as it is.
+    const tried = within(screen.getByText("Demander le numéro").closest("li")!);
+    expect(tried.getByText("Waiting to be sent, editable once sent")).toBeInTheDocument();
+    expect(tried.queryByRole("button")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /Rappeler Karim/ }));
+    expect(dialog().getByText(/this task will be kept on the phone/)).toBeInTheDocument();
+    const text = dialog().getByLabelText("What needs doing");
+    await userEvent.clear(text);
+    await userEvent.type(text, "Rappeler Karim lundi");
+    await userEvent.type(dialog().getByRole("textbox", { name: "Search for a student" }), "Karim");
+    await userEvent.click(dialog().getByRole("button", { name: "Karim Bennis" }));
+    await userEvent.click(dialog().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(stored()[0]).toMatchObject({
+      key: "k1", text: "Rappeler Karim lundi", students: [{ id: 14, full_name: "Karim Bennis" }], attempted: false,
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: /Rappeler Karim lundi/ }));
+    await userEvent.click(dialog().getByRole("button", { name: "Delete task" }));
+    await userEvent.click(dialog().getByRole("button", { name: "Yes, delete" }));
+    // Gone at once, and nothing was asked of the server.
+    expect(screen.queryByText("Rappeler Karim lundi")).toBeNull();
+    expect(stored()).toEqual([expect.objectContaining({ key: "k2" })]);
+    expect(endpoints.updateTask).not.toHaveBeenCalled();
+    expect(endpoints.deleteTask).not.toHaveBeenCalled();
+  });
+
+  it("says so when a task kept on the phone starts being sent while it is open", async () => {
+    queueTask({ key: "k1", account: 7, text: "Rappeler Karim", students: [], doneOn: null });
+    renderSignedIn();
+    await screen.findByText("Appeler le propriétaire");
+    act(() => reportOffline());
+    await userEvent.click(screen.getByRole("button", { name: /Rappeler Karim/ }));
+    await userEvent.type(dialog().getByLabelText("What needs doing"), " lundi");
+    act(() => markAttempted("k1")); // the queue picked it up meanwhile
+    await userEvent.click(dialog().getByRole("button", { name: "Save" }));
+    expect(dialog().getByText("This task is being sent: you can change or delete it once it's sent.")).toBeInTheDocument();
+    expect(stored()[0]).toMatchObject({ text: "Rappeler Karim" });
+    await userEvent.click(dialog().getByRole("button", { name: "Delete task" }));
+    await userEvent.click(dialog().getByRole("button", { name: "Yes, delete" }));
+    expect(dialog().getByText("This task is being sent: you can change or delete it once it's sent.")).toBeInTheDocument();
+    expect(stored()).toHaveLength(1);
+  });
+
+  it("keeps a new task untried when the phone says it has no network, even before a read failed", async () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    onTestFinished(() => onLine.mockRestore());
+    renderSignedIn();
+    await userEvent.click(await screen.findByRole("button", { name: "New task" }));
+    await userEvent.type(dialog().getByLabelText("What needs doing"), "Rappeler Karim");
+    await userEvent.click(dialog().getByRole("button", { name: "Add task" }));
+    expect(endpoints.createTask).not.toHaveBeenCalled();
+    expect(stored()).toEqual([expect.objectContaining({ text: "Rappeler Karim", attempted: false })]);
+  });
+
+  it("shows a task that has just been sent as it last stood, edited and tried, until the list is read again", async () => {
+    queueTask({ key: "k1", account: 7, text: "Rappeler Karim", students: [], doneOn: null });
+    let answer!: (value: never) => void;
+    renderSignedIn();
+    await screen.findByText("Rappeler Karim");
+    act(() => {
+      editKeptTask("k1", { text: "Rappeler Karim lundi", students: [] });
+    });
+    vi.mocked(endpoints.listTasks).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    act(() => markAttempted("k1")); // the queue sends it…
+    act(() => removeEntry("k1")); // …and the server has it
+    const row = within(screen.getByText("Rappeler Karim lundi").closest("li")!);
+    expect(screen.queryByText("Rappeler Karim")).toBeNull();
+    expect(row.queryByRole("button")).toBeNull(); // tried: no longer the phone's to change
+    await act(async () => answer([task({ id: 9, text: "Rappeler Karim lundi" }), ...tasks] as never));
+    expect(screen.getByRole("button", { name: "Rappeler Karim lundi" })).toBeInTheDocument();
   });
 
   it("shows what waits on the phone after the app is reopened, ticks folded in", async () => {
@@ -260,14 +340,15 @@ describe("Tasks", () => {
   });
 
   it("lists what the server refused, with its reason, until checked", async () => {
-    queueTask({ key: "k1", account: 7, text: "Rappeler Karim", students: [], doneOn: null });
+    queueTask({ key: "k1", account: 7, text: "Mark as left", students: [{ id: 14, full_name: "Karim Bennis" }], doneOn: null });
     markRefused("k1", { message: "A student in this task no longer exists." });
     renderSignedIn();
     const card = within(await screen.findByRole("region", { name: "1 task not recorded: please check" }));
-    expect(card.getByText("Rappeler Karim")).toBeInTheDocument();
+    expect(card.getByText("Mark as left")).toBeInTheDocument();
+    expect(card.getByText("Karim Bennis")).toBeInTheDocument(); // the text alone doesn't say who
     expect(card.getByText("A student in this task no longer exists.")).toBeInTheDocument();
     // Not in the list as if it were waiting.
-    expect(openList().queryByText("Rappeler Karim")).toBeNull();
+    expect(openList().queryByText("Mark as left")).toBeNull();
     await userEvent.click(card.getByRole("button", { name: "I've checked" }));
     expect(screen.queryByRole("region", { name: /not recorded/ })).toBeNull();
     expect(stored()).toEqual([]);

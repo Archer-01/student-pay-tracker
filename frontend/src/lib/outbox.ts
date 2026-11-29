@@ -329,6 +329,40 @@ export function setKeptTaskDone(key: string, doneOn: string | null): boolean {
 }
 
 /**
+ * A task created here, edited before any sending was tried (decision 0020): the server has never
+ * seen it, so the entry is simply rewritten. False once a sending was tried (the server may hold
+ * it as first sent) or when it has just been sent: it can be edited once the list shows it sent.
+ */
+export function editKeptTask(key: string, change: { text: string; students: TaskEntry["students"] }): boolean {
+  const entry = asTask(writable().find((raw) => keyOf(raw) === key));
+  if (!entry || entry.attempted || entry.refused) return false;
+  update(key, (e) => ({ ...e, text: change.text, students: change.students }));
+  return true;
+}
+
+/**
+ * A task created here, deleted before any sending was tried (decision 0020): taken out of the
+ * queue, nothing to tell the server. False once a sending was tried, as for `editKeptTask`.
+ */
+export function deleteKeptTask(key: string): boolean {
+  const entry = asTask(writable().find((raw) => keyOf(raw) === key));
+  if (!entry || entry.attempted || entry.refused) return false;
+  removeEntry(key);
+  takenBackHere.add(key);
+  return true;
+}
+
+/**
+ * Tasks deleted on the phone (`deleteKeptTask`), so the list doesn't take their leaving the queue
+ * for a sending and keep them on screen (`useTaskList`). In memory: only this tab's screens care.
+ */
+const takenBackHere = new Set<string>();
+
+export function wasTakenBack(key: string): boolean {
+  return takenBackHere.has(key);
+}
+
+/**
  * A task created here, accepted by the server with another done state than the teacher's (a
  * resend of a create stored before the tick): in one write, the task becomes a tick for the id
  * the server gave, sent next. Returns the tick's key.
@@ -591,4 +625,5 @@ export function useWaitingCounts(): Map<number, number> {
 export function resetOutboxForTests(): void {
   snapshot = null;
   allSnapshot = null;
+  takenBackHere.clear();
 }

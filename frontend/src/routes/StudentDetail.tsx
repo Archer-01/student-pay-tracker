@@ -15,6 +15,7 @@ import { usePaymentSheet } from "../lib/paymentSheetContext";
 import { useReadOnly } from "../lib/connectivity";
 import { forgetSent, useWaitingMonths, type OutboxEntry } from "../lib/outbox";
 import { AuthContext } from "../lib/authContext";
+import { TaskSheet } from "../components/tasks/TaskSheet";
 import { StudentTasks } from "../components/tasks/StudentTasks";
 import { useFlashOnChange } from "../lib/useFlashOnChange";
 import { useMutation } from "../lib/useMutation";
@@ -40,7 +41,7 @@ import {
 } from "../components/icons";
 import { whatsappLink } from "../lib/phone";
 
-type OpenModal = null | "more" | "override" | "edit" | "note" | "leave" | "return" | { tile: MonthTile };
+type OpenModal = null | { noteText: string } | "more" | "override" | "edit" | "note" | "leave" | "return" | { tile: MonthTile };
 
 /**
  * One student, read top to bottom the way the teacher asks about them: who is this, are they up
@@ -177,9 +178,18 @@ export function StudentDetail() {
                   enrolled={enrolled}
                   onClose={close}
                   onPick={(next) => setOpenModal(next)}
+                  onNote={(noteText) => setOpenModal({ noteText })}
                 />
               )}
-              {typeof openModal === "object" && openModal !== null && (
+              {typeof openModal === "object" && openModal !== null && "noteText" in openModal && (
+                <TaskSheet
+                  presetStudents={[{ id: studentId, full_name: detail.full_name }]}
+                  presetText={openModal.noteText}
+                  onClose={close}
+                  onDone={handleSaved}
+                />
+              )}
+              {typeof openModal === "object" && openModal !== null && "tile" in openModal && (
                 <TileDetails
                   tile={openModal.tile}
                   studentId={studentId}
@@ -836,11 +846,14 @@ function MoreActions({
   enrolled,
   onClose,
   onPick,
+  onNote,
 }: {
   detail: StudentDetailOut;
   enrolled: boolean;
   onClose: () => void;
   onPick: (modal: "edit" | "leave" | "return" | "override") => void;
+  /** Offline: open a new task about this student, starting with this text (decision 0020). */
+  onNote: (text: string) => void;
 }) {
   const { t } = useTranslation();
   const readOnly = useReadOnly();
@@ -858,33 +871,48 @@ function MoreActions({
   }
 
   // Each action leads with its own picture, so the teacher can find one without reading the list.
-  const items: { label: string; icon: ComponentType<SVGProps<SVGSVGElement>>; onClick: () => void }[] = [
-    { label: t("detail.actions.edit"), icon: PencilIcon, onClick: () => onPick("edit") },
+  // Offline none of them can be done: each opens a task about the student instead, worded after
+  // the action, to do once back online (« Noter pour plus tard », decision 0020). The student is
+  // attached to the task, so the text doesn't repeat the name (and French « de » never has to
+  // agree with it). Two end on « : », to complete.
+  const items: { label: string; icon: ComponentType<SVGProps<SVGSVGElement>>; onClick: () => void; note?: string }[] = [
+    { label: t("detail.actions.edit"), icon: PencilIcon, onClick: () => onPick("edit"), note: t("detail.noteLater.edit") },
     // Follows the enrolment, not `status`: see `isEnrolled`.
     {
       label: t(enrolled ? "student.markLeft" : "student.markReturned"),
       icon: enrolled ? LeaveIcon : ReturnIcon,
       onClick: () => onPick(enrolled ? "leave" : "return"),
     },
-    { label: t("detail.actions.addOverride"), icon: CalendarIcon, onClick: () => onPick("override") },
+    {
+      label: t("detail.actions.addOverride"),
+      icon: CalendarIcon,
+      onClick: () => onPick("override"),
+      note: t("detail.noteLater.override"),
+    },
     { label: t("detail.downloadPdf"), icon: DownloadIcon, onClick: () => void handleDownload() },
   ];
   return (
     <Modal title={detail.full_name} onClose={onClose}>
       <ul className="-mx-2 flex flex-col">
-        {items.map(({ label, icon: Icon, onClick }) => (
+        {items.map(({ label, icon: Icon, onClick, note }) => (
           <li key={label}>
             <button
               type="button"
-              onClick={onClick}
-              disabled={readOnly}
-              className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left font-bold hover:bg-ground disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={readOnly ? () => onNote(note ?? label) : onClick}
+              className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left font-bold hover:bg-ground"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
                 <Icon className="h-5 w-5" />
               </span>
-              <span className="min-w-0 flex-1">{label}</span>
-              <ChevronRightIcon className="h-5 w-5 shrink-0 text-muted" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                {label}
+                {readOnly && <span className="text-sm font-normal text-muted">{t("detail.noteLater.hint")}</span>}
+              </span>
+              {readOnly ? (
+                <PlusIcon className="h-5 w-5 shrink-0 text-brand" />
+              ) : (
+                <ChevronRightIcon className="h-5 w-5 shrink-0 text-muted" />
+              )}
             </button>
           </li>
         ))}

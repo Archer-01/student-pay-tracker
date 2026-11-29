@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { ShownTask } from "../../lib/tasks";
+import { canEdit, type ShownTask } from "../../lib/tasks";
 import { formatDate, todayIso } from "../../lib/dates";
 
 type Props = {
@@ -9,8 +9,8 @@ type Props = {
   /** The server refused the last tick: said here, on the task. */
   error?: string;
   /**
-   * Offline, or created here and not sent yet: it can be ticked (kept on the phone, decision
-   * 0018), not edited or deleted.
+   * Offline: it can be ticked (kept on the phone, decision 0018), and edited only if it was
+   * created here and never tried (decision 0020, `canEdit`).
    */
   readOnly: boolean;
   /** On a student's page, that student goes without saying: only the others are named. */
@@ -45,7 +45,7 @@ export function TaskRow({ task, done: isDone, error, readOnly, hideStudentId, on
       )}
       {/* On its own line, in the brand colour like a waiting payment: what isn't sent stands out. */}
       {task.waiting && (
-        <span className="block text-sm font-bold text-brand">{t(task.keptKey ? "tasks.waitingKept" : "tasks.waiting")}</span>
+        <span className="block text-sm font-bold text-brand">{t(task.tried ? "tasks.waitingKept" : "tasks.waiting")}</span>
       )}
       {error && <span className="block text-sm font-bold text-bad">{error}</span>}
     </>
@@ -62,7 +62,7 @@ export function TaskRow({ task, done: isDone, error, readOnly, hideStudentId, on
           className="h-5 w-5 accent-brand"
         />
       </label>
-      {readOnly || task.keptKey ? (
+      {!canEdit(task, readOnly) ? (
         <div className="min-w-0 flex-1 py-2.5">{body}</div>
       ) : (
         <button

@@ -20,15 +20,26 @@ export function tasksOf<T extends Task>(tasks: T[], studentId: number): T[] {
 
 /**
  * A task as the teacher sees it: the server's, with what waits on the phone folded in (decision
- * 0018). One created here and not sent yet has no id from the server: `keptKey` names it, and it
- * can't be edited or deleted until it is sent.
+ * 0018). One created here and not sent yet has no id from the server: `keptKey` names it. It can
+ * be edited or deleted on the phone until a sending is tried (decision 0020), then not until the
+ * server has it.
  */
 export type ShownTask = Task & {
   /** Created on the phone, not sent yet: its key in the queue. */
   keptKey?: string;
+  /** Created on the phone and a sending tried: the server may have it, so it stays as it is. */
+  tried?: boolean;
   /** Created or ticked on the phone, waiting to be sent. */
   waiting?: boolean;
 };
+
+/**
+ * Whether the row opens to edit: a task the server has, online; a task kept here, never tried,
+ * offline too (decision 0020).
+ */
+export function canEdit(task: ShownTask, readOnly: boolean): boolean {
+  return task.keptKey ? !task.tried : !readOnly;
+}
 
 /** A stable key for a row: the queue's key until the server gives an id. */
 export function rowKey(task: ShownTask): string {
@@ -46,7 +57,12 @@ export function withKept(tasks: Task[], kept: (TaskEntry | TickEntry)[]): ShownT
   const ticks = new Map(waiting.flatMap((e) => (e.kind === "tick" ? [[e.taskId, e] as const] : [])));
   const created: ShownTask[] = waiting.flatMap((e) =>
     e.kind === "task"
-      ? [{ id: 0, text: e.text, done_on: e.doneOn, created_at: e.queuedAt, students: e.students, keptKey: e.key, waiting: true }]
+      ? [
+          {
+            id: 0, text: e.text, done_on: e.doneOn, created_at: e.queuedAt, students: e.students,
+            keptKey: e.key, waiting: true, ...(e.attempted ? { tried: true } : {}),
+          },
+        ]
       : [],
   );
   const server: ShownTask[] = tasks.map((task) => {

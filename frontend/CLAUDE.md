@@ -135,8 +135,9 @@ chrome:
 
 The app opens without a connection and shows the last data the server gave for any screen, with a
 banner saying how old it is. Taking a payment, and adding or ticking a task, work offline: kept on
-the phone and sent later (decisions 0017 and 0018, below). Anything else is noted as a task and
-done online; don't add another offline action without a decision record.
+the phone and sent later (decisions 0017 and 0018, below); a task added here can be edited or
+deleted until it starts being sent (0020). Anything else is noted as a task and done online; don't
+add another offline action without a decision record.
 
 - **Service worker**: `sw/service-worker.js`, built into `dist/sw.js` by a plugin in
   `vite.config.ts`, registered in `main.tsx` for production builds only (`vite dev` and tests have
@@ -220,8 +221,20 @@ done online; don't add another offline action without a decision record.
   d'envoi ».
 - **Signing out** with payments or tasks waiting asks first (Réglages): they stay on the phone,
   tagged with the account, and go once it signs in again. Asked, not refused: nothing is lost.
-- Everything else that saves stays disabled offline (`useReadOnly()`); tasks' editing and
-  deleting too.
+- Everything else that saves stays disabled offline (`useReadOnly()`), and so does editing or
+  deleting a task the server has. The student page's « ⋯ » actions instead open a new task
+  about the student, worded after the action (« Noter pour plus tard », decision 0020), so the
+  teacher notes them in class. The text never repeats the name (attached to the task): French
+  « de » doesn't elide before one. `Modal` puts the caret at the end of a filled textarea.
+- **No try while `navigator.onLine` is false**: the sender skips the visibility flush then,
+  unless the app is live (a read just succeeded: `onLine` can be wrong, and a payment mustn't
+  wait for a relaunch), and `TaskSheet` keeps a new task untried. A failed try would make
+  the entry `attempted`, no longer the phone's to take back or change.
+- **A task kept here and never tried is the phone's alone** (decision 0020): `editKeptTask` and
+  `deleteKeptTask` rewrite or remove its entry, offline too, and refuse once it is `attempted`
+  (the server may hold it as first sent) or refused; the sheet then says it is being sent. Its
+  row opens to edit only while it isn't tried (`canEdit`, `ShownTask.tried`). A deletion is remembered in memory
+  (`wasTakenBack`) so `useTaskList` doesn't take it for a sending and keep it on screen.
 - **Protected storage** (`navigator.storage.persist()`) is asked for on every warmup, and from
   « Protéger les données d'Ardoise » in Réglages. Chromium never asks the user: it grants an
   installed WebAPK (Chrome only) or a top-ten "important" site by registrable domain, and
@@ -230,7 +243,7 @@ done online; don't add another offline action without a decision record.
 - **Tasks** (decision 0018) are one read, `GET /tasks`, that every screen filters (`lib/tasks.ts`),
   never a per-student address, so all of them read offline from one copy. `useTaskList()` reloads
   it on the payments `version` and folds in what waits on the phone (`withKept`): tasks added
-  here (`keptKey`, not editable until sent) and the latest tick per task.
+  here (`keptKey`, editable until tried) and the latest tick per task.
 - **Tasks and ticks share the payments' queue**: kinds `task` v1 and `tick` v1 in
   `ardoise.outbox`, same rules (unknown kept untouched, damaged set aside, only a 2xx removes,
   `later()` keeps). Payment readers (`entriesOf`, `useOutbox`, the sent copy, the health panel's
@@ -284,8 +297,9 @@ to this list deliberately.
 Reuse `Modal` for any overlay: it makes `aria-modal="true"` true. A question before a save goes
 in the page with `ConfirmBox`, never `window.confirm`: a browser pop-up looks foreign in the
 installed app (`ClassDetail` still has one, to move). Focus moves to the first field
-(not the × button), Tab wraps inside the panel, closing returns focus to the opener, and the page
-behind can't scroll.
+(not the × button), with the caret at the end of a textarea already filled in (a note, a task to
+complete), Tab wraps inside the panel, closing returns focus to the opener, and the page behind
+can't scroll.
 
 ## Tests
 
