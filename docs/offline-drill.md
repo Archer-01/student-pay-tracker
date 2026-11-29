@@ -53,7 +53,9 @@ compare against at the end.
 8. **Signed out meanwhile.** Take a payment offline, sign out from Réglages (it must ask first,
    saying the payment stays on the phone), sign back in as `dev`, online: it is sent.
 9. **A new version.** After the next deploy, open Ardoise once online, close it, go offline,
-   reopen: every screen still opens, and a payment can still be taken.
+   reopen: every screen still opens, and a payment can still be taken. Open Bilan › Année too:
+   its address changed with the school year (decision 0022), so it reads offline only once a
+   copy was made online after the update.
 10. **Tasks.** Airplane mode on. In À faire, add a task about a student, lock the phone and
     unlock it (it must stay editable), tick it, and tick another task that was already there.
     Both read « En attente d'envoi ». Open the new one, fix its text and save; add a second one

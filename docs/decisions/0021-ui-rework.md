@@ -43,6 +43,9 @@ with smaller text than on the phone.
   and on the student page.
 - **A computer (D4, option A):** Accueil, the student page and Bilan get two columns from about
   1100 px; forms and Réglages stay one column, about 640 px wide; text is the phone's 17 px.
+  As built: from Tailwind's `xl` (a 1280 px window); among Bilan's tabs only Mois has two
+  columns, inside the list width every tab keeps (so the title and tabs don't move from tab to
+  tab, and Année's and Partis's lists don't stretch); text was already 17 px at every width.
 - **Consistency fixes, all eighteen from the audits**: one sheet-button layout and one question
   wording; the add button in the header of every list (no floating button over a row's pill);
   the same debt in the same colour everywhere (amber one month, red two or more); groups written
