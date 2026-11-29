@@ -8,9 +8,12 @@ import { ApiError } from "../api/client";
  *   2. Otherwise use `ApiError.message` — the backend already localizes domain `detail`
  *      (via the `Accept-Language` the client sends), and validation errors flatten to a string.
  *   3. Fall back to a generic localized message for anything non-`ApiError`.
+ * An answer that isn't Ardoise's own (a proxy's 502 during a deploy, a crash page) has only the
+ * browser's English status text ("Internal Server Error"): it gets a localized line instead.
  */
 export function resolveErrorMessage(err: unknown, t: TFunction): string {
   if (err instanceof ApiError) {
+    if (!err.fromServer) return t("errors.server");
     if (err.code && i18n.exists(`errors.${err.code}`)) {
       return t(`errors.${err.code}`);
     }

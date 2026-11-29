@@ -16,7 +16,7 @@ import { useMutation } from "../lib/useMutation";
 import { resolveErrorMessage } from "../lib/errors";
 import { classLabel } from "../lib/classes";
 import { slugify } from "../lib/slug";
-import { AsyncView, Button, Modal, Select, TextField } from "../components/ui";
+import { AsyncView, Button, ConfirmBox, Modal, Select, TextField } from "../components/ui";
 import { OwedPill } from "../components/people";
 import { StudentRow, StudentRows } from "../components/StudentRow";
 import { ChevronLeftIcon, PlusIcon } from "../components/icons";
@@ -73,12 +73,12 @@ function ClassView({
   const [actionError, setActionError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const remove = useMutation(deleteClass);
+  const [askingDelete, setAskingDelete] = useState(false);
   const moneyFacts = useMoneyFacts();
   const readOnly = useReadOnly();
   const label = classLabel(schoolClass);
 
   async function handleDelete() {
-    if (!window.confirm(t("classes.deleteConfirm"))) return;
     setActionError(null);
     try {
       await remove.mutate(schoolClass.id);
@@ -86,6 +86,7 @@ function ClassView({
     } catch (err) {
       // The common failure is a 409: the class still has students. Show the backend's
       // already-localized detail rather than guessing at the reason.
+      setAskingDelete(false);
       setActionError(resolveErrorMessage(err, t));
     }
   }
@@ -207,17 +208,30 @@ function ClassView({
       {downloadError && <p className="text-sm font-bold text-bad">{downloadError}</p>}
 
       {/* Alone at the bottom, away from the everyday buttons: deleting is rare and needs the
-          class to be empty first. */}
+          class to be empty first (every student assigned counts, former ones too, as on the
+          server), so it is only offered then, and asked in the page, never a browser pop-up. */}
       <div className="flex flex-col gap-2 border-t border-line pt-5">
-        <Button
-          variant="ghost"
-          onClick={handleDelete}
-          pending={remove.status === "pending"}
-          disabled={readOnly}
-          className="text-bad sm:self-start"
-        >
-          {t("classes.delete")}
-        </Button>
+        {schoolClass.student_count > 0 ? (
+          <p className="text-sm text-muted">{t("classes.deleteNeedsEmpty")}</p>
+        ) : askingDelete ? (
+          <ConfirmBox
+            danger
+            messages={[t("classes.deleteConfirm")]}
+            confirmLabel={t("classes.deleteYes")}
+            pending={remove.status === "pending"}
+            onConfirm={() => void handleDelete()}
+            onCancel={() => setAskingDelete(false)}
+          />
+        ) : (
+          <Button
+            variant="ghost"
+            onClick={() => setAskingDelete(true)}
+            disabled={readOnly}
+            className="text-bad sm:self-start"
+          >
+            {t("classes.delete")}
+          </Button>
+        )}
         {actionError && <p className="text-sm font-bold text-bad">{actionError}</p>}
       </div>
     </div>

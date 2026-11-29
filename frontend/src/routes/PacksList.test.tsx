@@ -88,6 +88,13 @@ describe("PacksList", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: /Ancien pack/ }));
     await userEvent.click(screen.getByRole("button", { name: /delete this pack/i }));
+    // Deleting can't be undone: asked first, in the sheet.
+    expect(screen.getByText(/Delete the pack “Ancien pack”\? This can't be undone\./)).toBeInTheDocument();
+    expect(endpoints.deletePack).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "No, go back" }));
+    expect(endpoints.deletePack).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /delete this pack/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
     await waitFor(() => expect(endpoints.deletePack).toHaveBeenCalledWith(9));
   });
 

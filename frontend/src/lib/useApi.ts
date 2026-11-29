@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { ApiError } from "../api/client";
 import i18n from "../i18n";
+import { resolveErrorMessage } from "./errors";
 
 /** How old the data on screen may be before coming back to the app fetches it again. */
 const STALE_AFTER_MS = 30_000;
@@ -34,7 +35,7 @@ export function useApi<T>(fetcher: () => Promise<T>, deps: unknown[]): AsyncStat
       })
       .catch((err) => {
         if (cancelled) return;
-        const message = err instanceof ApiError ? err.message : i18n.t("common.error");
+        const message = err instanceof ApiError ? resolveErrorMessage(err, i18n.t) : i18n.t("common.error");
         setState({ status: "error", error: message });
       });
     return () => {

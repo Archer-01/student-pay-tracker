@@ -105,6 +105,24 @@ describe("StudentDetail status", () => {
     expect(screen.getByRole("button", { name: /November 2026 · to pay/ })).toBeInTheDocument();
   });
 
+  it("says at the top that a former student left, even while the debt leads the page", async () => {
+    vi.spyOn(endpoints, "getStudent").mockResolvedValue(
+      student({ status: "inactive", months_overdue: 1, amount_owed: "200.00" }) as never,
+    );
+    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([closed] as never);
+    renderPage();
+    expect(await screen.findByText(/1 month unpaid · 200 DH/)).toBeInTheDocument();
+    expect(screen.getByText("Left on Oct 15, 2026")).toBeInTheDocument();
+  });
+
+  it("says nothing about leaving for a current student", async () => {
+    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
+    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
+    renderPage();
+    await screen.findByRole("heading", { name: "Fatima Zahra" });
+    expect(screen.queryByText(/^Left on/)).toBeNull();
+  });
+
   it("says plainly when the student is up to date", async () => {
     vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
     vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);

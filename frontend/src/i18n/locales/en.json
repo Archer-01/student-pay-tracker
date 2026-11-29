@@ -156,7 +156,8 @@
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "network": "No connection: nothing was saved. Try again once you're online.",
-    "offline": "Not available offline yet: open this screen once you're online."
+    "offline": "Not available offline yet: open this screen once you're online.",
+    "server": "Ardoise isn't answering right now. Try again in a moment."
   },
   "classes": {
     "empty": "No groups yet. Pick a level, then name the group (e.g. Groupe A).",
@@ -171,7 +172,7 @@
     "rename": "Rename",
     "renameTitle": "Rename the group",
     "delete": "Delete the group",
-    "deleteConfirm": "Delete this group? It must have no students.",
+    "deleteConfirm": "Delete this group?",
     "unassigned": "No group",
     "validation": {
       "nameRequired": "The group's name is required"
@@ -193,7 +194,9 @@
     "moveNoOther": "No other group yet. Create one in Levels and groups.",
     "moved_one": "{{count}} student moved to {{group}}.",
     "moved_other": "{{count}} students moved to {{group}}.",
-    "moveChoose": "Choose a group"
+    "moveChoose": "Choose a group",
+    "deleteYes": "Yes, delete",
+    "deleteNeedsEmpty": "To delete this group, first move all its students, former ones included, to another group."
   },
   "packs": {
     "empty": "No packs yet. Create one to set your prices.",
@@ -222,7 +225,9 @@
     "retireHint": "New students can no longer get it; those who have it keep it.",
     "delete": "Delete this pack",
     "retired": "retired",
-    "filterLabel": "Filter by level"
+    "filterLabel": "Filter by level",
+    "deleteConfirm": "Delete the pack “{{name}}”? This can't be undone.",
+    "deleteYes": "Yes, delete"
   },
   "student": {
     "pack": "Pack",
@@ -274,7 +279,8 @@
     "packFromClass": "Picked from the level",
     "freeText": "This student pays nothing: no payment is ever asked of them.",
     "changePrice": "Change the price",
-    "freeConfirm": "An agreed price of 0 DH: this student will pay nothing and never be chased. Is that intended?"
+    "freeConfirm": "An agreed price of 0 DH: this student will pay nothing and never be chased. Is that intended?",
+    "leftOn": "Left on {{date}}"
   },
   "annual": {
     "payments": "Payments",

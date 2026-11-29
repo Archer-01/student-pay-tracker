@@ -9,7 +9,7 @@ import { useMutation } from "../lib/useMutation";
 import { fieldErrors, resolveErrorMessage } from "../lib/errors";
 import { formatMoney } from "../lib/money";
 import { CLASS_LEVELS } from "../lib/classes";
-import { AsyncView, Button, Modal, MoneyField, Select, TextField } from "../components/ui";
+import { AsyncView, Button, ConfirmBox, Modal, MoneyField, Select, TextField } from "../components/ui";
 import { ChevronLeftIcon, PlusIcon } from "../components/icons";
 
 /**
@@ -141,6 +141,7 @@ function PackForm({ pack, onDone, onCancel }: { pack: PackDetail | null; onDone:
   const create = useMutation(createPack);
   const update = useMutation(updatePack);
   const remove = useMutation(deletePack);
+  const [askingDelete, setAskingDelete] = useState(false);
 
   const [name, setName] = useState(pack?.name ?? "");
   const [level, setLevel] = useState<ClassLevel>(pack?.level ?? CLASS_LEVELS[0]!);
@@ -255,17 +256,30 @@ function PackForm({ pack, onDone, onCancel }: { pack: PackDetail | null; onDone:
               {t(pack.is_active ? "packs.retire" : "packs.restore")}
             </Button>
             {pack.is_active && <p className="text-sm text-muted">{t("packs.retireHint")}</p>}
-            {students === 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={pending}
-                onClick={() => run(() => remove.mutate(pack.id))}
-                className="text-bad"
-              >
-                {t("packs.delete")}
-              </Button>
-            )}
+            {/* Deleting can't be undone (retiring can, with « Remettre »): asked first, in the
+                sheet, never a browser pop-up. */}
+            {students === 0 &&
+              (askingDelete ? (
+                <ConfirmBox
+                  danger
+                  messages={[t("packs.deleteConfirm", { name: pack.name })]}
+                  confirmLabel={t("packs.deleteYes")}
+                  pending={remove.status === "pending"}
+                  // Refused, the question gives way to the reason, shown above.
+                  onConfirm={() => void run(() => remove.mutate(pack.id)).then(() => setAskingDelete(false))}
+                  onCancel={() => setAskingDelete(false)}
+                />
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => setAskingDelete(true)}
+                  className="text-bad"
+                >
+                  {t("packs.delete")}
+                </Button>
+              ))}
           </div>
         )}
       </form>

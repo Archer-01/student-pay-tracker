@@ -152,40 +152,60 @@ describe("ClassDetail", () => {
     expect(endpoints.getClass).toHaveBeenCalledTimes(1);
   });
 
-  it("deletes the class once confirmed, and goes back to the classes", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    await renderClass();
-    await userEvent.click(screen.getByRole("button", { name: "Delete the group" }));
-    expect(confirm).toHaveBeenCalledWith("Delete this group? It must have no students.");
-    expect(await screen.findByText("All the classes")).toBeInTheDocument();
-    expect(endpoints.deleteClass).toHaveBeenCalledWith(5);
+  it("offers to delete only an empty group, and says what to do otherwise", async () => {
+    await renderClass(); // three students assigned, a former one among them
+    expect(screen.queryByRole("button", { name: "Delete the group" })).toBeNull();
+    expect(screen.getByText("To delete this group, first move all its students, former ones included, to another group.")).toBeInTheDocument();
   });
 
-  it("does nothing when the deletion isn't confirmed", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
-    await renderClass();
-    await userEvent.click(screen.getByRole("button", { name: "Delete the group" }));
-    expect(endpoints.deleteClass).not.toHaveBeenCalled();
-    expect(screen.getByRole("heading", { name: "2BAC — Groupe A" })).toBeInTheDocument();
-  });
+  describe("an empty group", () => {
+    beforeEach(() => {
+      vi.mocked(endpoints.getClass).mockResolvedValue({ ...schoolClass, student_count: 0 } as never);
+      vi.mocked(endpoints.listStudents).mockResolvedValue([] as never);
+    });
 
-  it("refuses to delete a class that still has students, with the backend's reason", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    vi.mocked(endpoints.deleteClass).mockRejectedValue(
-      new ApiError(409, "This class still has 3 students. Move them first.", "class_not_empty"),
-    );
-    await renderClass();
-    await userEvent.click(screen.getByRole("button", { name: "Delete the group" }));
-    expect(await screen.findByText("This class still has 3 students. Move them first.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "2BAC — Groupe A" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Delete the group" })).toBeEnabled());
+    it("deletes it once confirmed in the page, never in a browser pop-up, and goes back to the groups", async () => {
+      const confirm = vi.spyOn(window, "confirm");
+      await renderClass();
+      await userEvent.click(screen.getByRole("button", { name: "Delete the group" }));
+      expect(screen.getByText("Delete this group?")).toBeInTheDocument();
+      expect(endpoints.deleteClass).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+      expect(await screen.findByText("All the classes")).toBeInTheDocument();
+      expect(endpoints.deleteClass).toHaveBeenCalledWith(5);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("goes back without deleting", async () => {
+      await renderClass();
+      await userEvent.click(screen.getByRole("button", { name: "Delete the group" }));
+      await userEvent.click(screen.getByRole("button", { name: "No, go back" }));
+      expect(endpoints.deleteClass).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Delete the group" })).toBeInTheDocument();
+    });
+
+    it("still says the server's reason if it refuses (a student added meanwhile)", async () => {
+      vi.mocked(endpoints.deleteClass).mockRejectedValue(
+        new ApiError(409, "This class still has 1 student. Move them first.", "class_not_empty"),
+      );
+      await renderClass();
+      await userEvent.click(screen.getByRole("button", { name: "Delete the group" }));
+      await userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+      expect(await screen.findByText("This class still has 1 student. Move them first.")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "2BAC — Groupe A" })).toBeInTheDocument();
+    });
+
+    it("offline, can't be deleted", async () => {
+      reportOffline();
+      await renderClass();
+      expect(screen.getByRole("button", { name: "Delete the group" })).toBeDisabled();
+    });
   });
 
   it("offline, shows the class but switches off every change", async () => {
     reportOffline();
     await renderClass();
     expect(screen.getByRole("button", { name: "Rename" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete the group" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Move students" })).toBeDisabled();
     expect(screen.queryByRole("link", { name: "Add student" })).toBeNull();
     expect(rosterList().getAllByRole("link")).toHaveLength(3);

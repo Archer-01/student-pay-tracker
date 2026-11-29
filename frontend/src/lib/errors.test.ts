@@ -15,6 +15,12 @@ describe("resolveErrorMessage", () => {
     expect(resolveErrorMessage(new TypeError("network down"), t)).toBe(t("errors.generic"));
   });
 
+  it("never shows the browser's English status text for an answer that isn't Ardoise's", () => {
+    // A proxy's 502 during a deploy, or a crash page: no JSON, only "Internal Server Error".
+    const err = new ApiError(500, "Internal Server Error", undefined, false);
+    expect(resolveErrorMessage(err, t)).toBe("Ardoise isn't answering right now. Try again in a moment.");
+  });
+
   it("flattens a validation error rather than showing an object", () => {
     const err = new ApiError(422, [{ loc: ["body", "price"], msg: "must be >= 0", type: "x" }]);
     expect(resolveErrorMessage(err, t)).toBe("price: must be >= 0");

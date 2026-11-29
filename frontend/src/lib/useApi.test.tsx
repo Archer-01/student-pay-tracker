@@ -19,6 +19,13 @@ describe("useApi", () => {
     expect(result.current.error).toBe("No student with id 9");
   });
 
+  it("says the server isn't answering, in the app's language, for an answer that isn't Ardoise's", async () => {
+    const failing = () => Promise.reject(new ApiError(500, "Internal Server Error", undefined, false));
+    const { result } = renderHook(() => useApi(failing, []));
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current.error).toBe("Ardoise isn't answering right now. Try again in a moment.");
+  });
+
   it("does not leak an unexpected error's text to the user", async () => {
     const { result } = renderHook(() => useApi(() => Promise.reject(new TypeError("boom")), []));
     await waitFor(() => expect(result.current.status).toBe("error"));

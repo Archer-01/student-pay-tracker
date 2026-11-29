@@ -128,6 +128,11 @@ export function StudentDetail() {
                   <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
                     {detail.full_name}
                   </h1>
+                  {/* A former student who still owes leads with the debt below, as for anyone:
+                      the header says they left, so they don't read as a current student. */}
+                  {!enrolled && lastLeaveDate(periods) && (
+                    <p className="font-bold text-ink">{t("student.leftOn", { date: formatDate(lastLeaveDate(periods)!) })}</p>
+                  )}
                   <p className="text-muted">
                     {[
                       detail.school_class ? classLabel(detail.school_class) : t("classes.unassigned"),
@@ -265,6 +270,15 @@ export function StudentDetail() {
   );
 }
 
+/** The latest departure among the student's enrolment periods, or undefined if they never left. */
+function lastLeaveDate(periods: EnrollmentPeriod[]): string | undefined {
+  return periods
+    .map((p) => p.leave_date)
+    .filter((d): d is string => d !== null)
+    .sort()
+    .at(-1);
+}
+
 /**
  * Where the student stands, as one sentence and the button that acts on it. Owing money comes
  * first, even for someone who has left: that is the case the teacher must not miss.
@@ -328,11 +342,7 @@ function StatusCard({
     );
   }
   if (!enrolled) {
-    const lastLeave = periods
-      .map((p) => p.leave_date)
-      .filter((d): d is string => d !== null)
-      .sort()
-      .at(-1);
+    const lastLeave = lastLeaveDate(periods);
     return (
       <Panel className="bg-off-soft text-off" showing="left">
         <p className="font-display text-2xl font-extrabold tracking-tight">{t("student.leftTitle")}</p>

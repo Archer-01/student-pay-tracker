@@ -156,7 +156,8 @@
   "errors": {
     "generic": "Une erreur est survenue. Veuillez réessayer.",
     "network": "Pas de connexion : rien n'a été enregistré. Réessayez une fois connecté.",
-    "offline": "Pas encore disponible hors ligne : ouvrez cet écran une fois connecté."
+    "offline": "Pas encore disponible hors ligne : ouvrez cet écran une fois connecté.",
+    "server": "Ardoise ne répond pas pour l'instant. Réessayez dans un moment."
   },
   "classes": {
     "empty": "Aucun groupe pour l'instant. Choisissez un niveau, puis nommez le groupe (ex. : Groupe A).",
@@ -171,7 +172,7 @@
     "rename": "Renommer",
     "renameTitle": "Renommer le groupe",
     "delete": "Supprimer le groupe",
-    "deleteConfirm": "Supprimer ce groupe ? Il doit d'abord être vide.",
+    "deleteConfirm": "Supprimer ce groupe ?",
     "unassigned": "Sans groupe",
     "validation": {
       "nameRequired": "Le nom du groupe est obligatoire"
@@ -193,7 +194,9 @@
     "moveNoOther": "Aucun autre groupe pour l'instant. Créez-en un dans Niveaux et groupes.",
     "moved_one": "{{count}} élève déplacé vers {{group}}.",
     "moved_other": "{{count}} élèves déplacés vers {{group}}.",
-    "moveChoose": "Choisissez un groupe"
+    "moveChoose": "Choisissez un groupe",
+    "deleteYes": "Oui, supprimer",
+    "deleteNeedsEmpty": "Pour supprimer ce groupe, déplacez d'abord tous ses élèves, anciens compris, vers un autre groupe."
   },
   "packs": {
     "empty": "Aucun pack pour l'instant. Créez-en un pour définir vos tarifs.",
@@ -222,7 +225,9 @@
     "retireHint": "Il n'est plus proposé aux nouveaux élèves ; ceux qui l'ont le gardent.",
     "delete": "Supprimer ce pack",
     "retired": "retiré",
-    "filterLabel": "Filtrer par niveau"
+    "filterLabel": "Filtrer par niveau",
+    "deleteConfirm": "Supprimer le pack « {{name}} » ? C'est définitif.",
+    "deleteYes": "Oui, supprimer"
   },
   "student": {
     "pack": "Pack",
@@ -274,7 +279,8 @@
     "packFromClass": "Choisi d'après le niveau",
     "freeText": "Cet élève ne paie rien : aucun mois ne lui est réclamé.",
     "changePrice": "Modifier le tarif",
-    "freeConfirm": "Tarif convenu à 0 DH : cet élève ne paiera rien et ne sera jamais relancé. C'est voulu ?"
+    "freeConfirm": "Tarif convenu à 0 DH : cet élève ne paiera rien et ne sera jamais relancé. C'est voulu ?",
+    "leftOn": "Départ le {{date}}"
   },
   "annual": {
     "payments": "Paiements",

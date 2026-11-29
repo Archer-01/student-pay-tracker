@@ -119,6 +119,9 @@ phone and the reason, until « J'ai vérifié ».
 
 ## The student page
 
+A former student's header says « Départ le … » above the group and pack, so one who still owes
+(whose page leads with the debt, like anyone's) doesn't read as a current student.
+
 An « À faire » section under the note: the tasks still to do about this student (alone or with
 others, naming only the others), and « Ajouter » with the student already picked, offline too.
 With none, only « + Ajouter une tâche ».
@@ -225,7 +228,13 @@ or nothing (`POST /classes/{id}/students`). It exists for splitting a level into
 editing each student; a group only organises students, so payments and lateness never change.
 The page then says how many moved and where. Offline it is switched off like every change.
 
+« Supprimer le groupe », alone at the bottom, is offered only for an empty group (every student
+assigned counts, former ones too, as on the server); otherwise the page says to move its students
+first. It asks « Supprimer ce groupe ? » in the page, red, never in a browser pop-up.
+
 **A pack is one name at one level**, listed and edited on its own (`routes/PacksList.tsx`).
 There is no grouping of packs across levels any more: the teacher names each pack for its level
 ("Pack TC Scientifique"), and an offer × level grid was mostly empty cells. A pack's level is
-locked once a student has it (the server refuses it too).
+locked once a student has it (the server refuses it too). « Retirer ce pack » (no longer offered
+to new students; undone by « Remettre ») acts at once; « Supprimer ce pack », only for a pack
+nobody has, asks first in the sheet, since it can't be undone.

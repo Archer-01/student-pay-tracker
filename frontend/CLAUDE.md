@@ -92,6 +92,10 @@ consulted. Tests run in English (the setup resets it).
 
 ## Errors
 
+An answer that isn't Ardoise's own (`ApiError.fromServer` false: a proxy's 502 during a deploy, a
+crash page) carries only the browser's English status text; `resolveErrorMessage`, which reads
+(`useApi`) use too, shows `errors.server` instead.
+
 `ApiError` has `.status`, `.detail` and, for domain errors, `.code`. Domain errors (400/404/409)
 carry an already-localized string `detail`: show it via `resolveErrorMessage` (`lib/errors.ts`),
 which prefers a catalogue entry `errors.<code>` when one exists. Validation errors (422) carry an
@@ -296,7 +300,7 @@ to this list deliberately.
 
 Reuse `Modal` for any overlay: it makes `aria-modal="true"` true. A question before a save goes
 in the page with `ConfirmBox`, never `window.confirm`: a browser pop-up looks foreign in the
-installed app (`ClassDetail` still has one, to move). Focus moves to the first field
+installed app. Focus moves to the first field
 (not the × button), with the caret at the end of a textarea already filled in (a note, a task to
 complete), Tab wraps inside the panel, closing returns focus to the opener, and the page behind
 can't scroll.
