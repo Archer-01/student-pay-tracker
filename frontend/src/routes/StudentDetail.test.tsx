@@ -14,7 +14,7 @@ function student(over: Partial<Record<string, unknown>> = {}) {
   return {
     id: 5, first_name: "Fatima", last_name: "Zahra", full_name: "Fatima Zahra", phone: null,
     is_repeating: false, join_date: "2026-09-01", status: "active", class_id: null, school_class: null,
-    pack_id: null, pack: null, custom_price: "200.00", price_note: null, note: null, created_at: "2026-09-01T00:00:00",
+    pack_id: null, pack: null, custom_price: "200.00", price_note: null, created_at: "2026-09-01T00:00:00",
     cumulative_drift: 0, months_overdue: 0, amount_owed: "0.00", monthly_price: "200.00", price_status: "priced",
     next_expected_date: "2026-12-01", payments_count: 0, total_paid: "0.00", first_payment_date: null,
     average_days_late: null,
@@ -428,50 +428,15 @@ describe("StudentDetail correcting a payment", () => {
   });
 });
 
-describe("StudentDetail note", () => {
-  it("shows the teacher's note under the status", async () => {
-    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student({ note: "Paie le samedi, en espèces." }) as never);
+describe("StudentDetail without a note (decision 0023)", () => {
+  it("has no note any more: what there is to do about the student is a task", async () => {
+    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
     vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
     renderPage();
-    expect(await screen.findByText("Paie le samedi, en espèces.")).toBeInTheDocument();
-  });
-
-  it("adds a note in its own small sheet, not the whole edit form, then refreshes the page", async () => {
-    const getStudent = vi.spyOn(endpoints, "getStudent").mockResolvedValue(student() as never);
-    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
-    const listClasses = vi.spyOn(endpoints, "listClasses").mockResolvedValue([] as never);
-    const update = vi.spyOn(endpoints, "updateStudent").mockResolvedValue({} as never);
-    renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: /add a note/i }));
-    expect(screen.queryByLabelText(/first name/i)).toBeNull();
-    expect(listClasses).not.toHaveBeenCalled();
-    getStudent.mockResolvedValue(student({ note: "Père : Ahmed" }) as never);
-    await userEvent.type(screen.getByRole("textbox", { name: /^note$/i }), "Père : Ahmed");
-    await userEvent.click(screen.getByRole("button", { name: /^save/i }));
-    expect(update).toHaveBeenCalledWith(5, { note: "Père : Ahmed" });
-    expect(await screen.findByText("Père : Ahmed")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(getStudent).toHaveBeenCalledTimes(2);
-  });
-
-  it("edits an existing note in the same sheet, filled in", async () => {
-    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student({ note: "Paie le samedi" }) as never);
-    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
-    renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: /^edit$/i }));
-    expect(screen.getByRole("dialog", { name: "Note on Fatima" })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /^note$/i })).toHaveValue("Paie le samedi");
-  });
-
-  it("can't be changed offline", async () => {
-    vi.spyOn(endpoints, "getStudent").mockResolvedValue(student({ note: "Paie le samedi" }) as never);
-    vi.spyOn(endpoints, "listPeriods").mockResolvedValue([open] as never);
-    renderPage();
-    await screen.findByText("Paie le samedi");
-    act(() => reportStored("2026-11-14T09:41:00"));
-    // Greyed out rather than gone, so the page doesn't jump (decision 0021).
-    expect(screen.getByRole("button", { name: /^edit$/i })).toBeDisabled();
-    act(() => resetConnectivity());
+    await screen.findByRole("heading", { name: "Fatima Zahra" });
+    expect(screen.queryByText("Note")).toBeNull();
+    expect(screen.queryByRole("button", { name: /add a note/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add a task" })).toBeInTheDocument();
   });
 });
 

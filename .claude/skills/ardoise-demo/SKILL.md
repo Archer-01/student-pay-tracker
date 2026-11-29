@@ -32,7 +32,7 @@ S=<your scratchpad>/demo                         # one folder per demo
   | 6 | Omar Tazi | owes one month |
   | 7 | Sara Idrissi | 14–20 days late (« Souvent tard »), owes one month |
   | 8 | Ilyas Tahiri | custom price 150 DH, « Remise fratrie » |
-  | 9 | Imane Zerouali | has a private note |
+  | 9 | Imane Zerouali | a task about her (« À faire » on her page) |
   | 10 | Hamza Berrada | joined in October |
   | 11 | Lina Fassi | due within the week (Accueil › Cette semaine) |
   | 12 | Mehdi Alaoui | left owing (Bilan › Partis sans régler) |

@@ -134,7 +134,6 @@
     "fields": {
       "phone": "Téléphone",
       "class": "Groupe",
-      "note": "Note",
       "joinDate": "Date d'inscription"
     },
     "validation": {
@@ -142,8 +141,6 @@
       "firstNameRequired": "Le prénom est obligatoire",
       "joinDateRequired": "La date d'inscription est obligatoire."
     },
-    "noteHint": "Visible seulement par vous. Elle n'apparaît pas sur les PDF.",
-    "notePlaceholder": "ex. : paie le samedi, père : Ahmed",
     "joinDateHint": "À corriger seulement si elle a été mal saisie : les mois dus sont recalculés à partir de cette date.",
     "joinDateLocked_one": "Un paiement est enregistré : supprimez-le d'abord pour corriger cette date.",
     "joinDateLocked_other": "{{count}} paiements sont enregistrés : supprimez-les d'abord pour corriger cette date.",
@@ -270,16 +267,11 @@
     "callNumber": "Appeler le {{phone}}",
     "whatsapp": "WhatsApp",
     "whatsappNumber": "Écrire sur WhatsApp au {{phone}}",
-    "note": "Note",
-    "noteTitle": "Note sur {{name}}",
-    "editNote": "Modifier",
-    "addNote": "Ajouter une note",
     "packFromClass": "Choisi d'après le niveau",
     "freeText": "Cet élève ne paie rien : aucun mois ne lui est réclamé.",
     "changePrice": "Modifier le tarif",
     "freeConfirm": "Tarif convenu à 0 DH : cet élève ne paiera rien et ne sera jamais relancé. C'est voulu ?",
-    "leftOn": "Départ le {{date}}",
-    "noNote": "Aucune note pour l'instant."
+    "leftOn": "Départ le {{date}}"
   },
   "annual": {
     "payments": "Paiements",

@@ -10,7 +10,7 @@ import { formatDate } from "../../lib/dates";
 import { classLabel } from "../../lib/classes";
 import { NameFields } from "./NameFields";
 import { PricingFields } from "./PricingFields";
-import { ActionBar, Button, ConfirmBox, DateField, Select, TextAreaField, TextField } from "../ui";
+import { ActionBar, Button, ConfirmBox, DateField, Select, TextField } from "../ui";
 
 /** The server's refusals of a join date correction (decision 0015). Some lock the date for good;
  *  the others only rule out the date chosen, so another can still be tried. */
@@ -21,9 +21,6 @@ const JOIN_DATE_REFUSED = ["join_date_after_payment_day", "join_date_after_leave
 function reveal(id: string) {
   document.getElementById(id)?.scrollIntoView?.({ block: "center", behavior: "smooth" });
 }
-
-/** The server's limit on a note (backend `NOTE_MAX_LENGTH`). */
-const NOTE_MAX_LENGTH = 500;
 
 type Props = {
   studentId: number;
@@ -36,7 +33,6 @@ type Props = {
     packId: number | null;
     customPrice: string | null;
     priceNote: string | null;
-    note: string | null;
     joinDate: string;
     /** Payments recorded: while there are any, the join date is locked (decision 0015). */
     paymentsCount: number;
@@ -63,7 +59,6 @@ export function EditStudentForm({ studentId, initial, onSuccess, onCancel }: Pro
   const [packId, setPackId] = useState(initial.packId === null ? "" : String(initial.packId));
   const [customPrice, setCustomPrice] = useState(initial.customPrice ?? "");
   const [priceNote, setPriceNote] = useState(initial.priceNote ?? "");
-  const [note, setNote] = useState(initial.note ?? "");
   const [joinDate, setJoinDate] = useState(initial.joinDate);
   // Locked up front while payments are recorded; locked after the server refuses for another
   // reason (a changed payment day, a debt no longer claimed), so the next save goes through.
@@ -128,8 +123,6 @@ export function EditStudentForm({ studentId, initial, onSuccess, onCancel }: Pro
         // An explicit null clears the arrangement and returns them to the pack price.
         custom_price: customPrice.trim() === "" ? null : customPrice,
         price_note: priceNote.trim() || null,
-        // Always sent, like the class: an explicit null is how a note is removed.
-        note: note.trim() || null,
         // Sent only when corrected: the server refuses any change once payments depend on it,
         // so a plain save of a student with payments must not carry it.
         ...(joinDateChanged ? { join_date: joinDate } : {}),
@@ -218,16 +211,6 @@ export function EditStudentForm({ studentId, initial, onSuccess, onCancel }: Pro
         onPriceNote={setPriceNote}
         classLevel={(classes.data ?? []).find((c) => String(c.id) === classId)?.level}
         errors={errors}
-      />
-      <TextAreaField
-        id="edit-note"
-        label={t("edit.fields.note")}
-        value={note}
-        onChange={setNote}
-        hint={t("edit.noteHint")}
-        error={errors.note}
-        placeholder={t("edit.notePlaceholder")}
-        maxLength={NOTE_MAX_LENGTH}
       />
       {formError && <p className="text-sm font-bold text-bad">{formError}</p>}
       {/* The question takes the button's place in the bar, where the thumb tapped (decision 0021). */}

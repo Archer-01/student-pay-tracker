@@ -191,7 +191,10 @@ These must hold for every change:
   teacher confirmed (`expected`, else `share_outstanding_changed`); the month under way is never
   touched.
 - **A write-off is not a payment**: it never appears in revenue, the annual report or drift.
-- **A student's `note` is private** (migration 0009) and never reaches a PDF.
+- **There is no student note** (decision 0023, migration 0015 turned each into a task about its
+  student). `StudentUpdate` drops an empty `note` key sent by an app not yet reloaded (its edit
+  form sends null), and refuses a typed one (422 on the body), never a 200 that loses the text;
+  remove that once no installed app can still send it.
 - **A task is a reminder only** (decision 0018, migration 0014): it never touches payments,
   drift, prices or groups, and never reaches a PDF. Like payments, a task created with an
   `idempotency_key` already stored returns the stored task (checked first), and a create or tick

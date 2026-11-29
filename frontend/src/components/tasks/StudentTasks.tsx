@@ -11,8 +11,8 @@ import { TaskSheet } from "./TaskSheet";
 /**
  * A student's page: the tasks about them still to do (alone or with others), and adding one with
  * them already picked (offline too: kept on the phone). The whole list is read and filtered here,
- * so it reads offline too. It sits under the note in one block, with the same heading-and-button
- * shape; with none, a line says so.
+ * so it reads offline too. It sits in its own block under the status card (notes became tasks,
+ * decision 0023); with none, a line says so.
  */
 export function StudentTasks({ studentId, studentName }: { studentId: number; studentName: string }) {
   const { t } = useTranslation();
@@ -34,8 +34,8 @@ export function StudentTasks({ studentId, studentName }: { studentId: number; st
     />
   );
 
-  // Inside the student's notes block (`StudentDetail`): a heading and « + Ajouter » always, then
-  // the tasks or a line saying there are none, like the note above it (decision 0021).
+  // Inside its block on the student page (`StudentDetail`): a heading and « + Ajouter » always,
+  // then the tasks or a line saying there are none (decisions 0021, 0023).
   return (
     <section aria-labelledby="student-tasks" className="flex flex-col gap-1 p-4 pb-2">
       <div className="flex items-center justify-between gap-3">

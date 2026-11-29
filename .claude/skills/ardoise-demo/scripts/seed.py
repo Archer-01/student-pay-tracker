@@ -2,7 +2,7 @@
 
 Every date is relative to today, so the demo always looks like the middle of a school year: about
 a dozen students across three classes, most paying, some late, a few owing, one who left owing,
-one on a custom price, one with a note. Run by demo.sh against a fresh database; needs only the
+one on a custom price, one with a task about them. Run by demo.sh against a fresh database; needs only the
 standard library. API base from $API (default http://127.0.0.1:8001/api/v1).
 
 To fill a test account elsewhere (production included), set $SEED_USER and run it from a
@@ -130,10 +130,9 @@ student(
     "Ilyas", "Tahiri", "TC", "tc", joined(0, 20), "150", [0],
     custom_price="150", price_note="Remise fratrie",
 )  # fmt: skip
-student(
-    "Imane", "Zerouali", "1BAC", "1bac", joined(0, 5), "220", [0],
-    note="Paie toujours le samedi, en espèces.",
-)  # fmt: skip
+imane = student("Imane", "Zerouali", "1BAC", "1bac", joined(0, 5), "220", [0])
+# What used to be her note is a task about her (decision 0023): it shows on her page.
+call("POST", "/tasks", {"text": "Paie toujours le samedi, en espèces.", "student_ids": [imane]})
 student("Hamza", "Berrada", "2BAC", "2bac", joined(1, 2), "300", [4])
 # Due this week: joined a few days from now, a month ago, so the next due falls within 7 days.
 student("Lina", "Fassi", "1BAC", "1bac", add_months(TODAY + timedelta(days=3), -1), "220", [0])

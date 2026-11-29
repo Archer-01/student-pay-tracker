@@ -130,12 +130,12 @@ phone and the reason, until « J'ai vérifié ».
 A former student's header says « Départ le … » above the group and pack, so one who still owes
 (whose page leads with the debt, like anyone's) doesn't read as a current student.
 
-Under the status card, the teacher's own notes as one block (decision 0021): « Note » with its
-text (or « Aucune note pour l'instant. ») and « Modifier » / « + Ajouter », greyed out offline
-rather than hidden; then « À faire », the tasks still to do about this student (alone or with
-others, naming only the others), with « + Ajouter » picking the student, offline too, or « Aucune tâche
-pour l'instant. ». « ‹ » at the top goes back to the page the student was opened from
-(Accueil, Bilan, a group by its name, Élèves with its filter), else to Élèves.
+Under the status card, « À faire »: the tasks still to do about this student (alone or with
+others, naming only the others), with « + Ajouter » picking the student, offline too, or « Aucune
+tâche pour l'instant. ». There is no note on a student any more: what the teacher noted was always
+something to do, so notes became tasks (decision 0023). « ‹ » at the top goes back to the page
+the student was opened from (Accueil, Bilan, a group by its name, Élèves with its filter), else
+to Élèves.
 
 The school year is twelve tiles, September to August (`src/lib/schoolYear.ts`, with its own
 tests): paid, paid late, owed, away (not owed), not yet due, or nothing expected (before joining,
@@ -172,11 +172,6 @@ The status card of a free student says « Gratuit » (nothing is ever asked of t
 the PDF); one with no price says « Sans tarif » with « Choisir un pack ». Once a free student is
 given a price, the months that fell due while they were free stay « gratuit » (`waived` in the
 ledger, decision 0014), say so when tapped, and are never offered for payment.
-
-The teacher's **note** on the student (`student.note`, up to 500 characters) heads the notes
-block described above; « Modifier » or « + Ajouter » opens `NoteSheet`, a sheet with just the note
-(the full edit form keeps the field too). It is private: it never goes on a
-PDF, since those are sent to parents.
 
 The departure/return action follows the **enrolment periods**, not `status`: a student set to
 inactive by hand still has an open period, and only "Marquer comme parti" fixes that. The edit

@@ -43,7 +43,7 @@ rule, with a scenario that shows it, not to comment on style.
   never revenue.
 - **Layers**: date math only in `app/services`; services sync and locale-agnostic (errors carry
   a `code` and params, never a sentence); only the API reads `settings`.
-- **Privacy and isolation**: a student's `note` never reaches a PDF; no `owner_id` and no query
+- **Privacy and isolation**: a task (the teacher's private to-dos, decision 0023) never reaches a PDF; no `owner_id` and no query
   across tenant files; new routers mounted with `dependencies=GATED`.
 - **Migrations**: up and down tested, `alembic check` clean, data preserved (drift identical
   before and after on a populated copy when data is transformed).

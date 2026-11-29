@@ -134,7 +134,6 @@
     "fields": {
       "phone": "Phone",
       "class": "Group",
-      "note": "Note",
       "joinDate": "Join date"
     },
     "validation": {
@@ -142,8 +141,6 @@
       "firstNameRequired": "First name is required",
       "joinDateRequired": "The join date is required."
     },
-    "noteHint": "Only you see it. It never appears on the PDFs.",
-    "notePlaceholder": "e.g. pays on Saturdays, father: Ahmed",
     "joinDateHint": "Correct it only if it was typed wrong: the months due are worked out again from this date.",
     "joinDateLocked_one": "A payment is recorded: delete it first to correct this date.",
     "joinDateLocked_other": "{{count}} payments are recorded: delete them first to correct this date.",
@@ -270,16 +267,11 @@
     "callNumber": "Call {{phone}}",
     "whatsapp": "WhatsApp",
     "whatsappNumber": "Message {{phone}} on WhatsApp",
-    "note": "Note",
-    "noteTitle": "Note on {{name}}",
-    "editNote": "Edit",
-    "addNote": "Add a note",
     "packFromClass": "Picked from the level",
     "freeText": "This student pays nothing: no payment is ever asked of them.",
     "changePrice": "Change the price",
     "freeConfirm": "An agreed price of 0 DH: this student will pay nothing and never be chased. Is that intended?",
-    "leftOn": "Left on {{date}}",
-    "noNote": "No note yet."
+    "leftOn": "Left on {{date}}"
   },
   "annual": {
     "payments": "Payments",

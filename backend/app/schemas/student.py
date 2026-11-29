@@ -3,24 +3,13 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models import StudentStatus
 from app.schemas.money import Money
 from app.schemas.pack import PackBriefOut
 from app.schemas.school_class import ClassBriefOut
 from app.services.pricing_service import PriceStatus
-
-# The teacher's private note: room for a few sentences, not an essay.
-NOTE_MAX_LENGTH = 500
-
-
-def _clean_note(value: str | None) -> str | None:
-    """Trim, and treat a blank note as no note at all."""
-    if value is None:
-        return None
-    value = value.strip()
-    return value or None
 
 
 class StudentCreate(BaseModel):
@@ -38,13 +27,6 @@ class StudentCreate(BaseModel):
     # Set only when this student doesn't pay the pack price; `price_note` records why.
     custom_price: Money | None = Field(default=None, ge=0)
     price_note: str | None = None
-    # Private: shown on the student page only, never on a PDF.
-    note: str | None = Field(default=None, max_length=NOTE_MAX_LENGTH)
-
-    @field_validator("note")
-    @classmethod
-    def _note(cls, value: str | None) -> str | None:
-        return _clean_note(value)
 
     @field_validator("first_name")
     @classmethod
@@ -68,16 +50,23 @@ class StudentUpdate(BaseModel):
     pack_id: int | None = None
     custom_price: Money | None = Field(default=None, ge=0)
     price_note: str | None = None
-    # Explicit null (or a blank note) clears it, like the other optional fields.
-    note: str | None = Field(default=None, max_length=NOTE_MAX_LENGTH)
     # A correction of a mistyped join date, refused (409) once anything recorded depends on it
     # (decision 0015). The same date as now is no change. Never null: every student has one.
     join_date: date | None = None
 
-    @field_validator("note")
+    @model_validator(mode="before")
     @classmethod
-    def _note(cls, value: str | None) -> str | None:
-        return _clean_note(value)
+    def _drop_legacy_note(cls, data: object) -> object:
+        """The note became a task (decision 0023). An installed app not yet reloaded may still
+        send it. Empty (its edit form sends null when nothing was typed): dropped, so the save
+        goes through. Typed: refused for the whole request (`loc` body, so the old form shows its
+        own message), never a 200 that silently loses the text."""
+        if not (isinstance(data, dict) and "note" in data):
+            return data
+        note = data["note"]
+        if note is not None and (not isinstance(note, str) or note.strip()):
+            raise ValueError("notes became tasks (decision 0023): reload the app")
+        return {key: value for key, value in data.items() if key != "note"}
 
     @field_validator("join_date")
     @classmethod
@@ -105,7 +94,6 @@ class StudentOut(BaseModel):
     pack: PackBriefOut | None
     custom_price: Decimal | None
     price_note: str | None
-    note: str | None
     created_at: datetime
 
 

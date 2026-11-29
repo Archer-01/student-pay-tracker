@@ -57,7 +57,6 @@ import { CreateOverrideForm } from "../components/students/CreateOverrideForm";
 import { EditStudentForm } from "../components/students/EditStudentForm";
 import { AttendanceForm } from "../components/students/AttendanceForm";
 import { EditPaymentForm } from "../components/students/EditPaymentForm";
-import { NoteSheet } from "../components/students/NoteSheet";
 import {
   ActionBar,
   ActionMenu,
@@ -88,7 +87,6 @@ type OpenModal =
   | "more"
   | "override"
   | "edit"
-  | "note"
   | "leave"
   | "return"
   | { tile: MonthTile };
@@ -199,7 +197,7 @@ export function StudentDetail() {
           return (
             <>
               {/* Two columns on a computer (decision 0021, D4): who they are, how to reach them,
-                  where they stand and the teacher's notes; then the year, the details, absences.
+                  where they stand and what there is to do; then the year, the details, absences.
                   One column on a phone, in this same order. */}
               <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-8">
                 <div className="flex min-w-0 flex-col gap-5">
@@ -246,14 +244,8 @@ export function StudentDetail() {
                     onEdit={() => setOpenModal("edit")}
                   />
 
-                  {/* The teacher's own notes on the student, private, as one block: the note, then
-                  what there is to do about them. */}
-                  <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-                    <Note
-                      note={detail.note}
-                      readOnly={readOnly}
-                      onEdit={() => setOpenModal("note")}
-                    />
+                  {/* What there is to do about this student (the note became a task, decision 0023). */}
+                  <div className="overflow-hidden rounded-2xl border border-line bg-surface">
                     <StudentTasks
                       studentId={studentId}
                       studentName={detail.full_name}
@@ -356,15 +348,6 @@ export function StudentDetail() {
                   />
                 </Modal>
               )}
-              {openModal === "note" && (
-                <NoteSheet
-                  studentId={studentId}
-                  name={detail.first_name}
-                  note={detail.note}
-                  onSaved={handleSaved}
-                  onClose={close}
-                />
-              )}
               {openModal === "edit" && (
                 <Modal title={t("edit.title")} onClose={close}>
                   <EditStudentForm
@@ -378,7 +361,6 @@ export function StudentDetail() {
                       packId: detail.pack_id,
                       customPrice: detail.custom_price,
                       priceNote: detail.price_note,
-                      note: detail.note,
                       joinDate: detail.join_date,
                       paymentsCount: detail.payments_count,
                     }}
@@ -956,46 +938,6 @@ function TileDetails({
         </div>
       )}
     </Modal>
-  );
-}
-
-/**
- * The teacher's own note on the student, private: it never goes on a PDF. Shown under the
- * status so it's read before the money; with none, a quiet link to add one.
- */
-function Note({
-  note,
-  readOnly,
-  onEdit,
-}: {
-  note: string | null;
-  readOnly: boolean;
-  onEdit: () => void;
-}) {
-  const { t } = useTranslation();
-  // Always there, with the same shape as the tasks under it (decision 0021): its button goes grey
-  // offline rather than disappearing, so the page doesn't jump.
-  return (
-    <section className="flex flex-col gap-1 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-bold">{t("student.note")}</h2>
-        <button
-          type="button"
-          onClick={onEdit}
-          disabled={readOnly}
-          aria-label={note ? undefined : t("student.addNote")}
-          className="-my-2 -mr-2 flex min-h-11 items-center gap-1 rounded-xl px-2 font-bold text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
-        >
-          {!note && <PlusIcon className="h-5 w-5" />}
-          {t(note ? "student.editNote" : "tasks.addShort")}
-        </button>
-      </div>
-      {note ? (
-        <p className="whitespace-pre-line">{note}</p>
-      ) : (
-        <p className="text-muted">{t("student.noNote")}</p>
-      )}
-    </section>
   );
 }
 

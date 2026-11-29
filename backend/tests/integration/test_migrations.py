@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
@@ -257,5 +258,104 @@ def test_0014_adds_and_removes_the_tasks(tmp_path: Path) -> None:
             tables = set(inspect(connection).get_table_names())
             assert not {"task", "task_student"} & tables
             assert connection.execute(text("SELECT count(*) FROM student")).scalar() == 1
+    finally:
+        engine.dispose()
+
+
+def test_0015_turns_each_note_into_a_task_about_its_student(tmp_path: Path) -> None:
+    """Decision 0023: every non-blank note becomes one task, text as written, linked to its
+    student; blank notes and students without one get nothing; the column goes, and the
+    downgrade brings back an empty one, leaving the tasks."""
+    engine = create_engine(f"sqlite:///{tmp_path / 'notes.db'}")
+    cfg = Config(str(_ALEMBIC_INI))
+    try:
+        with engine.connect() as connection:
+            cfg.attributes["connection"] = connection
+            command.upgrade(cfg, "0014")
+            connection.execute(
+                text(
+                    "INSERT INTO student (id, first_name, join_date, status, note) VALUES "
+                    "(1, 'Amina', '2026-09-05', 'active', '  Demander son numéro  '), "
+                    "(2, 'Karim', '2026-09-05', 'active', NULL), "
+                    "(3, 'Omar', '2026-09-05', 'inactive', 'Vérifier la date d''entrée'), "
+                    "(4, 'Sara', '2026-09-05', 'active', '   '), "
+                    # Blank to Python's strip (as TaskService cleans), not to SQLite's trim().
+                    "(5, 'Lina', '2026-09-05', 'active', char(10, 9))"
+                )
+            )
+            # A task already there keeps its number; the new ones come after it.
+            connection.execute(
+                text("INSERT INTO task (id, text) VALUES (1, 'Acheter des feutres')")
+            )
+            connection.commit()
+
+            command.upgrade(cfg, "0015")
+            assert "note" not in {c["name"] for c in inspect(connection).get_columns("student")}
+            tasks = connection.execute(
+                text(
+                    "SELECT t.id, t.text, t.done_on, ts.student_id FROM task t "
+                    "LEFT JOIN task_student ts ON ts.task_id = t.id ORDER BY t.id"
+                )
+            ).fetchall()
+            assert [tuple(row) for row in tasks] == [
+                (1, "Acheter des feutres", None, None),
+                (2, "Demander son numéro", None, 1),
+                (3, "Vérifier la date d'entrée", None, 3),
+            ]
+            assert connection.execute(text("SELECT count(*) FROM student")).scalar() == 5
+            # Dropping the column didn't rebuild `student`: its inline ON DELETE rules stand.
+            rules = {
+                row._mapping["from"]: row.on_delete
+                for row in connection.execute(text("PRAGMA foreign_key_list(student)"))
+            }
+            assert rules == {"class_id": "SET NULL", "pack_id": "RESTRICT"}
+
+            command.downgrade(cfg, "0014")
+            columns = {c["name"]: c for c in inspect(connection).get_columns("student")}
+            assert columns["note"]["nullable"] is True
+            assert connection.execute(text("SELECT count(note) FROM student")).scalar() == 0
+            assert connection.execute(text("SELECT count(*) FROM task")).scalar() == 3
+    finally:
+        engine.dispose()
+
+
+def test_0015_retried_after_a_failed_drop_makes_no_second_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that fails at the drop keeps its inserts (env.py commits in `finally`) and stays at
+    0014, so it runs again on the next start: each note still ends up as exactly one task."""
+    from alembic import op
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'retry.db'}")
+    cfg = Config(str(_ALEMBIC_INI))
+    try:
+        with engine.connect() as connection:
+            cfg.attributes["connection"] = connection
+            command.upgrade(cfg, "0014")
+            connection.execute(
+                text(
+                    "INSERT INTO student (id, first_name, join_date, status, note) VALUES "
+                    "(1, 'Amina', '2026-09-05', 'active', 'Demander son numéro')"
+                )
+            )
+            connection.commit()
+
+            def failing_drop(*args: object, **kwargs: object) -> None:
+                raise OSError("disk I/O error")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(op, "drop_column", failing_drop)
+                with pytest.raises(OSError):
+                    command.upgrade(cfg, "0015")
+            connection.commit()
+
+            command.upgrade(cfg, "0015")
+            rows = connection.execute(
+                text(
+                    "SELECT t.text, ts.student_id FROM task t"
+                    " JOIN task_student ts ON ts.task_id = t.id"
+                )
+            ).fetchall()
+            assert [tuple(row) for row in rows] == [("Demander son numéro", 1)]
     finally:
         engine.dispose()

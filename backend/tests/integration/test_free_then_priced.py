@@ -106,7 +106,7 @@ def test_other_edits_leave_the_free_periods_alone(db_session: Session) -> None:
     students = StudentService(db_session)
     sid = _free(db_session)
     students.update(sid, custom_price=Decimal("300"), today=date(2026, 12, 10))
-    students.update(sid, note="paie le samedi", today=date(2027, 3, 1))
+    students.update(sid, phone="0612345678", today=date(2027, 3, 1))
     students.update(sid, custom_price=Decimal("250"), today=date(2027, 3, 1))  # priced to priced
     assert _periods(db_session, sid) == [(JOINED, date(2026, 12, 10))]
 

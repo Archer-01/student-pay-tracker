@@ -85,7 +85,6 @@ def _school(session: Session) -> dict[str, int]:
         enrol("Bilal", "Tazi"),
         enrol("Chaima", "Idrissi"),
     )
-    students.update(amina, note="Paie le samedi")
     for cycle, paid in ((0, date(2026, 9, 5)), (1, date(2026, 10, 12)), (2, date(2026, 11, 5))):
         payments.record_payment(
             student_id=bilal, cycle_number=cycle, paid_date=paid, amount=Decimal("300")
@@ -141,7 +140,7 @@ def test_show_gives_the_facts_and_every_month(school: dict[str, int]) -> None:
     result = runner.invoke(app, ["students", "show", str(school["amina"]), *_AS_OF])
     assert result.exit_code == 0, result.output
     out = result.output
-    assert "Amina Benali" in out and "Paie le samedi" in out
+    assert "Amina Benali" in out
     assert "600 DH (2 months)" in out
     for month in ("2026-09", "2026-10", "2026-11"):
         assert month in out

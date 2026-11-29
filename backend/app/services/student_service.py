@@ -74,7 +74,6 @@ class StudentService:
         pack_id: int | None = None,
         custom_price: Decimal | None = None,
         price_note: str | None = None,
-        note: str | None = None,
         is_repeating: bool = False,
         today: date | None = None,
     ) -> Student:
@@ -93,7 +92,6 @@ class StudentService:
             pack_id=pack_id,
             custom_price=custom_price,
             price_note=price_note,
-            note=note,
             entered_on=today,
         )
         self.students.create(student)
@@ -213,7 +211,6 @@ class StudentService:
         pack_id: int | None | _Unset = _UNSET,
         custom_price: Decimal | None | _Unset = _UNSET,
         price_note: str | None | _Unset = _UNSET,
-        note: str | None | _Unset = _UNSET,
         join_date: date | _Unset = _UNSET,
         today: date | None = None,
     ) -> Student:
@@ -251,8 +248,6 @@ class StudentService:
             student.custom_price = custom_price
         if not isinstance(price_note, _Unset):
             student.price_note = price_note
-        if not isinstance(note, _Unset):
-            student.note = note
         self.session.flush()
         self.session.expire(student, ["pack"])  # a new pack_id must be read through
         today = today or date.today()

@@ -100,7 +100,6 @@ def students_show(
             ("Days late", f"{summary.cumulative_drift} in total, "
              + ("no payment due yet" if summary.average_days_late is None
                 else f"{summary.average_days_late} on average lately")),
-            ("Note", found.note or "—"),
         ]  # fmt: skip
         for label, value in facts:
             console.print(f"  [dim]{label:<12}[/dim]{value}")

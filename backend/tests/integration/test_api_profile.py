@@ -284,52 +284,34 @@ async def test_monthly_pdf_has_totals(client: AsyncClient, db_session: Session) 
 
 
 # --------------------------------------------------------------------------- #
-# A private note on each student
+# No more note on a student (decision 0023: notes became tasks)
 # --------------------------------------------------------------------------- #
 
 
-async def test_a_note_is_kept_changed_and_cleared(client: AsyncClient) -> None:
-    created = await client.post(
-        "/api/v1/students",
-        json={"first_name": "Omar", "join_date": _JOIN, "note": "Paie le samedi, en espèces."},
-    )
+async def test_a_student_has_no_note_any_more(client: AsyncClient) -> None:
+    created = await client.post("/api/v1/students", json={"first_name": "Omar", "join_date": _JOIN})
+    assert created.status_code == 201, created.text
+    assert "note" not in created.json()
+
+
+async def test_an_app_not_yet_reloaded_can_still_save_a_student(client: AsyncClient) -> None:
+    """An installed app still running the version with notes sends `note` with every save of its
+    edit form, null when nothing was typed: dropped, not a 422, so its other changes go through.
+    A typed note is refused as a whole, never a 200 that silently loses the text."""
+    created = await client.post("/api/v1/students", json={"first_name": "Omar", "join_date": _JOIN})
     assert created.status_code == 201, created.text
     sid = created.json()["id"]
-    note = (await client.get(f"/api/v1/students/{sid}")).json()["note"]
-    assert note == "Paie le samedi, en espèces."
+    for empty in (None, "  "):
+        changed = await client.patch(
+            f"/api/v1/students/{sid}", json={"phone": "0611", "note": empty}
+        )
+        assert changed.status_code == 200, changed.text
+        assert changed.json()["phone"] == "0611"
+        assert "note" not in changed.json()
 
-    changed = await client.patch(f"/api/v1/students/{sid}", json={"note": "Père : Ahmed"})
-    assert changed.json()["note"] == "Père : Ahmed"
-    # Leaving the key out leaves it alone; an explicit null clears it.
-    untouched = await client.patch(f"/api/v1/students/{sid}", json={"phone": "0611"})
-    assert untouched.json()["note"] == "Père : Ahmed"
-    cleared = await client.patch(f"/api/v1/students/{sid}", json={"note": None})
-    assert cleared.json()["note"] is None
-
-
-async def test_a_blank_note_is_no_note(client: AsyncClient) -> None:
-    created = await client.post(
-        "/api/v1/students", json={"first_name": "Omar", "join_date": _JOIN, "note": "  \n "}
-    )
-    assert created.json()["note"] is None
-    trimmed = await client.patch(
-        f"/api/v1/students/{created.json()['id']}", json={"note": "  père : Ahmed  "}
-    )
-    assert trimmed.json()["note"] == "père : Ahmed"
-
-
-async def test_a_note_has_a_length_limit(client: AsyncClient) -> None:
-    resp = await client.post(
-        "/api/v1/students", json={"first_name": "Omar", "join_date": _JOIN, "note": "x" * 501}
-    )
-    assert resp.status_code == 422
-
-
-async def test_the_note_stays_off_the_pdf_parents_receive(
-    client: AsyncClient, db_session: Session
-) -> None:
-    student_id = _seed(db_session)
-    await client.patch(f"/api/v1/students/{student_id}", json={"note": "Père difficile à joindre"})
-    text = pdf_text((await client.get(f"/api/v1/students/{student_id}/ledger.pdf")).content)
-    assert "amina benali" in text
-    assert "difficile" not in text
+    for typed in ({"note": "Demander son numéro"}, {"phone": "0622", "note": "x"}):
+        refused = await client.patch(f"/api/v1/students/{sid}", json=typed)
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"][0]["loc"] == ["body"]
+    after = await client.get(f"/api/v1/students/{sid}")
+    assert after.json()["phone"] == "0611"
