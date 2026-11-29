@@ -55,14 +55,14 @@ beforeEach(() => {
 });
 
 describe("Accueil", () => {
-  it("names the month and shows what came in and what is owed, in dirhams", async () => {
+  it("names the month and shows what came in, leaving older debts to « À relancer »", async () => {
     vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary() as never);
     renderHome();
     expect(await screen.findByRole("heading", { level: 1, name: "November 2026" })).toBeInTheDocument();
+    expect(screen.getByText("Collected")).toBeInTheDocument();
     expect(screen.getByText("1,300 DH")).toBeInTheDocument();
-    expect(screen.getByText("6,400 DH")).toBeInTheDocument();
-    // Short enough not to wrap on a phone: no date, the home page is always today.
-    expect(screen.getByText("Owed today")).toBeInTheDocument();
+    // The total owed (older months included) isn't on the card: « À relancer » gives it.
+    expect(screen.queryByText("6,400 DH")).toBeNull();
   });
 
   it("puts taking a payment one tap away", async () => {
@@ -168,7 +168,8 @@ describe("Accueil", () => {
   it("says how much of this month's money is yours, after the school's share", async () => {
     vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary() as never);
     renderHome();
-    expect(await screen.findByText("of which 975 DH is yours")).toBeInTheDocument();
+    expect(await screen.findByText("Your share")).toBeInTheDocument();
+    expect(screen.getByText("975 DH")).toBeInTheDocument();
   });
 
   it("says nothing about a share when there is none", async () => {
@@ -199,16 +200,20 @@ describe("Accueil, this month's fees and the week ahead", () => {
       }) as never,
     );
     renderHome();
-    expect(await screen.findByText(/9 of 12 students paid/i)).toBeInTheDocument();
-    expect(screen.getByText(/2,450 DH of 3,200 DH/)).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: /this month's fees/i })).toHaveAttribute("aria-valuenow", "77");
+    // A ring « 9/12 have paid », named for screen readers, and what is still to come this month.
+    expect(await screen.findByRole("img", { name: /9 of 12 students paid/i })).toBeInTheDocument();
+    expect(screen.getByText("9/12")).toBeInTheDocument();
+    expect(screen.getByText("Due this month")).toBeInTheDocument();
+    expect(screen.getByText("have paid")).toBeInTheDocument();
+    expect(screen.getByText("750 DH")).toBeInTheDocument(); // 3,200 − 2,450, in cents
   });
 
   it("leaves the fees out when nothing is due this month", async () => {
     vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary() as never);
     renderHome();
-    await screen.findByText(/collected this month/i);
-    expect(screen.queryByRole("progressbar")).toBeNull();
+    await screen.findByText("Collected");
+    expect(screen.queryByRole("img", { name: /students paid/i })).toBeNull();
+    expect(screen.queryByText("Due this month")).toBeNull();
   });
 
   it("lists who is due this week, saying today and tomorrow in words", async () => {
@@ -236,7 +241,7 @@ describe("Accueil, this month's fees and the week ahead", () => {
   it("leaves the week out when nobody is due", async () => {
     vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary() as never);
     renderHome();
-    await screen.findByText(/collected this month/i);
+    await screen.findByText("Collected");
     expect(screen.queryByRole("list", { name: /this week/i })).toBeNull();
   });
 });
@@ -289,7 +294,7 @@ describe("Accueil, what was recorded today", () => {
   it("leaves the section out when nothing was recorded today", async () => {
     vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary() as never);
     renderHome();
-    await screen.findByText(/collected this month/i);
+    await screen.findByText("Collected");
     expect(screen.queryByText(/collected today/i)).toBeNull();
     expect(screen.queryByText(/fix a typo/i)).toBeNull();
   });

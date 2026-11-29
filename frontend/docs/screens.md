@@ -40,11 +40,11 @@ refused.
 What needs doing, before anything else (decision 0021, D3). Top to bottom:
 
 1. the month as a title;
-2. **the month in one card**, leading to Bilan › Mois for the detail: what came in this month
-   (all cash, back payments included, with the teacher's part under it), what is owed today
-   (« Impayés aujourd'hui », red when not 0), and this month's fees against what has been paid
-   toward them, as a bar and « N élèves sur M ont payé · X sur Y » (hidden in a month where
-   nobody is due);
+2. **the month in one card**, leading to Bilan › Mois for the detail: a ring « 8/11 ont payé »
+   (this month's fees), then « Encaissé » (all cash this month, back payments included), « Votre
+   part » (the teacher's part) and « Reste ce mois-ci » (this month's fees not paid yet, in cents
+   by `remainingAmount`). Debts from earlier months aren't on it: « À relancer » gives the total.
+   With no fees due this month, only « Encaissé »;
 3. the pay button, offline too (the side menu carries it on a computer);
 4. the payments kept on the phone (`OutboxSummary`, shown even when Accueil has nothing stored),
    never folded, since they need the teacher or warn after two days: first those the server

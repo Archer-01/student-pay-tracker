@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import i18n from "../i18n";
 import { formatDate, formatMonth, formatMonthInSentence, formatMonthShort, localIso } from "./dates";
-import { formatMoney } from "./money";
+import { formatMoney, remainingAmount } from "./money";
 import { slugify } from "./slug";
 import { CLASS_LEVELS, classLabel } from "./classes";
 
@@ -129,5 +129,17 @@ describe("formatMonthInSentence", () => {
     expect(formatMonthInSentence("2026-10")).toBe("octobre\u00a02026");
     await i18n.changeLanguage("en");
     expect(formatMonthInSentence("2026-10")).toBe("October\u00a02026");
+  });
+});
+
+describe("remainingAmount", () => {
+  it("subtracts in cents, as a decimal string", () => {
+    expect(remainingAmount("2480.00", "1910.00")).toBe("570.00");
+    expect(remainingAmount("300", "199.5")).toBe("100.50");
+    expect(remainingAmount("0.30", "0.10")).toBe("0.20"); // 0.3 − 0.1 in floats is 0.19999…
+  });
+
+  it("never goes below zero", () => {
+    expect(remainingAmount("200.00", "250.00")).toBe("0.00");
   });
 });

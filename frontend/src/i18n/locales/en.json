@@ -351,7 +351,6 @@
     }
   },
   "home": {
-    "collected": "Collected this month",
     "outstanding": "Owed as of {{date}}",
     "pay": "Record a payment",
     "chase": "Who to chase",
@@ -366,17 +365,14 @@
     "leavers": "Left owing",
     "leaversCount_one": "{{count}} former student",
     "leaversCount_other": "{{count}} former students",
-    "monthFees": "This month's fees",
     "monthSettled_one": "{{count}} of {{total}} students paid",
     "monthSettled_other": "{{count}} of {{total}} students paid",
-    "monthAmounts": "{{settled}} of {{expected}}",
     "week": "This week",
     "dueToday": "Due today",
     "dueTomorrow": "Due tomorrow",
     "dueOn": "Due {{day}}",
     "sharePending": "School's share to hand over ({{month}}): {{amount}}",
     "handOver": "Hand over",
-    "owedToday": "Owed today",
     "recordedToday": "Collected today",
     "paidOn": "paid on {{date}}",
     "recordedTodayHint": "Tap a line to fix a typo.",
@@ -391,7 +387,12 @@
     "showMore_other": "Show the {{count}} other students",
     "showLess": "Show less",
     "weekCount_one": "{{count}} payment due",
-    "weekCount_other": "{{count}} payments due"
+    "weekCount_other": "{{count}} payments due",
+    "ringCollected": "Collected",
+    "ringYours": "Your share",
+    "ringLeft": "Due this month",
+    "ringPaid_one": "has paid",
+    "ringPaid_other": "have paid"
   },
   "owed": {
     "paidUp": "Up to date",
@@ -467,8 +468,7 @@
   "share": {
     "title": "Split",
     "yours": "Your share",
-    "school": "School's share ({{percent}})",
-    "yoursOf": "of which {{amount}} is yours"
+    "school": "School's share ({{percent}})"
   },
   "offline": {
     "stored": "Offline · data from {{date}} at {{time}}",

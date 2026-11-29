@@ -351,7 +351,6 @@
     }
   },
   "home": {
-    "collected": "Encaissé ce mois-ci",
     "outstanding": "Impayés au {{date}}",
     "pay": "Encaisser un paiement",
     "chase": "À relancer",
@@ -366,17 +365,14 @@
     "leavers": "Partis sans régler",
     "leaversCount_one": "{{count}} ancien élève",
     "leaversCount_other": "{{count}} anciens élèves",
-    "monthFees": "Mensualités du mois",
     "monthSettled_one": "{{count}} élève sur {{total}} a payé",
     "monthSettled_other": "{{count}} élèves sur {{total}} ont payé",
-    "monthAmounts": "{{settled}} sur {{expected}}",
     "week": "Cette semaine",
     "dueToday": "Attendu aujourd'hui",
     "dueTomorrow": "Attendu demain",
     "dueOn": "Attendu {{day}}",
     "sharePending": "Part de l'école à remettre ({{month}}) : {{amount}}",
     "handOver": "Remettre",
-    "owedToday": "Impayés aujourd'hui",
     "recordedToday": "Encaissé aujourd'hui",
     "paidOn": "payé le {{date}}",
     "recordedTodayHint": "Touchez une ligne pour corriger une faute de frappe.",
@@ -391,7 +387,12 @@
     "showMore_other": "Voir les {{count}} autres élèves",
     "showLess": "Voir moins",
     "weekCount_one": "{{count}} paiement attendu",
-    "weekCount_other": "{{count}} paiements attendus"
+    "weekCount_other": "{{count}} paiements attendus",
+    "ringCollected": "Encaissé",
+    "ringYours": "Votre part",
+    "ringLeft": "Reste ce mois-ci",
+    "ringPaid_one": "a payé",
+    "ringPaid_other": "ont payé"
   },
   "owed": {
     "paidUp": "À jour",
@@ -467,8 +468,7 @@
   "share": {
     "title": "Répartition",
     "yours": "Votre part",
-    "school": "Part de l'école ({{percent}})",
-    "yoursOf": "dont {{amount}} pour vous"
+    "school": "Part de l'école ({{percent}})"
   },
   "offline": {
     "stored": "Hors ligne · données du {{date}} à {{time}}",

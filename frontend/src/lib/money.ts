@@ -29,3 +29,16 @@ export function isZeroAmount(value: string): boolean {
   const typed = value.trim().replace(",", ".");
   return typed !== "" && Number(typed) === 0;
 }
+
+/**
+ * `a − b` for two decimal strings, in cents so no float rounding creeps in, never below 0:
+ * "2480.00" − "1910.00" → "570.00". What is still to come this month on Accueil (decision 0021).
+ */
+export function remainingAmount(a: string, b: string): string {
+  const cents = (value: string) => {
+    const [whole = "0", fraction = ""] = value.split(".");
+    return Number(whole) * 100 + Number(fraction.padEnd(2, "0").slice(0, 2));
+  };
+  const left = Math.max(0, cents(a) - cents(b));
+  return `${Math.floor(left / 100)}.${String(left % 100).padStart(2, "0")}`;
+}

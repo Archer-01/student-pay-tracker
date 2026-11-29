@@ -148,9 +148,10 @@ export const DownloadIcon = (p: IconProps) => (
 );
 
 /** The to-do list's tab: a ticked box beside two lines. */
+/** À faire: a ticked box, one simple shape like the other tabs, and what the list is ticked with. */
 export const TasksIcon = (p: IconProps) => (
   <Icon {...p}>
-    <rect x="3.5" y="4.5" width="6" height="6" rx="1.5" />
-    <path d="M5 7.6l1.2 1.2L8.4 6.4M13 7.5h7.5M3.5 15.5h6M13 16.5h7.5" />
+    <rect x="4" y="4" width="16" height="16" rx="4" />
+    <path d="M8.5 12.2l2.4 2.4 4.8-5" />
   </Icon>
 );

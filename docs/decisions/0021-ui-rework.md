@@ -95,6 +95,12 @@ with smaller text than on the phone.
   leave the École tab as it is (its headers, rows, layout). Slice 1's sheet bar applies there
   too, and bugs are still fixed: slice 1 fixed « Annuler » in « Tout marquer comme remis », which
   had no `type` inside its form and so recorded every outstanding month as handed over.
+- **Follow-up, chosen 2026-11-29 from a second options page:** Accueil's month card is a ring
+  of who paid this month's fees with three labelled figures (Encaissé, Votre part, Reste ce
+  mois-ci); « Impayés aujourd'hui » left it, since it counted older debts next to this month's
+  figures and « À relancer » already gives that total. Rejected: who-paid first with a bar, and
+  money first with the teacher/school split. The À faire tab icon became a ticked box, one shape
+  like the other tabs (rejected: a clipboard, two ticked lines).
 - `frontend/CLAUDE.md` (Dialogs, Mobile first, Look and feel) and `frontend/docs/screens.md`
   change with each slice; Accueil's order in screens.md is rewritten in slice 3.
 - The « Noter pour plus tard » rows (0020) move into the new menu in slice 2, with the offline

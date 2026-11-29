@@ -6,7 +6,7 @@ import { getDashboardSummary } from "../api/endpoints";
 import type { DashboardSummary } from "../api/types";
 import { useApi } from "../lib/useApi";
 import { usePaymentSheet } from "../lib/paymentSheetContext";
-import { formatMoney } from "../lib/money";
+import { formatMoney, remainingAmount } from "../lib/money";
 import {
   formatDayMonth,
   formatMonthInSentence,
@@ -221,81 +221,104 @@ export function Dashboard() {
 }
 
 /**
- * The month in one card, leading to Bilan › Mois for the detail: what came in (with the teacher's
- * part), what is owed today, and this month's fees against what has been paid toward them (the
- * bar, hidden in a month where nobody is due). The cash figure counts back payments; the bar
- * doesn't.
+ * The month in one card, leading to Bilan › Mois for the detail (decision 0021; option C of the
+ * follow-up): a ring of who has paid this month's fees (« 8/11 ont payé »), then three figures
+ * that each say what they count: cash collected this month (back payments included), the
+ * teacher's part of it, and what is still to come for this month's fees. Debts from earlier
+ * months aren't here: « À relancer » below gives them. Without fees due this month (summer), only
+ * the cash collected.
  */
 function MonthSummary({ data }: { data: DashboardSummary }) {
   const { t } = useTranslation();
   const progress = data.this_month;
-  const owed = Number(data.total_outstanding) > 0;
-  // Number() only draws the bar; the amounts shown stay the strings the server sent.
-  const percent =
-    progress.students_expected === 0
-      ? 0
-      : Math.min(
-          100,
-          Math.round(
-            (Number(progress.settled) / Number(progress.expected)) * 100,
-          ),
-        );
+  const due = progress.students_expected > 0;
+  const withShare = Number(data.share_this_month.percent) > 0;
+  // The ring is drawn from counts; the amounts shown stay the strings the server sent.
+  const fraction = due
+    ? Math.min(1, progress.students_settled / progress.students_expected)
+    : 0;
+  const circumference = 2 * Math.PI * 15.5;
   return (
     <Link
       to="/reports/monthly"
-      className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 hover:bg-ground"
+      className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 hover:bg-ground"
     >
-      <div className="grid grid-cols-2 gap-3">
-        <div className="min-w-0">
-          <p className="text-sm text-muted">{t("home.collected")}</p>
-          <p className="font-display text-2xl font-extrabold tracking-tight">
-            {formatMoney(data.total_collected_this_month)}
-          </p>
-          {Number(data.share_this_month.percent) > 0 && (
-            <p className="text-sm text-muted">
-              {t("share.yoursOf", {
-                amount: formatMoney(data.share_this_month.teacher),
-              })}
-            </p>
-          )}
-        </div>
-        <div className="min-w-0">
-          <p className="text-sm text-muted">{t("home.owedToday")}</p>
-          <p
-            className={`font-display text-2xl font-extrabold tracking-tight ${owed ? "text-bad" : ""}`}
+      {due && (
+        <span
+          role="img"
+          aria-label={t("home.monthSettled", {
+            count: progress.students_settled,
+            total: progress.students_expected,
+          })}
+          // As big as the labels beside it leave room for: 80 px on a 375 px phone, 96 px on most,
+          // 112 px on the larger ones (a Pro Max is 430 px wide).
+          className="relative h-24 w-24 shrink-0 max-[379px]:h-20 max-[379px]:w-20 min-[420px]:h-28 min-[420px]:w-28"
+        >
+          <svg
+            viewBox="0 0 36 36"
+            className="h-full w-full -rotate-90"
+            aria-hidden="true"
           >
-            {formatMoney(data.total_outstanding)}
-          </p>
-        </div>
-      </div>
-      {progress.students_expected > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <div
-            role="progressbar"
-            aria-label={t("home.monthFees")}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            className="h-2 overflow-hidden rounded-full bg-line"
-          >
-            <div
-              className="h-full rounded-full bg-brand"
-              style={{ width: `${percent}%` }}
+            <circle
+              cx="18"
+              cy="18"
+              r="15.5"
+              fill="none"
+              strokeWidth="4"
+              className="stroke-line"
             />
-          </div>
-          <p className="text-sm text-muted">
-            {t("home.monthSettled", {
-              count: progress.students_settled,
-              total: progress.students_expected,
-            })}{" "}
-            ·{" "}
-            {t("home.monthAmounts", {
-              settled: formatMoney(progress.settled),
-              expected: formatMoney(progress.expected),
-            })}
-          </p>
-        </div>
+            <circle
+              cx="18"
+              cy="18"
+              r="15.5"
+              fill="none"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeDasharray={`${fraction * circumference} ${circumference}`}
+              className="stroke-brand"
+            />
+          </svg>
+          <span
+            className="absolute inset-0 flex flex-col items-center justify-center leading-tight"
+            aria-hidden="true"
+          >
+            <span className="font-display text-2xl font-extrabold tracking-tight max-[379px]:text-xl min-[420px]:text-3xl">
+              {progress.students_settled}/{progress.students_expected}
+            </span>
+            <span className="text-xs text-muted min-[420px]:text-sm">
+              {t("home.ringPaid", { count: progress.students_settled })}
+            </span>
+          </span>
+        </span>
       )}
+      <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5">
+        <dt className="whitespace-nowrap">{t("home.ringCollected")}</dt>
+        <dd className="whitespace-nowrap text-right font-display text-xl font-extrabold tracking-tight">
+          {formatMoney(data.total_collected_this_month)}
+        </dd>
+        {withShare && (
+          <>
+            <dt className="whitespace-nowrap text-sm text-muted">
+              {t("home.ringYours")}
+            </dt>
+            <dd className="whitespace-nowrap text-right font-display font-extrabold text-brand">
+              {formatMoney(data.share_this_month.teacher)}
+            </dd>
+          </>
+        )}
+        {due && (
+          <>
+            <dt className="whitespace-nowrap text-sm text-muted">
+              {t("home.ringLeft")}
+            </dt>
+            <dd className="whitespace-nowrap text-right font-display font-extrabold">
+              {formatMoney(
+                remainingAmount(progress.expected, progress.settled),
+              )}
+            </dd>
+          </>
+        )}
+      </dl>
     </Link>
   );
 }
