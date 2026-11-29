@@ -33,7 +33,9 @@ export function StudentRow({
         <Avatar name={name} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-bold">{name}</span>
-          <span className="block truncate text-sm text-muted">{facts.filter(Boolean).join(" · ")}</span>
+          {/* Two lines before cutting, not one: the fact that matters (« Attendu mercredi 2 déc. »,
+              « Retard moyen : 33 j ») was the part cut off on a phone (decision 0021). */}
+          <span className="line-clamp-2 text-sm text-muted">{facts.filter(Boolean).join(" · ")}</span>
         </span>
         {right}
       </Link>
@@ -41,10 +43,20 @@ export function StudentRow({
   );
 }
 
-/** The list a set of `StudentRow`s sits in. */
-export function StudentRows({ label, children }: { label?: string; children: ReactNode }) {
+/**
+ * The list a set of `StudentRow`s sits in. `flush` when it already sits in a card (a folded
+ * line on Accueil): no second border, its rows reaching the card's edges.
+ */
+export function StudentRows({ label, children, flush = false }: { label?: string; children: ReactNode; flush?: boolean }) {
   return (
-    <ul aria-label={label} className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+    <ul
+      aria-label={label}
+      className={
+        flush
+          ? "-mx-4 divide-y divide-line border-y border-line"
+          : "divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface"
+      }
+    >
       {children}
     </ul>
   );

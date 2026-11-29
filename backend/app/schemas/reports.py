@@ -17,7 +17,9 @@ class MonthlyReportRowOut(BaseModel):
     fee: Decimal
     collected: Decimal
     cumulative_drift: int
+    # The student's whole debt at the month's end, and how many months it covers.
     outstanding: Decimal
+    months_overdue: int
 
 
 class ShareOut(BaseModel):

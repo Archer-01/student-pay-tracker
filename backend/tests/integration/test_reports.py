@@ -58,6 +58,8 @@ async def test_monthly_report_json_and_invariant(client: AsyncClient, db_session
     assert Decimal(str(rows["A"]["collected"])) == Decimal("300")
     assert rows["A"]["cumulative_drift"] == 15
     assert Decimal(str(rows["A"]["outstanding"])) == Decimal("300")  # Mar cycle unpaid
+    assert rows["A"]["months_overdue"] == 1  # what the screen colours by
+    assert rows["B"]["months_overdue"] == 0
     assert Decimal(str(rows["B"]["collected"])) == Decimal("200")
     assert rows["B"]["cumulative_drift"] == 2
 

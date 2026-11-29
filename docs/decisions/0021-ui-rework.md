@@ -30,9 +30,13 @@ with smaller text than on the phone.
   it; on a phone it stays a bottom sheet. Offline, « Hors ligne · noter pour plus tard » is said
   once at the top of the menu, not on every row.
 - **Accueil (D3, option A):** the month's figures shrink to one line (the detail stays in
-  Bilan › Mois); the pay button; one « À traiter » line gathering tasks, « À vérifier », payments
-  waiting on the phone and today's payments, opening on a tap; then « À relancer », above the
-  fold; « Cette semaine » and former students fold into one line each, with a count.
+  Bilan › Mois); the pay button; one « À traiter » line gathering tasks, « À vérifier » and
+  today's payments, opening on a tap; then « À relancer », above the fold; « Cette semaine » and
+  former students fold into one line each, with a count. The payments kept on the phone stay
+  unfolded, above « À traiter » (decided while building): refused ones need the teacher, and
+  waiting ones warn after two days that the app must be opened with a connection, which must
+  never be a tap away. Totals (« Impayés aujourd'hui », « Partis sans régler ») stay red; a
+  student's own pill follows the month count.
 - **« À relancer » lists only students who owe money** (D3 sub-question): one who pays late but
   owes nothing is no longer in it. A server change: `dashboard_service` stops adding students
   with `cumulative_drift > 0` and nothing owed. Lateness stays visible in Élèves › Ponctualité

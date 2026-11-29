@@ -88,3 +88,29 @@ def test_without_a_share_everything_is_the_teachers(db_session: Session) -> None
         Decimal("0.00"),
         Decimal("440"),
     )
+
+
+def test_each_row_says_how_many_months_its_outstanding_covers(db_session: Session) -> None:
+    """A row's « outstanding » is the student's whole debt at the month's end, not that month's
+    fee: the count goes with it, so the screen colours it like everywhere else (amber for one
+    month, red for two or more) and agrees with Accueil (decision 0021)."""
+    students = StudentService(db_session)
+    payments = PaymentService(db_session)
+    silent = students.enroll(
+        first_name="Silent", phone=None, join_date=date(2023, 3, 5), custom_price=Decimal("100")
+    )
+    once = students.enroll(
+        first_name="Once", phone=None, join_date=date(2023, 3, 5), custom_price=Decimal("100")
+    )
+    for cycle, day in ((0, date(2023, 3, 5)), (1, date(2023, 4, 5))):
+        payments.record_payment(
+            student_id=once.id, cycle_number=cycle, paid_date=day, amount=Decimal("100")
+        )
+
+    report = ReportsService(db_session).monthly_report(2023, 5)
+    rows = {row.student_id: row for row in report.rows}
+    assert (rows[silent.id].outstanding, rows[silent.id].months_overdue) == (Decimal("300"), 3)
+    assert (rows[once.id].outstanding, rows[once.id].months_overdue) == (Decimal("100"), 1)
+    dashboard = DashboardService(db_session).get_summary(as_of=date(2023, 5, 31))
+    by_name = {d.name: d.months_overdue for d in dashboard.top_debtors}
+    assert by_name == {"Silent": 3, "Once": 1}

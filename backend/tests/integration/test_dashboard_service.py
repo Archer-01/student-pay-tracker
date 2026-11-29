@@ -62,7 +62,7 @@ def test_dashboard_summary_math(db_session: Session) -> None:
 
 
 def test_debtors_are_ranked_by_money_not_drift(db_session: Session) -> None:
-    """The headline case for the rework: lots of drift but nothing owed ranks below real debt."""
+    """Lots of drift but nothing owed isn't chased at all (decision 0021); real debt is."""
     students = StudentService(db_session)
     payments = PaymentService(db_session)
 
@@ -81,9 +81,7 @@ def test_debtors_are_ranked_by_money_not_drift(db_session: Session) -> None:
     )
 
     summary = DashboardService(db_session).get_summary(as_of=date(2023, 5, 31))
-    assert [d.name for d in summary.top_debtors] == ["Silent", "Late"]
-    assert summary.top_debtors[0].amount_owed > summary.top_debtors[1].amount_owed
-    assert summary.top_debtors[1].cumulative_drift > summary.top_debtors[0].cumulative_drift
+    assert [d.name for d in summary.top_debtors] == ["Silent"]
     assert silent.id and late.id  # both were considered
 
 
@@ -382,3 +380,20 @@ def test_recorded_today_reads_the_servers_own_timestamp(db_session: Session) -> 
     service = DashboardService(db_session)
     assert [r.name for r in service.get_summary(recorded_on).recorded_today] == ["Now"]
     assert service.get_summary(recorded_on + timedelta(days=1)).recorded_today == []
+
+
+def test_a_late_payer_who_owes_nothing_is_not_chased(db_session: Session) -> None:
+    """« À relancer » is about money owed (decision 0021): paying late, even always, isn't a debt;
+    it reads in Élèves › Ponctualité and on the student page instead."""
+    students = StudentService(db_session)
+    payments = PaymentService(db_session)
+    habit = students.enroll(
+        first_name="Habit", phone=None, join_date=date(2023, 3, 5), custom_price=Decimal("100")
+    )
+    for cycle, day in ((0, date(2023, 3, 25)), (1, date(2023, 4, 25)), (2, date(2023, 5, 25))):
+        payments.record_payment(
+            student_id=habit.id, cycle_number=cycle, paid_date=day, amount=Decimal("100")
+        )
+    summary = DashboardService(db_session).get_summary(as_of=date(2023, 5, 31))
+    assert summary.top_debtors == []
+    assert summary.total_outstanding == Decimal("0")

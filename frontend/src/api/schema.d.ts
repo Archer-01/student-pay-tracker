@@ -988,6 +988,8 @@ export interface components {
             cumulative_drift: number;
             /** Outstanding */
             outstanding: string;
+            /** Months Overdue */
+            months_overdue: number;
         };
         /** OverrideCreate */
         OverrideCreate: {

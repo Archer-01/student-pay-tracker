@@ -155,7 +155,9 @@ class DashboardService:
             elif digest.price_status == "free":
                 # Not chased, even for lateness from before they were made free.
                 continue
-            elif digest.amount_owed > 0 or digest.cumulative_drift > 0:
+            elif digest.amount_owed > 0:
+                # Only money owed is chased (decision 0021): a student who pays late but owes
+                # nothing reads in Élèves › Ponctualité and on their page, not in « À relancer ».
                 debtors.append(digest)
 
         # Money first, drift as the tie-break: two students owing the same are ordered by how

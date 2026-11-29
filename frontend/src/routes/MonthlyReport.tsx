@@ -11,6 +11,7 @@ import { ReportTabs } from "../components/ReportTabs";
 import { AsyncView, Button } from "../components/ui";
 import { BarChart, Figure, Stepper } from "../components/report";
 import { StudentRow, StudentRows } from "../components/StudentRow";
+import { OwedPill } from "../components/people";
 import { ShareSplit } from "../components/ShareSplit";
 
 type YearMonth = { year: number; month: number };
@@ -190,9 +191,9 @@ function StudentGroup({ title, rows }: { title: string; rows: Row[] }) {
             ]}
             right={
               Number(row.outstanding) > 0 ? (
-                <span className="shrink-0 whitespace-nowrap rounded-full bg-bad-soft px-3 py-1 text-sm font-bold text-bad">
-                  {formatMoney(row.outstanding)}
-                </span>
+                // Everything owed at the month's end, coloured by how many months it covers:
+                // amber for one, red for two or more, as everywhere else (decision 0021).
+                <OwedPill monthsOverdue={row.months_overdue} amountOwed={row.outstanding} priceStatus="priced" />
               ) : (
                 <span className="shrink-0 whitespace-nowrap rounded-full bg-ok-soft px-3 py-1 text-sm font-bold text-ok">
                   {t("owed.paidUp")}

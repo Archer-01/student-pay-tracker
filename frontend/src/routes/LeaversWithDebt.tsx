@@ -12,7 +12,7 @@ import { ReportTabs } from "../components/ReportTabs";
 import { formatDate } from "../lib/dates";
 import { ActionBar, AsyncView, Button, Modal, TextField } from "../components/ui";
 import { Figure } from "../components/report";
-import { Avatar } from "../components/people";
+import { Avatar, OwedPill } from "../components/people";
 
 /**
  * Students who left owing money.
@@ -65,7 +65,8 @@ export function LeaversWithDebt() {
                     <Avatar name={s.student.full_name} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-bold">{s.student.full_name}</span>
-                      <span className="block truncate text-sm text-muted">
+                      {/* Two lines before cutting: the months owed and the phone were cut off. */}
+                      <span className="line-clamp-2 text-sm text-muted">
                         {[
                           s.left_on && t("debts.leftOnDate", { date: formatDate(s.left_on) }),
                           t("owed.monthsUnpaid", { count: s.months_owed }),
@@ -75,9 +76,8 @@ export function LeaversWithDebt() {
                           .join(" · ")}
                       </span>
                     </span>
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-bad-soft px-3 py-1 text-sm font-bold text-bad">
-                      {formatMoney(s.amount_owed)}
-                    </span>
+                    {/* Amber for one month, red for two or more, as everywhere else (decision 0021). */}
+                    <OwedPill monthsOverdue={s.months_owed} amountOwed={s.amount_owed} priceStatus="priced" />
                   </Link>
                   {/* Kept below the row and quiet: forgiving a debt is rare and permanent. */}
                   <div className="flex justify-end px-2 pb-2">

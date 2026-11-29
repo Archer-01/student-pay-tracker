@@ -26,7 +26,10 @@ class MonthlyReportRow:
     fee: Decimal
     collected: Decimal
     cumulative_drift: int
+    # Everything the student owes at the month's end (not only that month's fee), and how many
+    # months that is: the screen colours it by the count, like everywhere else.
     outstanding: Decimal
+    months_overdue: int
     # Free on purpose or not priced yet: the PDF says which (decision 0011). Not in the API.
     price_status: PriceStatus
 
@@ -105,6 +108,7 @@ class ReportsService:
                     collected=collected_by_student.get(student.id, Decimal("0")),
                     cumulative_drift=drift,
                     outstanding=self.pricing.amount_for_cycles(student, unpaid_due),
+                    months_overdue=len(unpaid_due),
                     price_status=self.pricing.price_status(student),
                 )
             )

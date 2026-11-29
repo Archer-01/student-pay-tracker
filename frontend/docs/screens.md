@@ -37,32 +37,38 @@ refused.
 
 ## Accueil
 
-Top to bottom:
+What needs doing, before anything else (decision 0021, D3). Top to bottom:
 
 1. the month as a title;
-2. two figures: what came in this month (all cash, back payments included, with the teacher's
-   part under it) and what is owed today ("Impayés aujourd'hui");
-3. **Mensualités du mois**: this month's fees against what has been paid toward them, as a
-   count of students and a bar (hidden in a month where nobody is due);
-4. the pay button, offline too;
-5. the payments kept on the phone (`OutboxSummary`, shown even when Accueil has nothing stored):
-   first those the server refused (« non enregistrés », red), each with the month on its own
-   line, the date paid, the reason, a link to the student on that month, and « J'ai vérifié » to
-   clear it once retyped; then those waiting to be sent (tinted, not amber: nothing to do), with
-   their total beside the title, « pas encore comptés dans les totaux », and how long the oldest
-   has waited (« En attente depuis hier. »; from two days, in bold with « Ouvrez Ardoise avec du
-   réseau pour les envoyer. », since nothing is sent while the app is closed);
-6. « N tâches à faire », leading to À faire (hidden when none);
-7. **Encaissé aujourd'hui**: the payments recorded today (back-dated ones included, since those
-   are the typos worth catching), each linking to the student page on that month
-   (`?month=YYYY-MM`) so a typo is one tap from Modifier;
-8. anything needing attention ("À vérifier", including last month's school share still to hand
-   over);
-9. **À relancer** (months unpaid and class only; « Paiement en attente d'envoi » first when one
-   waits on the phone for that student);
-10. **Cette semaine**: the unpaid dues of the next seven days, soonest first, said as
-   "aujourd'hui", "demain" or the day (hidden when empty);
-11. the link to former students who left owing.
+2. **the month in one card**, leading to Bilan › Mois for the detail: what came in this month
+   (all cash, back payments included, with the teacher's part under it), what is owed today
+   (« Impayés aujourd'hui », red when not 0), and this month's fees against what has been paid
+   toward them, as a bar and « N élèves sur M ont payé · X sur Y » (hidden in a month where
+   nobody is due);
+3. the pay button, offline too (the side menu carries it on a computer);
+4. the payments kept on the phone (`OutboxSummary`, shown even when Accueil has nothing stored),
+   never folded, since they need the teacher or warn after two days: first those the server
+   refused (« non enregistrés », red), each with the month on its own line, the date paid, the
+   reason, a link to the student on that month, and « J'ai vérifié » to clear it once retyped;
+   then those waiting to be sent (tinted, not amber: nothing to do), with their total beside the
+   title, « pas encore comptés dans les totaux », and how long the oldest has waited (« En
+   attente depuis hier. »; from two days, in bold with « Ouvrez Ardoise avec du réseau pour les
+   envoyer. », since nothing is sent while the app is closed);
+5. **À traiter**, one line that opens, summing up what it holds (« 3 tâches à faire · 1 à vérifier
+   · 2 encaissés aujourd'hui »), amber when something is to check, hidden when empty. Inside:
+   « À vérifier » (a student with no price, one marked gone with no date, last month's school
+   share still to hand over), each with its link; « N tâches à faire », leading to À faire; and
+   **Encaissé aujourd'hui**, the payments recorded today (back-dated ones included, since those
+   are the typos worth catching), each opening the student page on that month (`?month=YYYY-MM`)
+   so a typo is one tap from Modifier;
+6. **À relancer**, only students who owe money (a late payer who owes nothing reads in Élèves ›
+   Ponctualité instead), the most owed first, with how many and the total beside the heading;
+   the first five, then « Voir les N autres élèves »; « Paiement en attente d'envoi » first on a
+   row when one waits on the phone for that student;
+7. **Cette semaine**, one line that opens (« 6 paiements attendus · 1 560 DH »): the unpaid dues of
+   the next seven days, soonest first, said as "aujourd'hui", "demain" or the day (hidden when
+   empty);
+8. the link to former students who left owing, with their total in red.
 
 The server computes the two new lists (`this_month`, `due_this_week` on the dashboard summary)
 from the same override-aware schedule as the student page.
@@ -186,7 +192,8 @@ add: done at home once back online (decision 0020).
 ## Bilan › Mois and Année
 
 Mois lists students in two groups, **Pas encore payé** (most owed first) then **Ont payé**, each
-with its count. Année is one line per month: the month, the number of payments, the amount; the
+with its count. A row's amount is everything the student owed at the month's end, coloured by how
+many months that is (`months_overdue`: amber for one, red for two or more), as on Accueil. Année is one line per month: the month, the number of payments, the amount; the
 school share lives in the Répartition card and in Bilan › École.
 
 ## Bilan › École

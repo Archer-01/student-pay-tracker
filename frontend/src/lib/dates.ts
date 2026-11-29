@@ -54,7 +54,10 @@ export function localIso(d: Date): string {
 export function formatWeekday(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat(i18n.language, { weekday: "long", day: "numeric", month: "short" }).format(d);
+  // No-break spaces: « mercredi 2 déc. » never splits across two lines on a phone.
+  return new Intl.DateTimeFormat(i18n.language, { weekday: "long", day: "numeric", month: "short" })
+    .format(d)
+    .replace(/ /g, "\u00a0");
 }
 
 /** "2026-11-03" → "3 nov." / "Nov 3": a recent day, where the year goes without saying. */

@@ -7,7 +7,7 @@ import { MonthlyReport } from "./MonthlyReport";
 function row(over: Partial<Record<string, unknown>>) {
   return {
     student_id: 1, name: "Amina Benali", status: "active", fee: "240.00", collected: "240.00",
-    cumulative_drift: 0, outstanding: "0.00", ...over,
+    cumulative_drift: 0, outstanding: "0.00", months_overdue: 0, ...over,
   };
 }
 
@@ -33,9 +33,9 @@ describe("Bilan › Mois, by student", () => {
     vi.spyOn(endpoints, "getMonthlyReport").mockResolvedValue(
       report([
         row({ student_id: 1, name: "Zineb Nouri" }),
-        row({ student_id: 2, name: "Karim Bennis", collected: "0.00", outstanding: "190.00" }),
+        row({ student_id: 2, name: "Karim Bennis", collected: "0.00", outstanding: "190.00", months_overdue: 1 }),
         row({ student_id: 3, name: "Amina Benali" }),
-        row({ student_id: 4, name: "Youssef El Amrani", collected: "100.00", outstanding: "600.00" }),
+        row({ student_id: 4, name: "Youssef El Amrani", collected: "100.00", outstanding: "600.00", months_overdue: 3 }),
       ]) as never,
     );
     renderWithProviders(<MonthlyReport />);
@@ -53,6 +53,19 @@ describe("Bilan › Mois, by student", () => {
       expect.stringMatching(/Amina Benali.*Up to date/),
       expect.stringMatching(/Zineb Nouri.*Up to date/),
     ]);
+  });
+
+  it("colours what is owed by how many months it covers, as everywhere else", async () => {
+    // « outstanding » is the student's whole debt at the month's end, not only that month's fee.
+    vi.spyOn(endpoints, "getMonthlyReport").mockResolvedValue(
+      report([
+        row({ student_id: 2, name: "Karim Bennis", collected: "0.00", outstanding: "190.00", months_overdue: 1 }),
+        row({ student_id: 4, name: "Youssef El Amrani", collected: "0.00", outstanding: "720.00", months_overdue: 3 }),
+      ]) as never,
+    );
+    renderWithProviders(<MonthlyReport />);
+    expect(await screen.findByText(/^190\sDH$/)).toHaveClass("text-warn");
+    expect(screen.getByText(/^720\sDH$/)).toHaveClass("text-bad");
   });
 
   it("leaves out a group with nobody in it", async () => {

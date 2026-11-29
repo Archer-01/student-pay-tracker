@@ -46,6 +46,8 @@ function renderHome() {
 }
 
 const chaseList = () => within(screen.getByRole("list", { name: /who to chase/i }));
+/** Opens a folded line of Accueil (« À traiter », « Cette semaine »), as the teacher would. */
+const openFold = async (name: RegExp) => userEvent.click(await screen.findByRole("button", { name }));
 
 beforeEach(() => {
   vi.spyOn(endpoints, "getDashboardSummary");
@@ -95,6 +97,21 @@ describe("Accueil", () => {
     expect(chaseList().queryByText(/late/)).toBeNull();
   });
 
+  it("shows the five who owe most, then the others on a tap", async () => {
+    const debtors = ["A", "B", "C", "D", "E", "F", "G"].map((letter, i) =>
+      digest({ student_id: i + 1, name: `Élève ${letter}`, amount_owed: String(700 - i * 100) }),
+    );
+    vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary({ top_debtors: debtors }) as never);
+    renderHome();
+    // The count and the total of the rows, beside the heading.
+    expect(await screen.findByText(/7\sstudents\s·\s2,800\sDH/)).toBeInTheDocument();
+    expect(chaseList().getAllByRole("link")).toHaveLength(5);
+    await userEvent.click(screen.getByRole("button", { name: "Show the 2 other students" }));
+    expect(chaseList().getAllByRole("link")).toHaveLength(7);
+    await userEvent.click(screen.getByRole("button", { name: "Show less" }));
+    expect(chaseList().getAllByRole("link")).toHaveLength(5);
+  });
+
   it("says so plainly when nobody owes anything", async () => {
     vi.mocked(endpoints.getDashboardSummary).mockResolvedValue(summary() as never);
     renderHome();
@@ -114,7 +131,9 @@ describe("Accueil", () => {
       summary({ unbilled_students: [digest({ student_id: 6, name: "Mehdi Alaoui", amount_owed: "0" })] }) as never,
     );
     renderHome();
-    expect(await screen.findByText(/needs attention/i)).toBeInTheDocument();
+    // Folded under « À traiter », amber, which says there is something to check.
+    await openFold(/^To handle.*1\sto check/);
+    expect(screen.getByText(/needs attention/i)).toBeInTheDocument();
     expect(screen.getByText(/Mehdi Alaoui has no price/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /choose a pack/i })).toHaveAttribute("href", "/students/6");
   });
@@ -124,7 +143,8 @@ describe("Accueil", () => {
       summary({ missing_leave_date: [digest({ student_id: 5, name: "Fatima Zahra" })] }) as never,
     );
     renderHome();
-    expect(await screen.findByText(/no departure date/i)).toBeInTheDocument();
+    await openFold(/^To handle/);
+    expect(screen.getByText(/no departure date/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /fix/i })).toHaveAttribute("href", "/students/5");
   });
 
@@ -202,7 +222,9 @@ describe("Accueil, this month's fees and the week ahead", () => {
       }) as never,
     );
     renderHome();
-    const week = within(await screen.findByRole("list", { name: /this week/i }));
+    // One line with the count and the total, opening on a tap.
+    await openFold(/^This week.*3\spayments due\s·\s570\sDH/);
+    const week = within(screen.getByRole("list", { name: /this week/i }));
     const rows = week.getAllByRole("link");
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringMatching(/Omar Tazi.*Due today.*200\sDH/),
@@ -225,7 +247,8 @@ describe("Accueil, the school's share", () => {
       summary({ school_share_pending: { year: 2026, month: 10, remaining: "402.50" } }) as never,
     );
     renderHome();
-    expect(await screen.findByText(/school's share to hand over \(October 2026\)/i)).toBeInTheDocument();
+    await openFold(/^To handle/);
+    expect(screen.getByText(/school's share to hand over \(October 2026\)/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /hand over/i })).toHaveAttribute("href", "/reports/school");
   });
 });
@@ -247,7 +270,8 @@ describe("Accueil, what was recorded today", () => {
       }) as never,
     );
     renderHome();
-    const heading = await screen.findByRole("heading", { name: "Collected today · 2" });
+    await openFold(/^To handle.*2\spayments today/);
+    const heading = screen.getByRole("heading", { name: "Collected today · 2" });
     const rows = within(screen.getByRole("list", { name: "Collected today" })).getAllByRole("link");
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringMatching(/Omar Tazi.*November 2026.*200\sDH/),
@@ -258,7 +282,7 @@ describe("Accueil, what was recorded today", () => {
     expect(rows[0]).toHaveAttribute("href", "/students/3?month=2026-11");
     expect(rows[1]).toHaveAttribute("href", "/students/8?month=2026-09");
     expect(screen.getByText("Tap a line to fix a typo.")).toBeInTheDocument();
-    // Straight after the pay button, before anything needing attention or the chase list.
+    // Under « À traiter », right after the pay button, before the chase list.
     expect(screen.getByRole("button", { name: /record a payment/i }).nextElementSibling).toContainElement(heading);
   });
 
@@ -411,7 +435,8 @@ describe("Accueil, the to-do list", () => {
       { id: 1, text: "B", done_on: "2026-11-27", created_at: "2026-11-27T10:00:00", students: [] },
     ] as never);
     renderHome();
-    expect(await screen.findByRole("link", { name: "1 task to do" })).toHaveAttribute("href", "/tasks");
+    await openFold(/^To handle.*1 task to do/);
+    expect(screen.getByRole("link", { name: "1 task to do" })).toHaveAttribute("href", "/tasks");
   });
 
   it("stays quiet when there is nothing to do", async () => {

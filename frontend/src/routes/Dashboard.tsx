@@ -1,4 +1,6 @@
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { getDashboardSummary } from "../api/endpoints";
 import type { DashboardSummary } from "../api/types";
@@ -10,23 +12,30 @@ import { AsyncView, Button } from "../components/ui";
 import { OwedPill } from "../components/people";
 import { StudentRow, StudentRows } from "../components/StudentRow";
 import { CheckIcon, ChevronRightIcon, PlusIcon } from "../components/icons";
-import { Figure } from "../components/report";
 import { OutboxSummary } from "../components/OutboxSummary";
 import { TasksLine } from "../components/tasks/TasksLine";
-import { useWaitingCounts } from "../lib/outbox";
+import { sumAmounts, useWaitingCounts } from "../lib/outbox";
+import { toDo } from "../lib/tasks";
+import { useTaskList } from "../lib/useTaskList";
+
+/** How many of « À relancer » show before « Voir les N autres » (the worst first). */
+const CHASE_SHOWN = 5;
 
 /**
- * Accueil: this month's money, one button to take a payment, then who to chase, worst first.
- * Each row is one line (who, how late, what they owe) and opens the student.
- *
- * Former students who left owing get a quiet link to Bilan rather than a tile of their own: they
- * are worth knowing about, not worth the top of the screen every morning.
+ * Accueil (decision 0021, D3): what needs doing, before anything else. One summary of the month
+ * (the detail is in Bilan › Mois), the pay button, the payments kept on the phone (they need
+ * the teacher, or warn after two days, so never folded), one « À traiter » line gathering tasks,
+ * « À vérifier » and today's payments, then « À relancer », above the fold on a phone. « Cette
+ * semaine » and former students who left owing fold into one line each.
  */
 export function Dashboard() {
   const { t } = useTranslation();
   const payments = usePaymentSheet();
   const state = useApi(() => getDashboardSummary({ limit: 100 }), [payments.version]);
   const waitingCounts = useWaitingCounts();
+  const { tasks } = useTaskList();
+  const tasksToDo = tasks ? toDo(tasks).length : 0;
+  const [showAllChase, setShowAllChase] = useState(false);
 
   return (
     <>
@@ -37,140 +46,223 @@ export function Dashboard() {
         </div>
       )}
       <AsyncView state={state} onRetry={state.reload}>
-      {(data) => (
-        <div className="flex flex-col gap-6">
-          <h1 className="font-display text-3xl font-extrabold tracking-tight">
-            {formatMonthTitle(data.as_of.slice(0, 7))}
-          </h1>
+        {(data) => {
+          const attention = attentionItems(data, t);
+          const chase = showAllChase ? data.top_debtors : data.top_debtors.slice(0, CHASE_SHOWN);
+          const hidden = data.top_debtors.length - CHASE_SHOWN;
+          const toHandle = [
+            tasksToDo > 0 && t("tasks.homeCount", { count: tasksToDo }),
+            attention.length > 0 && t("home.attentionCount", { count: attention.length }),
+            data.recorded_today.length > 0 && t("home.recordedCount", { count: data.recorded_today.length }),
+          ].filter((x): x is string => Boolean(x));
+          return (
+            <div className="flex flex-col gap-5">
+              <h1 className="font-display text-3xl font-extrabold tracking-tight">
+                {formatMonthTitle(data.as_of.slice(0, 7))}
+              </h1>
 
-          <section className="grid grid-cols-2 gap-3">
-            <Figure
-              label={t("home.collected")}
-              value={formatMoney(data.total_collected_this_month)}
-              hint={
-                Number(data.share_this_month.percent) > 0
-                  ? t("share.yoursOf", { amount: formatMoney(data.share_this_month.teacher) })
-                  : undefined
-              }
-            />
-            <Figure
-              label={t("home.owedToday")}
-              value={formatMoney(data.total_outstanding)}
-              alarming={Number(data.total_outstanding) > 0}
-            />
-          </section>
+              <MonthSummary data={data} />
 
-          <MonthFees progress={data.this_month} />
+              {/* The side menu carries this button on a computer. */}
+              <Button onClick={() => payments.open()} className="min-h-14 w-full text-lg lg:hidden">
+                <PlusIcon className="h-5 w-5" />
+                {t("home.pay")}
+              </Button>
 
-          {/* The side menu carries this button on a computer. */}
-          <Button onClick={() => payments.open()} className="min-h-14 w-full text-lg lg:hidden">
-            <PlusIcon className="h-5 w-5" />
-            {t("home.pay")}
-          </Button>
+              <OutboxSummary />
 
-          <OutboxSummary />
+              {/* Amber when something is to check: it costs money if left. */}
+              {toHandle.length > 0 && (
+                <Fold title={t("home.toHandle")} summary={toHandle.join("\u00a0· ")} warn={attention.length > 0}>
+                  {attention.length > 0 && <Attention items={attention} />}
+                  <TasksLine />
+                  <RecordedToday rows={data.recorded_today} asOf={data.as_of} />
+                </Fold>
+              )}
 
-          <TasksLine />
+              <section className="flex flex-col gap-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="text-lg font-bold">{t("home.chase")}</h2>
+                  {data.top_debtors.length > 0 && (
+                    <span className="text-sm text-muted">
+                      {/* The rows' own total, so it always matches the list under it. */}
+                      {t("home.chaseCount", {
+                        count: data.top_debtors.length,
+                        amount: formatMoney(sumAmounts(data.top_debtors.map((d) => d.amount_owed))),
+                      })}
+                    </span>
+                  )}
+                </div>
+                {data.top_debtors.length === 0 ? (
+                  <p className="flex items-center gap-2 rounded-2xl bg-ok-soft p-4 font-bold text-ok">
+                    <CheckIcon className="h-5 w-5" />
+                    {t("home.allPaid")}
+                  </p>
+                ) : (
+                  <>
+                    <StudentRows label={t("home.chase")}>
+                      {chase.map((d) => (
+                        <StudentRow
+                          key={d.student_id}
+                          to={`/students/${d.student_id}`}
+                          name={d.name}
+                          facts={[
+                            // First, so it isn't the part cut off: the figures don't count it yet.
+                            waitingCounts.has(d.student_id) &&
+                              t("outbox.rowWaiting", { count: waitingCounts.get(d.student_id) }),
+                            // No lateness here: it pushed the class off a phone's line, and
+                            // Ponctualité on the student says it better.
+                            d.months_overdue > 0 && t("owed.monthsUnpaid", { count: d.months_overdue }),
+                            d.class_label,
+                          ]}
+                          right={
+                            <OwedPill
+                              monthsOverdue={d.months_overdue}
+                              amountOwed={d.amount_owed}
+                              priceStatus={d.price_status}
+                            />
+                          }
+                        />
+                      ))}
+                    </StudentRows>
+                    {hidden > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllChase(!showAllChase)}
+                        aria-expanded={showAllChase}
+                        className="flex min-h-11 items-center self-start rounded-xl font-bold text-brand"
+                      >
+                        {showAllChase ? t("home.showLess") : t("home.showMore", { count: hidden })}
+                      </button>
+                    )}
+                  </>
+                )}
+              </section>
 
-          <RecordedToday rows={data.recorded_today} asOf={data.as_of} />
+              <DueThisWeek rows={data.due_this_week} asOf={data.as_of} />
 
-          <Attention data={data} />
-
-          <section className="flex flex-col gap-3">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-lg font-bold">
-                {t("home.chase")}
-              </h2>
-              {data.top_debtors.length > 0 && (
-                <span className="text-sm text-muted">{t("home.chaseOrder")}</span>
+              {data.leavers_with_debt > 0 && (
+                <Link
+                  to="/reports/leavers"
+                  className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:bg-ground"
+                >
+                  <span className="flex-1">
+                    <span className="block font-bold">{t("home.leavers")}</span>
+                    <span className="block text-sm text-muted">
+                      {t("home.leaversCount", { count: data.leavers_with_debt })}
+                    </span>
+                  </span>
+                  <span className="rounded-full bg-bad-soft px-3 py-1 text-sm font-bold text-bad">
+                    {formatMoney(data.owed_by_leavers)}
+                  </span>
+                  <ChevronRightIcon className="h-5 w-5 text-muted" />
+                </Link>
               )}
             </div>
-            {data.top_debtors.length === 0 ? (
-              <p className="flex items-center gap-2 rounded-2xl bg-ok-soft p-4 font-bold text-ok">
-                <CheckIcon className="h-5 w-5" />
-                {t("home.allPaid")}
-              </p>
-            ) : (
-              <StudentRows label={t("home.chase")}>
-                {data.top_debtors.map((d) => (
-                  <StudentRow
-                    key={d.student_id}
-                    to={`/students/${d.student_id}`}
-                    name={d.name}
-                    facts={[
-                      // First, so it isn't the part cut off: the figures don't count it yet.
-                      waitingCounts.has(d.student_id) &&
-                        t("outbox.rowWaiting", { count: waitingCounts.get(d.student_id) }),
-                      // No lateness here: it pushed the class off a phone's line, and
-                      // Ponctualité on the student says it better.
-                      d.months_overdue > 0 && t("owed.monthsUnpaid", { count: d.months_overdue }),
-                      d.class_label,
-                    ]}
-                    right={
-                      <OwedPill monthsOverdue={d.months_overdue} amountOwed={d.amount_owed} priceStatus={d.price_status} />
-                    }
-                  />
-                ))}
-              </StudentRows>
-            )}
-          </section>
-
-          <DueThisWeek rows={data.due_this_week} asOf={data.as_of} />
-
-          {data.leavers_with_debt > 0 && (
-            <Link
-              to="/reports/leavers"
-              className="flex min-h-14 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:bg-ground"
-            >
-              <span className="flex-1">
-                <span className="block font-bold">{t("home.leavers")}</span>
-                <span className="block text-sm text-muted">
-                  {t("home.leaversCount", { count: data.leavers_with_debt })}
-                </span>
-              </span>
-              <span className="rounded-full bg-bad-soft px-3 py-1 text-sm font-bold text-bad">
-                {formatMoney(data.owed_by_leavers)}
-              </span>
-              <ChevronRightIcon className="h-5 w-5 text-muted" />
-            </Link>
-          )}
-        </div>
-      )}
+          );
+        }}
       </AsyncView>
     </>
   );
 }
 
 /**
- * This month's fees against what has been paid toward them: not the cash figure above, which
- * counts every payment received this month, back payments included. Hidden in a month where
- * nobody is due.
+ * The month in one card, leading to Bilan › Mois for the detail: what came in (with the teacher's
+ * part), what is owed today, and this month's fees against what has been paid toward them (the
+ * bar, hidden in a month where nobody is due). The cash figure counts back payments; the bar
+ * doesn't.
  */
-function MonthFees({ progress }: { progress: DashboardSummary["this_month"] }) {
+function MonthSummary({ data }: { data: DashboardSummary }) {
   const { t } = useTranslation();
-  if (progress.students_expected === 0) return null;
+  const progress = data.this_month;
+  const owed = Number(data.total_outstanding) > 0;
   // Number() only draws the bar; the amounts shown stay the strings the server sent.
-  const percent = Math.min(100, Math.round((Number(progress.settled) / Number(progress.expected)) * 100));
-  const label = t("home.monthFees");
+  const percent =
+    progress.students_expected === 0
+      ? 0
+      : Math.min(100, Math.round((Number(progress.settled) / Number(progress.expected)) * 100));
   return (
-    <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-      <h2 className="text-sm text-muted">{label}</h2>
-      <p className="font-display text-xl font-extrabold tracking-tight">
-        {t("home.monthSettled", { count: progress.students_settled, total: progress.students_expected })}
-      </p>
-      <div
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        className="h-2.5 overflow-hidden rounded-full bg-line"
-      >
-        <div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
+    <Link to="/reports/monthly" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 hover:bg-ground">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="min-w-0">
+          <p className="text-sm text-muted">{t("home.collected")}</p>
+          <p className="font-display text-2xl font-extrabold tracking-tight">
+            {formatMoney(data.total_collected_this_month)}
+          </p>
+          {Number(data.share_this_month.percent) > 0 && (
+            <p className="text-sm text-muted">
+              {t("share.yoursOf", { amount: formatMoney(data.share_this_month.teacher) })}
+            </p>
+          )}
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm text-muted">{t("home.owedToday")}</p>
+          <p className={`font-display text-2xl font-extrabold tracking-tight ${owed ? "text-bad" : ""}`}>
+            {formatMoney(data.total_outstanding)}
+          </p>
+        </div>
       </div>
-      <p className="text-sm text-muted">
-        {t("home.monthAmounts", { settled: formatMoney(progress.settled), expected: formatMoney(progress.expected) })}
-      </p>
+      {progress.students_expected > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <div
+            role="progressbar"
+            aria-label={t("home.monthFees")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            className="h-2 overflow-hidden rounded-full bg-line"
+          >
+            <div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
+          </div>
+          <p className="text-sm text-muted">
+            {t("home.monthSettled", { count: progress.students_settled, total: progress.students_expected })} ·{" "}
+            {t("home.monthAmounts", { settled: formatMoney(progress.settled), expected: formatMoney(progress.expected) })}
+          </p>
+        </div>
+      )}
+    </Link>
+  );
+}
+
+/**
+ * A line that opens on a tap to show what it gathers: its title, a summary of what is inside,
+ * and a chevron that turns. Amber (`warn`) when something inside needs checking.
+ */
+function Fold({
+  title,
+  summary,
+  warn = false,
+  children,
+}: {
+  title: string;
+  summary: string;
+  warn?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <section className={`overflow-hidden rounded-2xl ${warn ? "bg-warn-soft" : "border border-line bg-surface"}`}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+      >
+        <span className="min-w-0 flex-1">
+          <span className={`block font-bold ${warn ? "text-warn" : ""}`}>{title}</span>
+          <span className="block text-sm text-ink">{summary}</span>
+        </span>
+        <ChevronRightIcon
+          className={`h-5 w-5 shrink-0 text-muted motion-safe:transition-transform ${open ? "rotate-90" : ""}`}
+        />
+      </button>
+      {open && (
+        <div id={id} className="flex flex-col gap-4 px-4 pb-4">
+          {children}
+        </div>
+      )}
     </section>
   );
 }
@@ -186,13 +278,12 @@ function DueThisWeek({ rows, asOf }: { rows: DashboardSummary["due_this_week"]; 
       : due === tomorrow
         ? t("home.dueTomorrow")
         : t("home.dueOn", { day: formatWeekday(due) });
+  // Folded into one line with its count and total (decision 0021): who to expect matters, but
+  // less than who to chase, above it.
+  const total = formatMoney(sumAmounts(rows.map((d) => d.amount)));
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-bold">{t("home.week")}</h2>
-        <span className="text-sm text-muted">{t("home.weekHint")}</span>
-      </div>
-      <StudentRows label={t("home.week")}>
+    <Fold title={t("home.week")} summary={`${t("home.weekCount", { count: rows.length })}\u00a0· ${total}`}>
+      <StudentRows label={t("home.week")} flush>
         {rows.map((d) => (
           <StudentRow
             key={`${d.student_id}-${d.due_date}`}
@@ -203,7 +294,7 @@ function DueThisWeek({ rows, asOf }: { rows: DashboardSummary["due_this_week"]; 
           />
         ))}
       </StudentRows>
-    </section>
+    </Fold>
   );
 }
 
@@ -218,10 +309,11 @@ function RecordedToday({ rows, asOf }: { rows: DashboardSummary["recorded_today"
   const label = t("home.recordedToday");
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-bold">
+      {/* Inside « À traiter »: a heading like « À vérifier »'s, the rows to the card's edges. */}
+      <h3 className="font-bold">
         {label} · {rows.length}
-      </h2>
-      <StudentRows label={label}>
+      </h3>
+      <StudentRows label={label} flush>
         {rows.map((p) => (
           <StudentRow
             key={`${p.student_id}-${p.cycle_number}`}
@@ -258,14 +350,15 @@ function nextDay(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+type AttentionItem = { id: string; to: string; text: string; action: string };
+
 /**
- * Data problems that quietly cost money, each with the button that fixes it. Hidden entirely
- * when there is nothing to fix, so its appearance means something.
+ * Data problems that quietly cost money, each with the link that fixes it: last month's school
+ * share still to hand over, a student with no price, a student marked gone with no date.
  */
-function Attention({ data }: { data: DashboardSummary }) {
-  const { t } = useTranslation();
+function attentionItems(data: DashboardSummary, t: TFunction): AttentionItem[] {
   const pending = data.school_share_pending;
-  const items = [
+  return [
     // Last month's share for the school, until it is handed over (Bilan › École).
     ...(pending
       ? [
@@ -293,15 +386,19 @@ function Attention({ data }: { data: DashboardSummary }) {
       action: t("home.fix"),
     })),
   ];
-  if (items.length === 0) return null;
+}
+
+/** « À vérifier », inside « À traiter »: each problem with the link that fixes it. */
+function Attention({ items }: { items: AttentionItem[] }) {
+  const { t } = useTranslation();
   return (
-    <section className="flex flex-col gap-2 rounded-2xl bg-warn-soft p-4 text-warn">
-      <h2 className="font-bold">{t("home.attention")}</h2>
+    <section className="flex flex-col gap-2">
+      <h3 className="font-bold text-warn">{t("home.attention")}</h3>
       <ul className="flex flex-col gap-2">
         {items.map((item) => (
           <li key={`${item.id}-${item.action}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <span className="text-ink">{item.text}</span>
-            <Link to={item.to} className="min-h-11 content-center font-bold underline">
+            <Link to={item.to} className="min-h-11 content-center font-bold text-warn underline">
               {item.action}
             </Link>
           </li>
