@@ -200,11 +200,11 @@ describe("Accueil, this month's fees and the week ahead", () => {
       }) as never,
     );
     renderHome();
-    // A ring « 9/12 have paid », named for screen readers, and what is still to come this month.
+    // A ring « 9/12 paid », named for screen readers, and what is still to come this month.
     expect(await screen.findByRole("img", { name: /9 of 12 students paid/i })).toBeInTheDocument();
     expect(screen.getByText("9/12")).toBeInTheDocument();
     expect(screen.getByText("Due this month")).toBeInTheDocument();
-    expect(screen.getByText("have paid")).toBeInTheDocument();
+    expect(screen.getByText("paid")).toBeInTheDocument();
     expect(screen.getByText("750 DH")).toBeInTheDocument(); // 3,200 − 2,450, in cents
   });
 

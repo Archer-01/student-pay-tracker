@@ -383,8 +383,7 @@
     "ringCollected": "Collected",
     "ringYours": "Your share",
     "ringLeft": "Due this month",
-    "ringPaid_one": "has paid",
-    "ringPaid_other": "have paid"
+    "ringPaid": "paid"
   },
   "owed": {
     "paidUp": "Up to date",

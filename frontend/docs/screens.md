@@ -40,7 +40,7 @@ refused.
 What needs doing, before anything else (decision 0021, D3). Top to bottom:
 
 1. the month as a title;
-2. **the month in one card**, leading to Bilan › Mois for the detail: a ring « 8/11 ont payé »
+2. **the month in one card**, leading to Bilan › Mois for the detail: a ring « 8/11 payé »
    (this month's fees), then « Encaissé » (all cash this month, back payments included), « Votre
    part » (the teacher's part) and « Reste ce mois-ci » (this month's fees not paid yet, in cents
    by `remainingAmount`). Debts from earlier months aren't on it: « À relancer » gives the total.

@@ -383,8 +383,7 @@
     "ringCollected": "Encaissé",
     "ringYours": "Votre part",
     "ringLeft": "Reste ce mois-ci",
-    "ringPaid_one": "a payé",
-    "ringPaid_other": "ont payé"
+    "ringPaid": "payé"
   },
   "owed": {
     "paidUp": "À jour",

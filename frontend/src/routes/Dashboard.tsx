@@ -222,7 +222,7 @@ export function Dashboard() {
 
 /**
  * The month in one card, leading to Bilan › Mois for the detail (decision 0021; option C of the
- * follow-up): a ring of who has paid this month's fees (« 8/11 ont payé »), then three figures
+ * follow-up): a ring of who has paid this month's fees (« 8/11 payé »), then three figures
  * that each say what they count: cash collected this month (back payments included), the
  * teacher's part of it, and what is still to come for this month's fees. Debts from earlier
  * months aren't here: « À relancer » below gives them. Without fees due this month (summer), only
@@ -241,7 +241,8 @@ function MonthSummary({ data }: { data: DashboardSummary }) {
   return (
     <Link
       to="/reports/monthly"
-      className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 hover:bg-ground"
+      // Wraps: with the phone's text enlarged, the figures go under the ring rather than over each other.
+      className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-line bg-surface p-4 hover:bg-ground"
     >
       {due && (
         <span
@@ -250,9 +251,10 @@ function MonthSummary({ data }: { data: DashboardSummary }) {
             count: progress.students_settled,
             total: progress.students_expected,
           })}
-          // As big as the labels beside it leave room for: 80 px on a 375 px phone, 96 px on most,
+          // As big as the labels beside it leave room for: 76 px up to 419 px wide (an iPhone 13 is
+          // 390, a Galaxy S24 Ultra 412: at 96 px the amounts touched the card's edge there),
           // 112 px on the larger ones (a Pro Max is 430 px wide).
-          className="relative h-24 w-24 shrink-0 max-[379px]:h-20 max-[379px]:w-20 min-[420px]:h-28 min-[420px]:w-28"
+          className="relative h-[4.5rem] w-[4.5rem] shrink-0 min-[420px]:h-28 min-[420px]:w-28"
         >
           <svg
             viewBox="0 0 36 36"
@@ -282,23 +284,23 @@ function MonthSummary({ data }: { data: DashboardSummary }) {
             className="absolute inset-0 flex flex-col items-center justify-center leading-tight"
             aria-hidden="true"
           >
-            <span className="font-display text-2xl font-extrabold tracking-tight max-[379px]:text-xl min-[420px]:text-3xl">
+            <span className="font-display text-xl font-extrabold tracking-tight min-[420px]:text-3xl">
               {progress.students_settled}/{progress.students_expected}
             </span>
             <span className="text-xs text-muted min-[420px]:text-sm">
-              {t("home.ringPaid", { count: progress.students_settled })}
+              {t("home.ringPaid")}
             </span>
           </span>
         </span>
       )}
-      <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5">
-        <dt className="whitespace-nowrap">{t("home.ringCollected")}</dt>
+      <dl className="grid min-w-0 flex-1 basis-[12rem] grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5">
+        <dt>{t("home.ringCollected")}</dt>
         <dd className="whitespace-nowrap text-right font-display text-xl font-extrabold tracking-tight">
           {formatMoney(data.total_collected_this_month)}
         </dd>
         {withShare && (
           <>
-            <dt className="whitespace-nowrap text-sm text-muted">
+            <dt className="text-sm text-muted">
               {t("home.ringYours")}
             </dt>
             <dd className="whitespace-nowrap text-right font-display font-extrabold text-brand">
@@ -308,7 +310,7 @@ function MonthSummary({ data }: { data: DashboardSummary }) {
         )}
         {due && (
           <>
-            <dt className="whitespace-nowrap text-sm text-muted">
+            <dt className="text-sm text-muted">
               {t("home.ringLeft")}
             </dt>
             <dd className="whitespace-nowrap text-right font-display font-extrabold">
