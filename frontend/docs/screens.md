@@ -3,6 +3,16 @@
 How the screens behave and why, screen by screen. `../CLAUDE.md` holds the rules every screen
 follows; this file is what to read before changing one of them, and what to update after.
 
+## Connexion
+
+The only screen signed out (`routes/Login.tsx`), outside `Layout`. A wrong password clears the
+password and keeps the username. The password field (`PasswordField`) has an eye button,
+« Afficher le mot de passe » / « Masquer le mot de passe », because a typo on a phone keyboard is
+invisible behind dots (issue #10). Tapping it keeps the keyboard open; sending the form hides the
+password again, so password managers still see a password field and a rejected one isn't left
+readable. The field never capitalises or autocorrects, which iOS would do once it is shown as
+text.
+
 ## Taking a payment
 
 There is one payment sheet for the whole app, provided by `Layout` (`PaymentSheetProvider` in

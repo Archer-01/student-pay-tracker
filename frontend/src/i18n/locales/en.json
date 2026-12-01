@@ -304,7 +304,9 @@
     "checking": "Checking your session…",
     "usernameRequired": "Enter your username",
     "passwordRequired": "Enter your password",
-    "expired": "Your session expired. Please sign in again."
+    "expired": "Your session expired. Please sign in again.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "reports": {
     "tabs": {

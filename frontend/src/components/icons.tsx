@@ -155,3 +155,19 @@ export const TasksIcon = (p: IconProps) => (
     <path d="M8.5 12.2l2.4 2.4 4.8-5" />
   </Icon>
 );
+
+/** The password field's « Afficher »: an open eye. `EyeOffIcon` is the same eye struck through. */
+export const EyeIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);
+
+export const EyeOffIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="3" />
+    <path d="M4 4l16 16" />
+  </Icon>
+);

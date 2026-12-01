@@ -113,6 +113,57 @@ describe("Login", () => {
   });
 });
 
+describe("Login — show the password (issue #10)", () => {
+  it("shows what was typed, then hides it again, from the eye button", async () => {
+    // A typo on a phone keyboard is invisible behind dots: the eye lets the teacher check.
+    renderLogin(vi.fn());
+    const field = screen.getByLabelText("Password");
+    await userEvent.type(field, "s3cret");
+
+    await userEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(field).toHaveAttribute("type", "text");
+    expect(field).toHaveValue("s3cret");
+
+    await userEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(field).toHaveAttribute("type", "password");
+  });
+
+  it("hides the password again when the form is sent", async () => {
+    // Password managers look for a password field to offer saving it, and a rejected password
+    // shouldn't stay readable on screen.
+    const signIn = vi.fn().mockResolvedValue(undefined);
+    renderLogin(signIn);
+    await userEvent.type(screen.getByLabelText("Username"), "aymen");
+    await userEvent.type(screen.getByLabelText("Password"), "pw");
+    await userEvent.click(screen.getByRole("button", { name: "Show password" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(signIn).toHaveBeenCalledWith("aymen", "pw");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
+    expect(screen.getByRole("button", { name: "Show password" })).toBeInTheDocument();
+  });
+
+  it("keeps the shown password free of the phone's capitals and corrections", () => {
+    renderLogin(vi.fn());
+    const field = screen.getByLabelText("Password");
+    expect(field).toHaveAttribute("autocapitalize", "none");
+    expect(field).toHaveAttribute("autocorrect", "off");
+    expect(field).toHaveAttribute("spellcheck", "false");
+  });
+
+  it("is a plain button, so tapping it never sends the form", async () => {
+    const signIn = vi.fn();
+    renderLogin(signIn);
+    await userEvent.type(screen.getByLabelText("Username"), "aymen");
+    await userEvent.type(screen.getByLabelText("Password"), "pw");
+
+    await userEvent.click(screen.getByRole("button", { name: "Show password" }));
+
+    expect(signIn).not.toHaveBeenCalled();
+  });
+});
+
 describe("Login — interrupted session", () => {
   it("explains why you are here when a session was cut short", async () => {
     // Being bounced to a login form with no explanation is the confusing case; arriving at one
