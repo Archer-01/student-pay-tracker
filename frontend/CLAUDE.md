@@ -122,6 +122,9 @@ Unprefixed styles are the phone layout; `sm:` and up add what a wider screen can
 - **Tap targets are at least 44px** (`min-h-11`); base font is 17px.
 - **Dialogs are bottom sheets on a phone** and centred panels from `sm` (`Modal`).
 - **Arrows, not dropdowns**, for stepping through months and years (`Stepper`).
+- **Date and month fields add `pickerClass`** to `inputClass` (`DateField`, `MonthField`): iOS
+  Safari draws a native date input about 30 px wider than `w-full`, past the sheet's edge, until
+  `appearance-none` takes its own look away.
 - Anything with a fixed pixel width needs a `hidden sm:…` escape, or it pushes content off a
   375px screen. Something fixed to the bottom sits above the tab bar, safe-area inset included
   (the tab bar is `4rem + 1px + env(safe-area-inset-bottom)`; `ActionBar page` sits there).
