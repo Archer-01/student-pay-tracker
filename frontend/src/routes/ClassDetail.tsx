@@ -282,7 +282,7 @@ function RenameClassModal({
   }
 
   return (
-    <Modal title={t("classes.renameTitle")} onClose={onClose}>
+    <Modal title={t("classes.renameTitle")} onClose={onClose} focusField>
       <form onSubmit={handleSubmit} className="space-y-4">
         <TextField
           id="class-rename"

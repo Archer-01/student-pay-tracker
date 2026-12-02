@@ -38,6 +38,7 @@ every change: a commit message is enough for those.
 | [0021](0021-ui-rework.md) | The UI rework (#7): questions in a pinned bar, a menu under « ⋯ », Accueil leads with who to chase, two columns on a computer | Accepted |
 | [0022](0022-annual-report-on-the-school-year.md) | Bilan › Année follows the school year, September to August | Accepted |
 | [0023](0023-notes-become-tasks.md) | A student's note becomes a task: notes are removed, each one turned into a task about its student | Accepted |
+| [0024](0024-sheets-dont-open-the-keyboard.md) | On a phone or a tablet, a sheet opens without the keyboard, unless it is for typing | Accepted |
 
 ## Template
 

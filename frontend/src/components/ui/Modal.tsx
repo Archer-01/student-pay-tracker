@@ -24,15 +24,23 @@ const FOCUSABLE =
  * viewport: with the on-screen keyboard up, a sheet sized in `vh` ran behind the keyboard, and so
  * did its main button (decision 0021). The sheet scrolls inside itself; on a computer it is
  * centred and never taller than the window.
+ *
+ * On a touch screen it focuses the panel, not a field (decision 0024): focusing a field opens the
+ * keyboard, which hides half of a sheet that mostly opens filled in, to be checked and saved. A
+ * sheet whose job is typing (a search, a task, a name) passes `focusField` to open on its first
+ * field everywhere.
  */
 export function Modal({
   title,
   onClose,
   children,
+  focusField = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Focus the first field on a touch screen too, keyboard and all: the sheet is for typing. */
+  focusField?: boolean;
 }) {
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -53,8 +61,12 @@ export function Modal({
     const opener = document.activeElement as HTMLElement | null;
 
     // Prefer the first field over the × button: these dialogs are mostly forms, and landing on
-    // "close" is a poor first stop. Falls back to the panel itself when there is nothing to fill in.
-    const firstField = bodyRef.current?.querySelector<HTMLElement>(FOCUSABLE);
+    // "close" is a poor first stop. Falls back to the panel itself when there is nothing to fill
+    // in, or on a touch screen, where the field's keyboard would hide most of the sheet.
+    const firstField =
+      focusField || !isTouchScreen()
+        ? bodyRef.current?.querySelector<HTMLElement>(FOCUSABLE)
+        : null;
     (firstField ?? dialogRef.current)?.focus();
     // A text already filled in (a task to complete or edit) is continued, not typed in
     // front of: focus alone leaves the caret at its start.
@@ -70,6 +82,8 @@ export function Modal({
       // The opener may have unmounted with the dialog (a row that was deleted, say).
       if (opener?.isConnected) opener.focus();
     };
+    // Only on opening: a sheet that changes its mind later doesn't move focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function trapTab(e: React.KeyboardEvent) {
@@ -133,6 +147,14 @@ export function Modal({
 }
 
 /**
+ * A phone or a tablet: its main pointer is a finger, and a focused field brings up the on-screen
+ * keyboard. Without `matchMedia` (tests) it counts as a computer.
+ */
+function isTouchScreen(): boolean {
+  return Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+}
+
+/**
  * The visible part of the screen, as a position for a fixed overlay: the keyboard on a phone or
  * a tablet shrinks it, and on iOS it can also be scrolled down within the page. Without
  * `visualViewport` (old browsers, tests) the overlay simply fills the window.
@@ -148,7 +170,11 @@ function useVisibleViewport(): CSSProperties | undefined {
       // sheet's bar. Brought back to the middle of what is visible (the sheet's `scroll-pb`
       // keeps it clear of the bar when the browser scrolls to it itself).
       const focused = document.activeElement;
-      if (focused instanceof HTMLElement && focused.closest('[role="dialog"]')) {
+      if (
+        focused instanceof HTMLElement &&
+        focused.getAttribute("role") !== "dialog" &&
+        focused.closest('[role="dialog"]')
+      ) {
         requestAnimationFrame(() => focused.scrollIntoView?.({ block: "center" }));
       }
     };

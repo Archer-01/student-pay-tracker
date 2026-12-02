@@ -153,6 +153,16 @@ describe("Tasks", () => {
     expect(screen.getByRole("checkbox", { name: "Mark as done: Vérifier avec le propriétaire" })).not.toBeChecked();
   });
 
+  it("opens on the text with the keyboard on a phone: the sheet is for typing (decision 0024)", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: coarse)" }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    renderWithProviders(<Tasks />);
+    await userEvent.click(await screen.findByRole("button", { name: "New task" }));
+    await waitFor(() => expect(dialog().getByLabelText("What needs doing")).toHaveFocus());
+  });
+
   it("closes the sheet with « Annuler », saving nothing", async () => {
     renderWithProviders(<Tasks />);
     await userEvent.click(await screen.findByRole("button", { name: "New task" }));

@@ -154,7 +154,7 @@ export function TaskSheet({ task, presetStudents = [], presetText = "", onDone, 
   }
 
   return (
-    <Modal title={t(task ? "tasks.editTitle" : "tasks.newTitle")} onClose={onClose}>
+    <Modal title={t(task ? "tasks.editTitle" : "tasks.newTitle")} onClose={onClose} focusField>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
         <TextAreaField
           id="task-text"

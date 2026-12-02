@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { act, screen, waitFor } from "@testing-library/react";
@@ -134,6 +134,48 @@ describe("Modal focus handling", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(document.body.style.overflow).not.toBe("hidden"));
+  });
+});
+
+describe("Modal on a touch screen", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // A phone or a tablet: a finger for a pointer, so a focused field opens the keyboard.
+  function stubTouchScreen() {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  }
+
+  it("focuses the panel, not the first field, so no keyboard covers a filled-in sheet", async () => {
+    stubTouchScreen();
+    renderWithProviders(<Host />);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveFocus());
+    expect(screen.getByLabelText("First")).not.toHaveFocus();
+  });
+
+  it("still keeps Tab inside the panel it focused", async () => {
+    stubTouchScreen();
+    renderWithProviders(<Host />);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveFocus());
+
+    await userEvent.tab({ shift: true }); // from the panel, wraps to the end
+    expect(screen.getByRole("button", { name: "Save" })).toHaveFocus();
+  });
+
+  it("focuses the first field of a sheet made for typing", async () => {
+    stubTouchScreen();
+    renderWithProviders(
+      <Modal title="New task" onClose={vi.fn()} focusField>
+        <Form />
+      </Modal>,
+    );
+    await waitFor(() => expect(screen.getByLabelText("First")).toHaveFocus());
   });
 });
 

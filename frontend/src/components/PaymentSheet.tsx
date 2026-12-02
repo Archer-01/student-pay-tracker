@@ -112,7 +112,7 @@ export function PaymentSheetProvider({ children }: { children: ReactNode }) {
     <PaymentSheetContext.Provider value={value}>
       {children}
       {sheet.open && (
-        <Modal title={t("pay.title")} onClose={close}>
+        <Modal title={t("pay.title")} onClose={close} focusField={sheet.studentId === undefined}>
           {sheet.studentId === undefined ? (
             <StudentPicker onPick={(id) => setSheet({ open: true, studentId: id, pickedHere: true })} />
           ) : (
