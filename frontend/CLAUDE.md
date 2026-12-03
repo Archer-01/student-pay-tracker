@@ -142,6 +142,15 @@ chrome:
   and `backTo` (`lib/back.ts`) turns it into the link and its label (a group passes its own name as
   `backLabel`); opened from a link or bookmark, it goes to Élèves. Élèves keeps its filter and
   search in the address (`?filter=…&q=…`, replaced, not pushed), so going back finds it as left.
+- **A new deploy reloads the app by itself** (decision 0025, `lib/appUpdate.ts`, wired in
+  `main.tsx`): iOS resumes an installed app rather than reloading it, so on every return to the
+  front it asks for a new worker, and once one has taken over, it reloads at the next return to
+  the front, unless a `[role="dialog"]` is open, something was typed on the page on screen, a
+  write is unanswered (`writesPending()`), or it is offline. Never on the first install. A new
+  overlay that holds typing needs `role="dialog"`. The worker fills its cache with
+  `cache: "reload"`, and the server sends `no-cache` with `index.html` and `sw.js`, so neither
+  comes from the browser's stored copy. A page load answered 5xx opens the stored app
+  (`src/serviceWorker.test.ts` runs the worker against a fake network).
 - The status bar follows the theme (`<meta name="theme-color">`, set by `lib/theme.tsx` and the
   pre-paint script in `index.html`). Android's bottom bar can't: it takes the manifest's
   `theme_color`, fixed at install, so that stays the brand green.

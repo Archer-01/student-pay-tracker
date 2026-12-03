@@ -22,7 +22,10 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(SHELL)
-      .then((cache) => cache.addAll(PRECACHE))
+      // From the server, never the browser's own stored copies: `/` (index.html) keeps its name
+      // from one deploy to the next, and an old copy of it here would name the old build's files,
+      // whose cache `activate` then deletes: offline, the app would open blank (decision 0025).
+      .then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: "reload" }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -120,13 +123,20 @@ async function networkFirstData(event, request) {
   }
 }
 
-/** Pages: the network first (so a new deploy is picked up), the stored app when offline. */
+/**
+ * Pages: the network first (so a new deploy is picked up), the stored app when offline, too slow,
+ * or when the server answers with an error of its own (5xx: restarting during a deploy, when the
+ * app may reload itself to the new version, decision 0025). The platform's error page would
+ * leave an installed app, which has no reload button, stuck on it.
+ */
 async function networkFirstShell(request) {
+  const stored = async () => (await caches.open(SHELL)).match("/");
   try {
-    return await timeout(fetch(request), TIMEOUT_MS);
+    const response = await timeout(fetch(request), TIMEOUT_MS);
+    if (response.status < 500) return response;
+    return (await stored()) ?? response;
   } catch {
-    const shell = await caches.open(SHELL);
-    return (await shell.match("/")) ?? Response.error();
+    return (await stored()) ?? Response.error();
   }
 }
 

@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiRequest, downloadFile, setUnauthorizedHandler, WRITE_TIMEOUT_MS } from "./client";
+import {
+  ApiError,
+  apiRequest,
+  downloadFile,
+  setUnauthorizedHandler,
+  WRITE_TIMEOUT_MS,
+  writesPending,
+} from "./client";
 import { connectivity, resetConnectivity } from "../lib/connectivity";
 import { DATA_CHANGED_EVENT } from "../lib/offlineData";
 
@@ -235,5 +242,27 @@ describe("answers that aren't Ardoise's, and writes that never answer", () => {
     expect(await write).toEqual({ id: 1 });
     expect(aborted).toBe(false);
     vi.useRealTimers();
+  });
+});
+
+describe("writesPending (the app doesn't reload itself meanwhile, decision 0025)", () => {
+  it("is true from a write's sending until its answer is handled, whatever the answer", async () => {
+    let answer!: (r: Response) => void;
+    vi.mocked(fetch).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const tick = apiRequest("/tasks/3/done", { method: "POST", body: { done: true } });
+    expect(writesPending()).toBe(true);
+    answer(jsonResponse({ detail: "no" }, 409));
+    await expect(tick).rejects.toBeInstanceOf(ApiError);
+    expect(writesPending()).toBe(false);
+
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    await expect(apiRequest("/payments", { method: "POST" })).rejects.toBeInstanceOf(ApiError);
+    expect(writesPending()).toBe(false);
+  });
+
+  it("ignores reads: a screen loading never holds a new version back", () => {
+    vi.mocked(fetch).mockReturnValue(new Promise(() => undefined));
+    void apiRequest("/students");
+    expect(writesPending()).toBe(false);
   });
 });

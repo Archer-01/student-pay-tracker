@@ -52,8 +52,12 @@ compare against at the end.
    vérifier » with the reason; « J'ai vérifié » clears it.
 8. **Signed out meanwhile.** Take a payment offline, sign out from Réglages (it must ask first,
    saying the payment stays on the phone), sign back in as `dev`, online: it is sent.
-9. **A new version.** After the next deploy, open Ardoise once online, close it, go offline,
-   reopen: every screen still opens, and a payment can still be taken. Open Bilan › Année too:
+9. **A new version.** Before a deploy, open Ardoise and leave it in the app switcher (don't
+   swipe it away). After the deploy is live, bring it to the front, switch to another app, and
+   bring it back: it reloads once, on the new version (decision 0025; the report shared from
+   Réglages › Hors ligne ends with « Version », the build's date and time in UTC). With a sheet
+   open, it waits until the sheet is closed.
+   Then close it, go offline, reopen: every screen still opens, and a payment can still be taken. Open Bilan › Année too:
    its address changed with the school year (decision 0022), so it reads offline only once a
    copy was made online after the update.
 10. **Tasks.** Airplane mode on. In À faire, add a task about a student, lock the phone and

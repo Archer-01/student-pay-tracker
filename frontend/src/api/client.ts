@@ -90,10 +90,27 @@ function buildUrl(path: string, query?: RequestOptions["query"]): string {
   return url.toString();
 }
 
-export async function apiRequest<T>(
-  path: string,
-  { method = "GET", body, query, timeoutMs }: RequestOptions = {},
-): Promise<T> {
+// Writes sent and not yet answered. The app doesn't reload itself to a new version meanwhile
+// (lib/appUpdate.ts): an online tick or a payment's « Annuler » is noted on the phone only once
+// its answer is in, and a reload would drop it unnoted.
+let writesInFlight = 0;
+
+/** Whether a write was sent and its answer (or failure) hasn't been handled yet. */
+export function writesPending(): boolean {
+  return writesInFlight > 0;
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const write = (options.method ?? "GET") !== "GET";
+  if (write) writesInFlight += 1;
+  try {
+    return await send<T>(path, options);
+  } finally {
+    if (write) writesInFlight -= 1;
+  }
+}
+
+async function send<T>(path: string, { method = "GET", body, query, timeoutMs }: RequestOptions): Promise<T> {
   let res: Response;
   // A payment that never answers (a signal too weak to fail) is given up after a while, as if the
   // network had failed: kept, it goes again later by its key, rather than blocking every sending

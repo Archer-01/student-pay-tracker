@@ -39,6 +39,7 @@ every change: a commit message is enough for those.
 | [0022](0022-annual-report-on-the-school-year.md) | Bilan › Année follows the school year, September to August | Accepted |
 | [0023](0023-notes-become-tasks.md) | A student's note becomes a task: notes are removed, each one turned into a task about its student | Accepted |
 | [0024](0024-sheets-dont-open-the-keyboard.md) | On a phone or a tablet, a sheet opens without the keyboard, unless it is for typing | Accepted |
+| [0025](0025-reload-on-a-new-version.md) | The installed app moves to a new version by itself, the next time it comes back to the front | Accepted |
 
 ## Template
 

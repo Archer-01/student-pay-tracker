@@ -83,6 +83,10 @@ same origin on port 8000. It runs as a non-root user, keeps the databases on the
 and runs `alembic upgrade head` on every start, so a deploy with a new migration needs nothing
 by hand. `docker compose up --build` runs the same thing locally.
 
+- **The app's files**: `mount_frontend` serves the built frontend from `static/`: `/assets/`
+  as static files (hashed names, default caching), anything else that no route matches as the
+  file of that name or `index.html`, with `Cache-Control: no-cache` so an installed app picks up
+  a deploy (decision 0025), and never a path leading out of `static/`.
 - **Health**: `GET /health` checks the database (`200`, or `503` when it's unreachable); it is
   open, for the platform's probes.
 - **Data**: the `/data` volume, backed up every night, encrypted, to the developer's Google Drive
