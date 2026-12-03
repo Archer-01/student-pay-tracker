@@ -152,12 +152,25 @@ async def redoc() -> HTMLResponse:
 # routes above.
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "static"
 
-if FRONTEND_DIR.is_dir():
-    assets_dir = FRONTEND_DIR / "assets"
-    if assets_dir.is_dir():
-        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+# Everything the SPA fallback returns (index.html, sw.js, the manifest, icons) keeps its name from
+# one deploy to the next, so the browser must ask the server each time rather than reuse a stored
+# copy: without it, an installed app on an iPhone kept opening an old index.html, which pointed to
+# old /assets/ files still stored, for days after a deploy (issue #12). The hashed
+# /assets/ files change name with every build and keep the default caching.
+SPA_CACHE_CONTROL = "no-cache"
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+_NOT_THE_APP = {"health", "docs", "redoc", "openapi.json"}
+
+
+def mount_frontend(target: FastAPI, directory: Path) -> None:
+    """Serve the built app from ``directory``: ``/assets`` as static files, and every other GET
+    that no route above matched as the file of that name, else ``index.html``."""
+    assets_dir = directory / "assets"
+    if assets_dir.is_dir():
+        target.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+    root = directory.resolve()
+
+    @target.get("/{full_path:path}", include_in_schema=False)
     async def serve_spa(full_path: str) -> FileResponse:
         """SPA fallback: serve a real static file if it exists, else index.html (so a hard refresh
         on a client-side route like /students returns the app, not a 404). API/docs paths are
@@ -167,9 +180,15 @@ if FRONTEND_DIR.is_dir():
         Deliberately **not** gated: this serves the login page itself, so requiring a session here
         would make signing in impossible. It hands out the app shell, never any data — every
         figure the shell renders comes from a gated /api/v1 call."""
-        if full_path.startswith("api/") or full_path in {"health", "docs", "redoc", "openapi.json"}:
+        if full_path.startswith("api/") or full_path in _NOT_THE_APP:
             raise HTTPException(status_code=404)
-        candidate = FRONTEND_DIR / full_path
-        if candidate.is_file():
-            return FileResponse(candidate)
-        return FileResponse(FRONTEND_DIR / "index.html")
+        headers = {"Cache-Control": SPA_CACHE_CONTROL}
+        candidate = (root / full_path).resolve()
+        # A path climbing out of the build folder (`..`) gets the app, never the file it names.
+        if candidate.is_relative_to(root) and candidate.is_file():
+            return FileResponse(candidate, headers=headers)
+        return FileResponse(root / "index.html", headers=headers)
+
+
+if FRONTEND_DIR.is_dir():
+    mount_frontend(app, FRONTEND_DIR)
