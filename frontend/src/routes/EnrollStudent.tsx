@@ -51,22 +51,21 @@ export function EnrollStudent() {
   // name or phone, and shown as a warning — real people share names, so it never blocks.
   //
   // Debounced: the lookup scans every student, and firing it per keystroke sent a dozen requests
-  // to answer one question.
-  const lookup = useDebounced({
-    first: firstName.trim(),
-    last: lastName.trim(),
-    phone: phone.trim(),
-  });
+  // to answer one question. Each value is debounced as a string: an object built on every render
+  // never compared equal, so the lookup "settled" anew every 300 ms and was sent forever.
+  const lookupFirst = useDebounced(firstName.trim());
+  const lookupLast = useDebounced(lastName.trim());
+  const lookupPhone = useDebounced(phone.trim());
   const similar = useApi(
     () =>
-      lookup.first || lookup.phone
+      lookupFirst || lookupPhone
         ? findSimilarLeavers({
-            first_name: lookup.first || undefined,
-            last_name: lookup.last || undefined,
-            phone: lookup.phone || undefined,
+            first_name: lookupFirst || undefined,
+            last_name: lookupLast || undefined,
+            phone: lookupPhone || undefined,
           })
         : Promise.resolve([]),
-    [lookup],
+    [lookupFirst, lookupLast, lookupPhone],
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);

@@ -130,4 +130,14 @@ describe("EnrollStudent, a former student who left owing", () => {
     expect(follows(warning, packField())).toBe(true);
   });
 
+  it("asks the server once the typing stops, not again and again while the form stays open", async () => {
+    const lookup = vi.mocked(endpoints.findSimilarLeavers);
+    renderWithProviders(<EnrollStudent />);
+    await userEvent.type(screen.getByLabelText(/first name/i), "Amina");
+    await waitFor(() => expect(lookup).toHaveBeenCalledWith(expect.objectContaining({ first_name: "Amina" })));
+    const settled = lookup.mock.calls.length;
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(lookup).toHaveBeenCalledTimes(settled);
+  });
 });
