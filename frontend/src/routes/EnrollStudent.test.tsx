@@ -109,3 +109,25 @@ describe("EnrollStudent, a price of 0", () => {
     expect(screen.queryByRole("button", { name: "Yes, enroll" })).not.toBeInTheDocument();
   });
 });
+
+describe("EnrollStudent, a former student who left owing", () => {
+  it("warns right under the name and phone, above the join date and the price", async () => {
+    const lookup = vi.spyOn(endpoints, "findSimilarLeavers").mockResolvedValue([
+      { student: { id: 9, full_name: "Amina Benali" }, amount_owed: "480.00" },
+    ] as never);
+    renderWithProviders(<EnrollStudent />);
+    await userEvent.type(screen.getByLabelText(/first name/i), "Amina");
+
+    const warning = await screen.findByText(/A former student with this name or number left owing 480 DH/);
+    expect(lookup).toHaveBeenCalledWith(expect.objectContaining({ first_name: "Amina" }));
+    expect(screen.getByRole("link", { name: "Amina Benali" })).toHaveAttribute("href", "/students/9");
+
+    const follows = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const phone = screen.getByLabelText(/^phone/i);
+    expect(follows(phone, warning)).toBe(true);
+    expect(follows(warning, screen.getByLabelText(/join date/i))).toBe(true);
+    expect(follows(warning, packField())).toBe(true);
+  });
+
+});

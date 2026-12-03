@@ -146,6 +146,33 @@ export function EnrollStudent() {
               onLastName={setLastName}
               errors={errors}
             />
+            <TextField
+              id="enroll-phone"
+              label={t("enroll.fields.phone")}
+              value={phone}
+              onChange={setPhone}
+              error={errors.phone}
+            />
+
+            {/* Right under the name and phone that set it off: at the bottom of the form it showed
+              two screens below what the teacher was typing, and went unseen (issue #11). */}
+            {(similar.data ?? []).map((match) => (
+              <p
+                key={match.student.id}
+                className="rounded-xl bg-warn-soft p-3 text-sm text-warn"
+              >
+                {t("debts.duplicateWarning", {
+                  amount: formatMoney(match.amount_owed),
+                })}{" "}
+                <Link
+                  to={`/students/${match.student.id}`}
+                  className="underline"
+                >
+                  {match.student.full_name}
+                </Link>
+              </p>
+            ))}
+
             <DateField
               id="enroll-join-date"
               label={t("enroll.fields.joinDate")}
@@ -154,13 +181,6 @@ export function EnrollStudent() {
               hint={t("enroll.joinDateHint")}
               error={errors.join_date}
               required
-            />
-            <TextField
-              id="enroll-phone"
-              label={t("enroll.fields.phone")}
-              value={phone}
-              onChange={setPhone}
-              error={errors.phone}
             />
             <Select
               id="enroll-class"
@@ -200,23 +220,6 @@ export function EnrollStudent() {
               pickFromClass
               errors={errors}
             />
-
-            {(similar.data ?? []).map((match) => (
-              <p
-                key={match.student.id}
-                className="rounded-xl bg-warn-soft p-3 text-sm text-warn"
-              >
-                {t("debts.duplicateWarning", {
-                  amount: formatMoney(match.amount_owed),
-                })}{" "}
-                <Link
-                  to={`/students/${match.student.id}`}
-                  className="underline"
-                >
-                  {match.student.full_name}
-                </Link>
-              </p>
-            ))}
 
             {formError && (
               <p className="text-sm font-bold text-bad">{formError}</p>

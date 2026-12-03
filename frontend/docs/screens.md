@@ -97,6 +97,11 @@ keep counting current students, and the other chips stay current students only.
 Enrolling a student pre-selects the pack when the chosen class's level has exactly one offered
 pack ("Choisi d'après la classe"), until the teacher touches the pack field.
 
+The enrolment form asks who first (names, then phone), and a former student with that name or
+number who left owing shows right under them (« Un ancien élève avec ce nom ou ce numéro est parti
+sans régler … », a link to them), before the join date, group and price: the warning never blocks,
+so it has to be seen while the teacher is still typing.
+
 A student's pill reads « Gratuit » when their price was set to 0 on purpose, and « Sans tarif »
 when no price was set at all (decision 0011). Setting an agreed price of 0, when enrolling or in
 the edit form, asks « … C'est voulu ? » first; a student already free isn't asked again.
