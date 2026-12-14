@@ -229,7 +229,7 @@
     "noPack": "Pas encore de pack",
     "packPriceHint": "Tarif du pack : {{price}}",
     "customPrice": "Tarif convenu",
-    "customPriceHint": "Laissez vide pour appliquer le tarif du pack. À remplir seulement si cet élève paie un autre montant.",
+    "customPriceHint": "Laissez vide pour appliquer le tarif du pack. À remplir seulement si cet élève paie un autre montant.",
     "priceNote": "Motif",
     "priceNoteHint": "ex. : remise fratrie, situation difficile",
     "insteadOf": "au lieu de {{price}}",
