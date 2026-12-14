@@ -40,6 +40,17 @@ The sheet opens filled in (`src/lib/paymentDefaults.ts`, with its own tests):
   price, and starting there invites the over-payment typo the backend cap exists for.
 - **Date**: today.
 
+The amount is shown as a **line, not a field** (issue #18): « 150 DH · comme la dernière fois »
+(« · tarif mensuel » when what is offered is the price: a first payment, or a last payment above
+the price), with a **Modifier le montant** button under it. So the usual payment is: pick the
+student, tap « Encaisser 150 DH », and the keyboard never opens. Only the button turns the line
+into the amount field, with the old amount selected so typing replaces it, and the hint
+« Maximum 150 DH » (the cap, only when the student has a price). The field shows from the start
+when there is nothing usable to offer (no price and no payment yet, or a stored payment of 0), and
+comes back by itself when the amount is refused, by the form or by the server, so its error is
+never hidden. The main button always says what will be sent. Changing student starts over from
+that student's own amount.
+
 The confirmation after a payment carries **Annuler** for about six seconds: it deletes the
 payment just recorded and announces "Paiement annulé" through `changed()`. Not offered offline.
 

@@ -59,15 +59,30 @@ function kept(forMonth: string) {
   });
 }
 
-const amountField = () => screen.findByLabelText(/amount/i);
+/** The form has loaded: the usual amount is a line, not a field, so the keyboard stays shut. */
+const formLoaded = () => screen.findByRole("button", { name: /change the amount/i });
+
+/** The teacher's tap on « Modifier le montant »: the line becomes the field. */
+async function editAmount() {
+  await userEvent.click(await formLoaded());
+  return screen.getByRole("textbox", { name: /amount/i });
+}
+
+/** A payment of 200 each time, then a price (set per test) the last one is compared with. */
+const paidOnce = (amount: string) => ({
+  ...ledger,
+  entries: [{ ...ledger.entries[0]!, amount }, ledger.entries[1]!],
+});
 
 describe("RecordPaymentForm", () => {
   it("opens filled in: oldest unpaid month, last amount paid, today", async () => {
     renderForm();
-    expect(await amountField()).toHaveValue("200"); // not the 250 price: they pay 200
+    // Not the 250 price: they pay 200. Shown as a line, with no field to tap.
+    expect(await screen.findByText("200 DH · same as last time")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /amount/i })).toBeNull();
+    expect(screen.queryByText(/up to/i)).toBeNull();
     expect(screen.getByRole("radio", { name: "October 2026" })).toBeChecked();
     expect(screen.getByRole("radio", { name: /today/i })).toBeChecked();
-    expect(screen.getByText(/same as last time · up to 250 DH/i)).toBeInTheDocument();
   });
 
   it("records in one tap in the usual case", async () => {
@@ -91,13 +106,13 @@ describe("RecordPaymentForm", () => {
 
   it("offers the next month in advance, after the months owed", async () => {
     renderForm();
-    await amountField();
+    await formLoaded();
     expect(screen.getByRole("radio", { name: /November 2026.*in advance/i })).not.toBeChecked();
   });
 
   it("refuses more than the monthly price before sending anything", async () => {
     renderForm();
-    const field = await amountField();
+    const field = await editAmount();
     await userEvent.clear(field);
     await userEvent.type(field, "300");
     await userEvent.click(screen.getByRole("button", { name: /record 300/i }));
@@ -107,7 +122,7 @@ describe("RecordPaymentForm", () => {
 
   it("accepts a French decimal comma and sends a decimal point", async () => {
     renderForm();
-    const field = await amountField();
+    const field = await editAmount();
     await userEvent.clear(field);
     await userEvent.type(field, "199,5");
     await userEvent.click(screen.getByRole("button", { name: /record/i }));
@@ -118,7 +133,7 @@ describe("RecordPaymentForm", () => {
 
   it("refuses a paid date in the future before the server can answer in English", async () => {
     renderForm();
-    await amountField();
+    await formLoaded();
     await userEvent.click(screen.getByRole("radio", { name: /another date/i }));
     await userEvent.type(screen.getByLabelText(/paid date/i), "2999-01-01");
     await userEvent.click(screen.getByRole("button", { name: /record 200/i }));
@@ -129,7 +144,7 @@ describe("RecordPaymentForm", () => {
   it("has no cap when the student has no price", async () => {
     vi.mocked(endpoints.getStudent).mockResolvedValue(student({ monthly_price: "0.00" }) as never);
     renderForm();
-    const field = await amountField();
+    const field = await editAmount();
     expect(screen.queryByText(/up to/i)).toBeNull();
     await userEvent.clear(field);
     await userEvent.type(field, "450");
@@ -139,15 +154,104 @@ describe("RecordPaymentForm", () => {
 
   it("starts on the month it was opened for, when that month can be paid", async () => {
     renderForm({ initialMonth: "2026-11" });
-    await amountField();
+    await formLoaded();
     expect(screen.getByRole("radio", { name: /November 2026/i })).toBeChecked();
+  });
+});
+
+describe("RecordPaymentForm's amount line", () => {
+  it("records the usual amount with nothing typed, and never shows the field", async () => {
+    renderForm();
+    await userEvent.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    await waitFor(() => expect(endpoints.recordPayment).toHaveBeenCalledWith(13, expect.objectContaining({ amount: "200" })));
+    expect(screen.queryByRole("textbox", { name: /amount/i })).toBeNull();
+  });
+
+  it("turns into the field with the cap, selected and focused, when the amount is to be changed", async () => {
+    renderForm();
+    const field = await editAmount();
+    expect(field).toHaveValue("200");
+    expect(field).toHaveFocus();
+    expect((field as HTMLInputElement).selectionStart).toBe(0);
+    expect((field as HTMLInputElement).selectionEnd).toBe(3);
+    // The cap is said with the field; the line, and its button, are gone.
+    expect(screen.getByText("Up to 250 DH")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /change the amount/i })).toBeNull();
+    // Typing replaces what was offered, and the button says what will be sent.
+    await userEvent.keyboard("180");
+    expect(field).toHaveValue("180");
+    await userEvent.click(screen.getByRole("button", { name: /^record 180\sDH$/i }));
+    await waitFor(() => expect(endpoints.recordPayment).toHaveBeenCalledWith(13, expect.objectContaining({ amount: "180" })));
+    expect(onSuccess).toHaveBeenCalledWith("180", "Amina Benali", 1, expect.stringMatching(UUID));
+  });
+
+  it("sends the original string of an amount with cents, never a number", async () => {
+    vi.mocked(endpoints.getLedger).mockResolvedValue(paidOnce("199.50") as never);
+    renderForm();
+    // Shown as money (« 199,50 DH » in French); "199.50" is what goes to the server.
+    expect(await screen.findByText(/^199[.,]50\sDH · same as last time$/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^record 199[.,]50\sDH$/i }));
+    await waitFor(() => expect(endpoints.recordPayment).toHaveBeenCalledWith(13, expect.objectContaining({ amount: "199.50" })));
+  });
+
+  it("says it is the monthly price, not the last payment, when the last one is above the price", async () => {
+    vi.mocked(endpoints.getLedger).mockResolvedValue(paidOnce("300.00") as never);
+    renderForm();
+    expect(await screen.findByText(/^250\sDH · monthly price$/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^record 250\sDH$/i }));
+    await waitFor(() => expect(endpoints.recordPayment).toHaveBeenCalledWith(13, expect.objectContaining({ amount: "250" })));
+  });
+
+  it("says it is the monthly price for a first payment", async () => {
+    vi.mocked(endpoints.getLedger).mockResolvedValue({ ...ledger, entries: [ledger.entries[1]!] } as never);
+    renderForm();
+    expect(await screen.findByText(/^250\sDH · monthly price$/)).toBeInTheDocument();
+  });
+
+  it("says same as last time when the last payment is exactly the price", async () => {
+    vi.mocked(endpoints.getLedger).mockResolvedValue(paidOnce("250.00") as never);
+    renderForm();
+    expect(await screen.findByText(/^250\sDH · same as last time$/)).toBeInTheDocument();
+  });
+
+  it("shows the field straight away when there is nothing to offer", async () => {
+    vi.mocked(endpoints.getStudent).mockResolvedValue(student({ monthly_price: "0.00" }) as never);
+    vi.mocked(endpoints.getLedger).mockResolvedValue({ ...ledger, entries: [ledger.entries[1]!] } as never);
+    renderForm();
+    const field = await screen.findByRole("textbox", { name: /amount/i });
+    expect(field).toHaveValue("");
+    expect(screen.queryByRole("button", { name: /change the amount/i })).toBeNull();
+    // Typing the first digit doesn't swap it back for a line.
+    await userEvent.type(field, "150");
+    expect(screen.getByRole("textbox", { name: /amount/i })).toHaveValue("150");
+    await userEvent.click(screen.getByRole("button", { name: /^record 150\sDH$/i }));
+    await waitFor(() => expect(endpoints.recordPayment).toHaveBeenCalledWith(13, expect.objectContaining({ amount: "150" })));
+  });
+
+  it("shows the field rather than a line of 0 DH when the last payment stored was 0", async () => {
+    vi.mocked(endpoints.getLedger).mockResolvedValue(paidOnce("0.00") as never);
+    renderForm();
+    expect(await screen.findByRole("textbox", { name: /amount/i })).toHaveValue("0");
+    expect(screen.queryByRole("button", { name: /change the amount/i })).toBeNull();
+    expect(screen.queryByText(/same as last time/i)).toBeNull();
+  });
+
+  it("brings the field back, with the reason, when the server refuses the amount", async () => {
+    vi.mocked(endpoints.recordPayment).mockRejectedValue(
+      new ApiError(422, [{ loc: ["body", "amount"], msg: "Input should be greater than 0", type: "greater_than" }]),
+    );
+    renderForm();
+    await userEvent.click(await screen.findByRole("button", { name: /^record 200\sDH$/i }));
+    expect(await screen.findByText(/greater than 0/i)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /amount/i })).toHaveValue("200");
+    expect(outboxEntries()).toEqual([]);
   });
 });
 
 describe("RecordPaymentForm without a connection (decision 0017)", () => {
   it("keeps the payment on the phone, for this account, without trying to send it", async () => {
     renderForm();
-    await amountField();
+    await formLoaded();
     act(() => reportOffline());
     await userEvent.click(screen.getByRole("button", { name: /^record 200\sDH$/i }));
     expect(endpoints.recordPayment).not.toHaveBeenCalled();
@@ -163,7 +267,7 @@ describe("RecordPaymentForm without a connection (decision 0017)", () => {
 
   it("says before the button that the payment will only be kept on the phone", async () => {
     renderForm();
-    await amountField();
+    await formLoaded();
     expect(screen.queryByText(/will be kept on the phone and sent later/i)).toBeNull();
     act(() => reportOffline());
     expect(screen.getByText(/will be kept on the phone and sent later/i)).toBeInTheDocument();
@@ -239,9 +343,23 @@ describe("RecordPaymentForm without a connection (decision 0017)", () => {
     expect(outboxEntries()[0]!.attempted).toBe(tried);
   });
 
+  it("keeps an edited amount on the phone as the original decimal string", async () => {
+    renderForm();
+    const field = await editAmount();
+    act(() => reportOffline());
+    await userEvent.keyboard("199,5");
+    expect(field).toHaveValue("199,5");
+    await userEvent.click(screen.getByRole("button", { name: /^record 199[.,]50\sDH$/i }));
+    await waitFor(() => expect(onKept).toHaveBeenCalled());
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+    expect(outboxEntries()).toHaveLength(1);
+    expect(outboxEntries()[0]).toMatchObject({ amount: "199.5", forMonth: "2026-10", attempted: false });
+    expect(onKept).toHaveBeenCalledWith("199.5", "Amina Benali", expect.stringMatching(UUID));
+  });
+
   it("refuses more than two decimals before keeping anything", async () => {
     renderForm();
-    const field = await amountField();
+    const field = await editAmount();
     act(() => reportOffline());
     await userEvent.clear(field);
     await userEvent.type(field, "199,999");
@@ -254,7 +372,7 @@ describe("RecordPaymentForm without a connection (decision 0017)", () => {
     kept("2026-10");
     markRefused("k-2026-10", { message: "Refused" });
     renderForm();
-    await amountField();
+    await formLoaded();
     expect(screen.getByRole("radio", { name: "October 2026" })).toBeChecked();
   });
 
@@ -272,7 +390,7 @@ describe("RecordPaymentForm without a connection (decision 0017)", () => {
   it("doesn't offer a month whose payment is already on the phone", async () => {
     kept("2026-10");
     renderForm();
-    await amountField();
+    await formLoaded();
     expect(screen.queryByRole("radio", { name: "October 2026" })).toBeNull();
     expect(screen.getByRole("radio", { name: /November 2026/i })).toBeChecked();
   });
@@ -287,7 +405,7 @@ describe("RecordPaymentForm without a connection (decision 0017)", () => {
 
   it("never says it kept a payment the phone couldn't store", async () => {
     renderForm();
-    await amountField();
+    await formLoaded();
     act(() => reportOffline());
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("QuotaExceededError");

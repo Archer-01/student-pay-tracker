@@ -1,4 +1,5 @@
 import { useContext, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { getLedger, getStudent, recordPayment } from "../../api/endpoints";
 import type { LedgerOut, StudentDetailOut } from "../../api/types";
@@ -92,14 +93,24 @@ function PaymentFields({
   const months = payableMonths(ledger.entries, student.next_expected_date).filter(
     (m) => !held.has(m.month) || held.get(m.month)?.key === sendingKey,
   );
-  const hasPaidBefore = ledger.entries.some((e) => e.paid_date !== null);
   const price = student.monthly_price;
   const cap = Number(price) > 0 ? Number(price) : null;
 
   const [forMonth, setForMonth] = useState(
     months.some((m) => m.month === initialMonth) ? initialMonth! : (months[0]?.month ?? ""),
   );
-  const [amount, setAmount] = useState(() => defaultAmount(ledger.entries, price));
+  // What the sheet offers, once: it doesn't follow the month. With no price to cap it,
+  // `defaultAmount` is just the last payment, which tells that apart from the price being offered
+  // (a first payment, or a last one above the price).
+  const [offered] = useState(() => {
+    const first = defaultAmount(ledger.entries, price);
+    return { amount: first, fromLast: first !== "" && first === defaultAmount(ledger.entries, "0.00") };
+  });
+  const [amount, setAmount] = useState(offered.amount);
+  // The usual amount is shown as a line, so the keyboard stays shut; only « Modifier le montant »
+  // turns it into the field. With nothing usable to offer (no price and no payment, or a stored
+  // payment of 0) there is nothing to confirm: the field shows.
+  const [editing, setEditing] = useState(!(Number(offered.amount) > 0));
   const [paidToday, setPaidToday] = useState(true);
   const [otherDate, setOtherDate] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -130,6 +141,7 @@ function PaymentFields({
     setFormError(null);
     const clientErrors = validate();
     setErrors(clientErrors);
+    if (clientErrors.amount) setEditing(true);
     if (Object.keys(clientErrors).length > 0) return;
     // A new key for each try: one refused here is shown and never sent, so the next is a new one.
     const key = newPaymentKey();
@@ -198,7 +210,10 @@ function PaymentFields({
       // Refused here, and shown here: nothing to keep.
       if (keptAhead) forget();
       const fields = fieldErrors(err);
-      if (Object.keys(fields).length > 0) setErrors(fields);
+      if (Object.keys(fields).length > 0) {
+        setErrors(fields);
+        if (fields.amount) setEditing(true);
+      }
       else setFormError(resolveErrorMessage(err, t));
     } finally {
       releaseHold(key);
@@ -252,12 +267,14 @@ function PaymentFields({
     );
   }
 
-  const amountHint =
-    cap === null
-      ? undefined
-      : hasPaidBefore
-        ? t("pay.amountHintRepeat", { price: formatMoney(price) })
-        : t("pay.amountHintFirst", { price: formatMoney(price) });
+  /** Inside the tap itself: iOS only opens the keyboard for a focus made during the gesture. */
+  function editAmount() {
+    flushSync(() => setEditing(true));
+    const field = document.getElementById("payment-amount") as HTMLInputElement | null;
+    field?.focus();
+    // Selected, so the new amount is typed over the old one.
+    field?.select();
+  }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
@@ -290,15 +307,33 @@ function PaymentFields({
         </div>
       </fieldset>
 
-      <MoneyField
-        id="payment-amount"
-        label={t("payment.fields.amount")}
-        value={amount}
-        onChange={setAmount}
-        hint={amountHint}
-        error={errors.amount}
-        placeholder="200"
-      />
+      {editing ? (
+        <MoneyField
+          id="payment-amount"
+          label={t("payment.fields.amount")}
+          value={amount}
+          onChange={setAmount}
+          hint={cap === null ? undefined : t("pay.amountMax", { price: formatMoney(price) })}
+          error={errors.amount}
+          placeholder="200"
+        />
+      ) : (
+        <div role="group" aria-labelledby="payment-amount-label">
+          <p id="payment-amount-label" className="mb-1.5 text-sm font-bold text-ink">
+            {t("payment.fields.amount")}
+          </p>
+          {/* Stacked, not side by side: « comme la dernière fois » plus the button don't fit in a
+              row on a 390px phone, and a row that wraps only with some amounts is worse. */}
+          <div className="flex flex-col items-start">
+            <p className="font-bold">
+              {t(offered.fromLast ? "pay.amountSameAsLast" : "pay.amountAtPrice", { amount: formatMoney(amount) })}
+            </p>
+            <button type="button" onClick={editAmount} className="-mb-1 min-h-11 font-bold text-brand">
+              {t("pay.editAmount")}
+            </button>
+          </div>
+        </div>
+      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-bold">{t("pay.paidOn")}</legend>

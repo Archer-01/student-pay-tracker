@@ -404,8 +404,6 @@
     "change": "Change",
     "month": "Month paid",
     "inAdvance": "in advance",
-    "amountHintRepeat": "Same as last time · up to {{price}}",
-    "amountHintFirst": "Monthly price: {{price}}",
     "paidOn": "Paid on",
     "today": "Today",
     "otherDate": "Another date",
@@ -415,7 +413,11 @@
     "undo": "Undo",
     "undone": "Payment undone",
     "onlyFree_one": "This student pays nothing: there is nothing to record.",
-    "onlyFree_other": "These students pay nothing: there is nothing to record."
+    "onlyFree_other": "These students pay nothing: there is nothing to record.",
+    "amountSameAsLast": "{{amount}} · same as last time",
+    "amountAtPrice": "{{amount}} · monthly price",
+    "editAmount": "Change the amount",
+    "amountMax": "Up to {{price}}"
   },
   "tiles": {
     "late_one": "paid +{{count}} d",

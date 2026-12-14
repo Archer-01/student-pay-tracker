@@ -139,6 +139,48 @@ describe("choosing who paid", () => {
     expect(screen.queryByText("Imrane Free")).not.toBeInTheDocument();
   });
 
+  it("offers the next student's own amount, not one typed for the previous student", async () => {
+    vi.spyOn(endpoints, "listStudents").mockResolvedValue([
+      { ...student, id: 13, full_name: "Amina Benali" },
+      { ...student, id: 14, full_name: "Bilal Idrissi", months_overdue: 0, amount_owed: "0.00" },
+    ] as never);
+    // Bilal paid 150 last time; Amina 200.
+    vi.mocked(endpoints.getStudent).mockImplementation(
+      async (id: number) => ({ ...student, id, full_name: id === 13 ? "Amina Benali" : "Bilal Idrissi" }) as never,
+    );
+    vi.mocked(endpoints.getLedger).mockImplementation(
+      async (id: number) =>
+        ({
+          ...ledger,
+          student_id: id,
+          entries: [{ ...ledger.entries[0]!, amount: id === 13 ? "200.00" : "150.00" }, ledger.entries[1]!],
+        }) as never,
+    );
+    function Picker() {
+      const sheet = usePaymentSheet();
+      return <button type="button" onClick={() => sheet.open()}>Take any payment</button>;
+    }
+    renderWithProviders(
+      <PaymentSheetProvider>
+        <Picker />
+      </PaymentSheetProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Take any payment" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Amina Benali/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /change the amount/i }));
+    await userEvent.keyboard("240");
+    expect(screen.getByRole("textbox", { name: /amount/i })).toHaveValue("240");
+
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Bilal Idrissi/ }));
+    expect(await screen.findByText("150 DH · same as last time")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /amount/i })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^record 150\sDH$/i }));
+    await waitFor(() =>
+      expect(endpoints.recordPayment).toHaveBeenCalledWith(14, expect.objectContaining({ amount: "150" })),
+    );
+  });
+
   it("says why when the search finds only students who pay nothing", async () => {
     vi.spyOn(endpoints, "listStudents").mockResolvedValue([
       { ...student, id: 14, full_name: "Imrane Free", price_status: "free", months_overdue: 0, amount_owed: "0.00" },

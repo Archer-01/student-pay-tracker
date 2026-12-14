@@ -131,6 +131,11 @@ Unprefixed styles are the phone layout; `sm:` and up add what a wider screen can
   real `<button type="button">` with `onMouseDown={(e) => e.preventDefault()}`, or the tap moves
   focus off the field and the keyboard closes; afterwards it refocuses the field with the caret at
   the end. Texts offered this way never hold a student's name.
+- **A value that is nearly always right is shown as text, with a button that opens its field**
+  (the payment amount, issue #18): a field invites a tap and opens the keyboard over the sheet. The
+  button focuses the field from inside the tap (`flushSync`, then `focus()` and `select()`): iOS
+  opens the keyboard only for a focus made during the gesture, not for one from an effect. The
+  field must reappear by itself when its error has to be shown.
 - **Tap targets are at least 44px** (`min-h-11`); base font is 17px.
 - **Dialogs are bottom sheets on a phone** and centred panels from `sm` (`Modal`).
 - **Arrows, not dropdowns**, for stepping through months and years (`Stepper`).

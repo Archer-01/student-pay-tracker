@@ -404,8 +404,6 @@
     "change": "Changer",
     "month": "Mois payé",
     "inAdvance": "d'avance",
-    "amountHintRepeat": "Comme la dernière fois · maximum {{price}}",
-    "amountHintFirst": "Tarif mensuel : {{price}}",
     "paidOn": "Payé le",
     "today": "Aujourd'hui",
     "otherDate": "Autre date",
@@ -415,7 +413,11 @@
     "undo": "Annuler",
     "undone": "Paiement annulé",
     "onlyFree_one": "Cet élève ne paie rien : il n'y a rien à encaisser.",
-    "onlyFree_other": "Ces élèves ne paient rien : il n'y a rien à encaisser."
+    "onlyFree_other": "Ces élèves ne paient rien : il n'y a rien à encaisser.",
+    "amountSameAsLast": "{{amount}} · comme la dernière fois",
+    "amountAtPrice": "{{amount}} · tarif mensuel",
+    "editAmount": "Modifier le montant",
+    "amountMax": "Maximum {{price}}"
   },
   "tiles": {
     "late_one": "payé +{{count}} j",
