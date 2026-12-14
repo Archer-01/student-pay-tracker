@@ -4,7 +4,7 @@ import { updatePayment } from "../../api/endpoints";
 import type { LedgerEntry, PaymentUpdate } from "../../api/types";
 import { useMutation } from "../../lib/useMutation";
 import { fieldErrors, resolveErrorMessage } from "../../lib/errors";
-import { formatMoney } from "../../lib/money";
+import { formatMoney, isPlainDecimal } from "../../lib/money";
 import { todayIso } from "../../lib/dates";
 import { AuthContext } from "../../lib/authContext";
 import { updateSent } from "../../lib/outbox";
@@ -47,8 +47,12 @@ export function EditPaymentForm({ studentId, entry, monthlyPrice, onSuccess, onC
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
     if (amountChanged) {
-      if (normalized === "" || Number.isNaN(Number(normalized)) || Number(normalized) <= 0) {
+      if (!isPlainDecimal(normalized) || Number(normalized) <= 0) {
         next.amount = t("payment.validation.amountInvalid");
+      } else if (/\.\d{3,}$/.test(normalized)) {
+        // The server keeps two decimals: "1,200" typed for a thousand would be sent as "1.200",
+        // which it reads as 1.20 and records, silently correcting the payment to 1.20 DH.
+        next.amount = t("payment.validation.amountPrecision");
       } else if (cap !== null && Number(normalized) > cap) {
         next.amount = t("payment.validation.amountAbovePrice", { price: formatMoney(monthlyPrice) });
       }

@@ -79,6 +79,9 @@ consulted. Tests run in English (the setup resets it).
 - **Money is a decimal string** (`"300.00"`) end to end. `Number()` only to compare; what is sent
   is always one of the original strings (a French `"199,5"` becomes `"199.5"` by a string edit).
   Render with `formatMoney()`: `"240.00"` → `240 DH`, `"199.50"` → `199,50 DH`.
+  A typed amount is checked with `isPlainDecimal()` (`lib/money.ts`) before `Number()`: `Number()`
+  alone takes `"1e3"`, which the server reads as 1000. Refuse more than two decimals too (`"1,200"`
+  becomes `"1.200"`, which the server records as 1.20): both payment forms do.
 - **`join_date` can only be corrected** (decision 0015): « Modifier » sends it only when changed,
   and locks it while the student has payments (the server refuses with 409 otherwise).
 - **Recording a payment** sends `for_month` (`"YYYY-MM"`) **xor** `cycle_number`.

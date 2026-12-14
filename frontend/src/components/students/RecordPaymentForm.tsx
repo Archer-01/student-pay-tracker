@@ -6,7 +6,7 @@ import type { LedgerOut, StudentDetailOut } from "../../api/types";
 import { useApi } from "../../lib/useApi";
 import { useMutation } from "../../lib/useMutation";
 import { fieldErrors, resolveErrorMessage } from "../../lib/errors";
-import { formatMoney } from "../../lib/money";
+import { formatMoney, isPlainDecimal } from "../../lib/money";
 import { formatMonthTitle, todayIso } from "../../lib/dates";
 import { defaultAmount, payableMonths } from "../../lib/paymentDefaults";
 import { connectivity, useConnectivity } from "../../lib/connectivity";
@@ -125,7 +125,7 @@ function PaymentFields({
     if (!paidDate) next.paid_date = t("payment.validation.paidDateRequired");
     // The server refuses this too, but with an English validation message.
     else if (paidDate > todayIso()) next.paid_date = t("payment.validation.paidDateFuture");
-    if (normalized === "" || Number.isNaN(Number(normalized)) || Number(normalized) <= 0) {
+    if (!isPlainDecimal(normalized) || Number(normalized) <= 0) {
       next.amount = t("payment.validation.amountInvalid");
     } else if (/\.\d{3,}$/.test(normalized)) {
       // The server keeps two decimals and refuses more, which offline would only show later.
@@ -141,7 +141,14 @@ function PaymentFields({
     setFormError(null);
     const clientErrors = validate();
     setErrors(clientErrors);
-    if (clientErrors.amount) setEditing(true);
+    if (clientErrors.amount) {
+      // The amount is what to fix: shown, and focused with its text selected, so it is retyped
+      // rather than looked for (the button she pressed would keep focus otherwise).
+      flushSync(() => setEditing(true));
+      const field = document.getElementById("payment-amount") as HTMLInputElement | null;
+      field?.focus();
+      field?.select();
+    }
     if (Object.keys(clientErrors).length > 0) return;
     // A new key for each try: one refused here is shown and never sent, so the next is a new one.
     const key = newPaymentKey();
@@ -285,7 +292,10 @@ function PaymentFields({
           <p className="truncate text-sm text-muted">
             {student.months_overdue > 0
               ? t("pay.owes", { count: student.months_overdue, amount: formatMoney(student.amount_owed) })
-              : t("pay.upToDate")}
+              : // Not « À jour » for someone whose price isn't known (or who pays nothing).
+                student.price_status === "priced"
+                ? t("pay.upToDate")
+                : t(student.price_status === "free" ? "owed.free" : "owed.noPrice")}
           </p>
         </div>
         {onChangeStudent && (

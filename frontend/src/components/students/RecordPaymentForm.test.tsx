@@ -18,7 +18,7 @@ const today = (() => {
 function student(over: Partial<Record<string, unknown>> = {}) {
   return {
     id: 13, full_name: "Amina Benali", monthly_price: "250.00", months_overdue: 1,
-    amount_owed: "250.00", next_expected_date: "2026-11-05", created_at: "2026-09-01T08:00:00", ...over,
+    amount_owed: "250.00", price_status: "priced", next_expected_date: "2026-11-05", created_at: "2026-09-01T08:00:00", ...over,
   };
 }
 
@@ -118,6 +118,46 @@ describe("RecordPaymentForm", () => {
     await userEvent.click(screen.getByRole("button", { name: /record 300/i }));
     expect(await screen.findByText(/more than this student's monthly price/i)).toBeInTheDocument();
     expect(endpoints.recordPayment).not.toHaveBeenCalled();
+  });
+
+  it("refuses an amount that is not a plain number, even one Number() reads", async () => {
+    renderForm();
+    const field = await editAmount();
+    await userEvent.keyboard("1e2");
+    await userEvent.click(screen.getByRole("button", { name: /^record/i }));
+    expect(await screen.findByText(/enter an amount greater than 0/i)).toBeInTheDocument();
+    expect(endpoints.recordPayment).not.toHaveBeenCalled();
+    expect(field).toHaveValue("1e2");
+  });
+
+  it("puts focus on the amount, selected, when it is refused, to be retyped", async () => {
+    renderForm();
+    const field = await editAmount();
+    await userEvent.keyboard("300");
+    await userEvent.click(screen.getByRole("button", { name: /record 300/i }));
+    await screen.findByText(/more than this student's monthly price/i);
+    expect(field).toHaveFocus();
+    expect((field as HTMLInputElement).selectionStart).toBe(0);
+    expect((field as HTMLInputElement).selectionEnd).toBe(3);
+  });
+
+  it("says the student has no price, not that they are up to date, when nothing is owed", async () => {
+    vi.mocked(endpoints.getStudent).mockResolvedValue(
+      student({ monthly_price: "0.00", months_overdue: 0, amount_owed: "0.00", price_status: "unset" }) as never,
+    );
+    renderForm();
+    await formLoaded();
+    expect(screen.getByText("No price")).toBeInTheDocument();
+    expect(screen.queryByText("Up to date")).toBeNull();
+  });
+
+  it("still says up to date for a priced student who owes nothing", async () => {
+    vi.mocked(endpoints.getStudent).mockResolvedValue(
+      student({ months_overdue: 0, amount_owed: "0.00", price_status: "priced" }) as never,
+    );
+    renderForm();
+    await formLoaded();
+    expect(screen.getByText("Up to date")).toBeInTheDocument();
   });
 
   it("accepts a French decimal comma and sends a decimal point", async () => {

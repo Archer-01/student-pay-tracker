@@ -24,6 +24,15 @@ export function formatPercent(value: string): string {
   );
 }
 
+/**
+ * Whether typed text is a plain decimal number: digits and at most one decimal point ("200",
+ * "199.5", ".5"), after the comma was turned into a point. `Number()` alone also takes "1e3",
+ * "Infinity" and "+5", which the server would read as 1000, refuse, or take as typed.
+ */
+export function isPlainDecimal(typed: string): boolean {
+  return /^(\d+\.?\d*|\.\d+)$/.test(typed);
+}
+
 /** Whether a typed amount is zero ("0", "0,00", " 0.0 "); empty is not zero, it means "none". */
 export function isZeroAmount(value: string): boolean {
   const typed = value.trim().replace(",", ".");

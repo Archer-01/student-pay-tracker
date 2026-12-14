@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import i18n from "../i18n";
 import { formatDate, formatMonth, formatMonthInSentence, formatMonthShort, localIso } from "./dates";
-import { formatMoney, remainingAmount } from "./money";
+import { formatMoney, isPlainDecimal, remainingAmount } from "./money";
 import { slugify } from "./slug";
 import { CLASS_LEVELS, classLabel } from "./classes";
 
@@ -141,5 +141,18 @@ describe("remainingAmount", () => {
 
   it("never goes below zero", () => {
     expect(remainingAmount("200.00", "250.00")).toBe("0.00");
+  });
+});
+
+describe("isPlainDecimal", () => {
+  it("takes digits with at most one decimal point", () => {
+    for (const typed of ["200", "199.5", "199.50", "0.5", ".5", "199."]) expect(isPlainDecimal(typed)).toBe(true);
+  });
+
+  it("refuses what Number() would still read, and the server take as another amount", () => {
+    // "1e3" is 1000 to Number() and to the server; "Infinity" and "+5" pass Number() too.
+    for (const typed of ["1e3", "1E3", "Infinity", "+5", "-5", "0x10", "1 000", "1.2.3", ".", "", "abc"]) {
+      expect(isPlainDecimal(typed), typed).toBe(false);
+    }
   });
 });
