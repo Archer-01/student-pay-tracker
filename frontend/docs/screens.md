@@ -138,7 +138,13 @@ with its own box to tick (on the phone's day) and the students it is about; the 
 away below (« Voir les tâches faites (n) »), struck through with the day each was done, and can
 be unticked. « Nouvelle tâche » and tapping a task open one sheet: the text (500 characters at
 most) and, optionally, students found by typing a name (none, one or several; each taken off
-with its ×); editing also offers « Supprimer la tâche », asked first in the sheet. The whole
+with its ×); editing also offers « Supprimer la tâche », asked first in the sheet.
+A **new** task also shows « Phrases rapides » under the text: one row of chips that scrolls
+sideways on a phone, wraps on a computer (« Vérifier son numéro », « Vérifier le paiement », « Relancer le paiement », three to start, never with a
+student's name). Tapping one puts it in the box, or after what is there as a new sentence; the
+field keeps focus and the keyboard, and the text stays editable. They ship with the app
+(`components/tasks/quickPhrases.ts`, `tasks.phrases.*`), so they work offline; the teacher can't
+edit the list yet. A chip that would pass the 500 characters is greyed out. The whole
 list is one read (`GET /tasks`), filtered on the phone for every screen, so it reads offline.
 
 Offline (or when the server can't be reached), adding and ticking still work: they are kept on

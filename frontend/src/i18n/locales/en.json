@@ -610,7 +610,13 @@
     "kept": "Task kept on the phone",
     "waitingKept": "Waiting to be sent, editable once sent",
     "sendingNow": "This task is being sent: you can change or delete it once it's sent.",
-    "emptyForStudent": "No tasks yet."
+    "emptyForStudent": "No tasks yet.",
+    "phrasesLabel": "Quick phrases",
+    "phrases": {
+      "chasePayment": "Chase the payment",
+      "checkPayment": "Check the payment",
+      "checkNumber": "Check their number"
+    }
   },
   "health": {
     "installed": "Installed on the home screen",

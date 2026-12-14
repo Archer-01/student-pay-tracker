@@ -1,4 +1,4 @@
-import { useContext, useState, type FormEvent } from "react";
+import { useContext, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { createTask, deleteTask, listStudents, updateTask } from "../../api/endpoints";
 import type { ShownTask } from "../../lib/tasks";
@@ -13,6 +13,7 @@ import { resolveErrorMessage } from "../../lib/errors";
 import { matchesName } from "../../lib/search";
 import { ActionBar, Button, ConfirmBox, Modal, TextAreaField } from "../ui";
 import { PlusIcon } from "../icons";
+import { QUICK_PHRASES, withPhrase } from "./quickPhrases";
 
 /** The server's limit on a task's text (backend `TASK_TEXT_MAX`). */
 const TASK_TEXT_MAX = 500;
@@ -55,6 +56,8 @@ export function TaskSheet({ task, presetStudents = [], presetText = "", onDone, 
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [askingDelete, setAskingDelete] = useState(false);
+  // Bumped when a phrase is tapped: the caret goes to the end of the text, field still focused.
+  const [phraseTaps, setPhraseTaps] = useState(0);
   const account = useAccount();
   const readOnly = useReadOnly();
   // The app's one toast (optional: the sheet renders on its own in tests).
@@ -104,6 +107,13 @@ export function TaskSheet({ task, presetStudents = [], presetText = "", onDone, 
       ? []
       : students.data.filter((s) => matchesName(s.full_name, q) && !picked.some((p) => p.id === s.id));
   const suggestions = matches.slice(0, SUGGESTIONS);
+  useEffect(() => {
+    if (phraseTaps === 0) return;
+    const field = document.getElementById("task-text");
+    if (!(field instanceof HTMLTextAreaElement)) return;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  }, [phraseTaps]);
   // Grows with the text, so a long task is read whole rather than scrolled in a small box.
   const rows = Math.min(8, Math.max(3, text.split("\n").length + Math.floor(text.length / 40)));
 
@@ -169,6 +179,39 @@ export function TaskSheet({ task, presetStudents = [], presetText = "", onDone, 
           maxLength={TASK_TEXT_MAX}
           error={error ?? undefined}
         />
+
+        {/* Under the text, above the keyboard's reach: one row that scrolls sideways on a phone (it wraps
+            from `sm`), so the students' search below stays in view. Real buttons that don't take focus from the
+            field, so the keyboard stays up. A new task only. */}
+        {!task && (
+          <ul
+            aria-label={t("tasks.phrasesLabel")}
+            className={`-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 ${error ? "" : "-mt-2"}`}
+          >
+            {QUICK_PHRASES.map((id) => {
+              const phrase = t(`tasks.phrases.${id}`);
+              const next = withPhrase(text, phrase);
+              return (
+                <li key={id} className="shrink-0">
+                  <button
+                    type="button"
+                    disabled={next.length > TASK_TEXT_MAX}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setText(next);
+                      setError(null);
+                      setPhraseTaps((n) => n + 1);
+                    }}
+                    className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-line bg-surface px-3 font-bold text-ink transition active:scale-[0.97] disabled:opacity-50"
+                  >
+                    <PlusIcon className="h-4 w-4 shrink-0 text-brand" />
+                    {phrase}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-bold">{t("tasks.fields.students")}</legend>

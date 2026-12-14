@@ -219,6 +219,79 @@ describe("Tasks", () => {
     ]);
   });
 
+  describe("quick phrases in a new task", () => {
+    const openNew = async () => {
+      await userEvent.click(await screen.findByRole("button", { name: "New task" }));
+      return dialog().getByLabelText("What needs doing") as HTMLTextAreaElement;
+    };
+    const phrases = () => within(screen.getByRole("list", { name: "Quick phrases" }));
+
+    it("fills an empty box, keeps the field focused, and the text still sends", async () => {
+      renderSignedIn();
+      const box = await openNew();
+      await userEvent.click(phrases().getByRole("button", { name: "Check the payment" }));
+      expect(box).toHaveValue("Check the payment");
+      // Tapping a chip must not take focus from the field (that would close the phone's keyboard).
+      expect(box).toHaveFocus();
+      expect(box.selectionStart).toBe(box.value.length);
+
+      await userEvent.click(dialog().getByRole("button", { name: "Add task" }));
+      expect(endpoints.createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ text: "Check the payment", student_ids: [] }),
+      );
+    });
+
+    it("goes after what is typed, the text stays editable, the caret ends up at the end", async () => {
+      renderSignedIn();
+      const box = await openNew();
+      await userEvent.type(box, "Ask about the room");
+      await userEvent.click(phrases().getByRole("button", { name: "Chase the payment" }));
+      expect(box).toHaveValue("Ask about the room. Chase the payment");
+      expect(box).toHaveFocus();
+      expect(box.selectionStart).toBe(box.value.length);
+
+      await userEvent.type(box, " today");
+      expect(box).toHaveValue("Ask about the room. Chase the payment today");
+      await userEvent.click(dialog().getByRole("button", { name: "Add task" }));
+      expect(endpoints.createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ text: "Ask about the room. Chase the payment today" }),
+      );
+    });
+
+    it("clears the « write something » error, and can't go past the server's limit", async () => {
+      renderSignedIn();
+      const box = await openNew();
+      await userEvent.click(dialog().getByRole("button", { name: "Add task" }));
+      expect(await dialog().findByText("Write what needs to be done")).toBeInTheDocument();
+      await userEvent.click(phrases().getByRole("button", { name: "Check their number" }));
+      expect(dialog().queryByText("Write what needs to be done")).toBeNull();
+
+      await userEvent.clear(box);
+      await userEvent.click(box);
+      // Pasted rather than typed: 500 characters, the server's limit.
+      await userEvent.paste("x".repeat(495));
+      expect(phrases().getByRole("button", { name: "Check their number" })).toBeDisabled();
+      expect(phrases().getByRole("button", { name: "Check the payment" })).toBeDisabled();
+    });
+
+    it("works offline: nothing calls the API, the task is kept on the phone", async () => {
+      renderSignedIn();
+      await screen.findByText("Appeler le propriétaire");
+      act(() => reportOffline());
+      await userEvent.click(screen.getByRole("button", { name: "New task" }));
+      await userEvent.click(phrases().getByRole("button", { name: "Chase the payment" }));
+      await userEvent.click(dialog().getByRole("button", { name: "Add task" }));
+      expect(endpoints.createTask).not.toHaveBeenCalled();
+      expect(stored()).toEqual([expect.objectContaining({ kind: "task", text: "Chase the payment" })]);
+    });
+
+    it("is not offered when editing a task", async () => {
+      renderSignedIn();
+      await userEvent.click(await screen.findByRole("button", { name: /Appeler le propriétaire/ }));
+      expect(screen.queryByRole("list", { name: "Quick phrases" })).toBeNull();
+    });
+  });
+
   it("offline, edits and deletes a task added on the phone until it starts being sent (decision 0020)", async () => {
     queueTask({ key: "k1", account: 7, text: "Rappeler Karim", students: [], doneOn: null });
     queueTask({ key: "k2", account: 7, text: "Demander le numéro", students: [], doneOn: null }, { attempted: true });

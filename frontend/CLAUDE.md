@@ -127,6 +127,10 @@ Unprefixed styles are the phone layout; `sm:` and up add what a wider screen can
   must use the hook. A tap on empty space closes the keyboard (`useDismissKeyboardOnTap`, in
   `App`), but never a tap on a button, link, label or field. Which keyboard iOS really shows is only
   visible on a device (issue #21).
+- **A button that edits a field's text** (the task sheet's quick phrases, `quickPhrases.ts`) is a
+  real `<button type="button">` with `onMouseDown={(e) => e.preventDefault()}`, or the tap moves
+  focus off the field and the keyboard closes; afterwards it refocuses the field with the caret at
+  the end. Texts offered this way never hold a student's name.
 - **Tap targets are at least 44px** (`min-h-11`); base font is 17px.
 - **Dialogs are bottom sheets on a phone** and centred panels from `sm` (`Modal`).
 - **Arrows, not dropdowns**, for stepping through months and years (`Stepper`).
