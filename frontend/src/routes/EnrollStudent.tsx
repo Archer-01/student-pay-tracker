@@ -151,6 +151,8 @@ export function EnrollStudent() {
               value={phone}
               onChange={setPhone}
               error={errors.phone}
+              inputMode="tel"
+              autoCorrect="off"
             />
 
             {/* Right under the name and phone that set it off: at the bottom of the form it showed

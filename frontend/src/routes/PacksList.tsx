@@ -201,7 +201,14 @@ function PackForm({ pack, onDone, onCancel }: { pack: PackDetail | null; onDone:
   return (
     <Modal title={t(pack ? "packs.editTitle" : "packs.newTitle")} onClose={onCancel}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-        <TextField id="pack-name" label={t("packs.name")} value={name} onChange={setName} error={errors.name} />
+        <TextField
+          id="pack-name"
+          label={t("packs.name")}
+          value={name}
+          onChange={setName}
+          error={errors.name}
+          autoCapitalize="words"
+        />
         <Select
           id="pack-level"
           label={t("packs.level")}

@@ -290,6 +290,7 @@ function RenameClassModal({
           value={name}
           onChange={setName}
           error={error ?? undefined}
+          autoCapitalize="words"
           required
         />
         <ActionBar>

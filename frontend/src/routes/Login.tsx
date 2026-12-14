@@ -87,6 +87,8 @@ export function Login() {
               onChange={setUsername}
               error={errors.username}
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
             />
             <PasswordField
               id="password"

@@ -119,6 +119,14 @@ Unprefixed styles are the phone layout; `sm:` and up add what a wider screen can
   column per place, or the bar wraps and hides the bottom of every page). Five is the most a
   phone's bar takes. Anything rare goes
   under Réglages; rare student actions go behind "⋯". A page leads with what is done every week.
+- **Every text field picks its phone keyboard** (`TextField`, `MoneyField`, `PasswordField`): pass
+  `inputMode="tel"` for a phone number, `autoCapitalize="words"` for a name, `autoCorrect="off"`
+  for names and phone numbers, `autoCapitalize="none"` for a username. The Enter key is automatic
+  (`useEnterKey`): « Suivant » and a move to the next text box until the form's last one, which says
+  « OK » and sends the form; `enterKeyHint` pins it. A new text input outside these components
+  must use the hook. A tap on empty space closes the keyboard (`useDismissKeyboardOnTap`, in
+  `App`), but never a tap on a button, link, label or field. Which keyboard iOS really shows is only
+  visible on a device (issue #21).
 - **Tap targets are at least 44px** (`min-h-11`); base font is 17px.
 - **Dialogs are bottom sheets on a phone** and centred panels from `sm` (`Modal`).
 - **Arrows, not dropdowns**, for stepping through months and years (`Stepper`).

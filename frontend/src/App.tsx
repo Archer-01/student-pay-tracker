@@ -4,6 +4,7 @@ import { Layout } from "./components/Layout";
 import { LoadingState } from "./components/ui";
 import { Login } from "./routes/Login";
 import { useAuth } from "./lib/authContext";
+import { useDismissKeyboardOnTap } from "./lib/useDismissKeyboard";
 import { Dashboard } from "./routes/Dashboard";
 import { StudentsList } from "./routes/StudentsList";
 import { StudentDetail } from "./routes/StudentDetail";
@@ -30,6 +31,7 @@ import { Tasks } from "./routes/Tasks";
 export default function App() {
   const { user } = useAuth();
   const { t } = useTranslation();
+  useDismissKeyboardOnTap();
 
   // `undefined` means the /auth/me probe is still in flight. Rendering the login form here would
   // flash it on every reload for someone who is already signed in.

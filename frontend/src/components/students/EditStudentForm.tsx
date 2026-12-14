@@ -166,6 +166,8 @@ export function EditStudentForm({ studentId, initial, onSuccess, onCancel }: Pro
         value={phone}
         onChange={setPhone}
         error={errors.phone}
+        inputMode="tel"
+        autoCorrect="off"
       />
       <DateField
         id="edit-join-date"

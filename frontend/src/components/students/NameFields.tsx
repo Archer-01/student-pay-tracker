@@ -25,6 +25,8 @@ export function NameFields({ firstName, onFirstName, lastName, onLastName, error
         value={firstName}
         onChange={onFirstName}
         error={errors.first_name}
+        autoCapitalize="words"
+        autoCorrect="off"
         required
       />
       <TextField
@@ -34,6 +36,8 @@ export function NameFields({ firstName, onFirstName, lastName, onLastName, error
         onChange={onLastName}
         hint={t("student.lastNameHint")}
         error={errors.last_name}
+        autoCapitalize="words"
+        autoCorrect="off"
       />
     </>
   );

@@ -12,6 +12,17 @@ invisible behind dots (issue #10). Tapping it keeps the keyboard open; sending t
 password again, so password managers still see a password field and a rejected one isn't left
 readable. The field never capitalises or autocorrects, which iOS would do once it is shown as
 text.
+The username doesn't capitalise or autocorrect either. Enter on the username moves to the
+password; on the password it signs in.
+
+## Forms on a phone
+
+Every form picks its keyboard (issue #19): a phone number gets the number pad, names start with
+a capital and are never « corrected », amounts get the decimal pad. Enter says « Suivant » and moves
+to the next text box, until the last one, where it says « OK » and sends the form (dates, menus
+and tick boxes are skipped: Enter never opens a picker). Tapping empty space closes the keyboard;
+scrolling doesn't, and neither does a tap on a button, a link or another field. The decimal pad has
+no Enter key on iOS: that is why the tap-away matters there.
 
 ## Taking a payment
 

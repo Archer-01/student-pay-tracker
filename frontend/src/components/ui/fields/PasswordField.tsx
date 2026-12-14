@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EyeIcon, EyeOffIcon } from "../../icons";
 import { Field } from "./Field";
 import { inputClass } from "./inputClass";
 import type { FieldProps } from "./TextField";
+import { useEnterKey } from "./useEnterKey";
 
 /**
  * A `TextField` with `type="password"`. Separate rather than a `type` prop on TextField because
@@ -24,10 +25,11 @@ export function PasswordField({
   placeholder,
   required,
   autoComplete = "current-password",
+  enterKeyHint,
 }: FieldProps & { autoComplete?: string }) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const { ref: inputRef, ...enter } = useEnterKey(enterKeyHint);
 
   useEffect(() => {
     const form = inputRef.current?.form;
@@ -35,12 +37,13 @@ export function PasswordField({
     const hide = () => setShown(false);
     form.addEventListener("submit", hide);
     return () => form.removeEventListener("submit", hide);
-  }, []);
+  }, [inputRef]);
 
   return (
     <Field id={id} label={label} hint={hint} error={error}>
       <div className="relative">
         <input
+          {...enter}
           ref={inputRef}
           id={id}
           type={shown ? "text" : "password"}

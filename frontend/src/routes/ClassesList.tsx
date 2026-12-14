@@ -149,6 +149,7 @@ function CreateClassModal({
           onChange={setName}
           hint={t("classes.namePlaceholder")}
           error={errors.name}
+          autoCapitalize="words"
           required
         />
         {formError && <p className="text-sm font-bold text-bad">{formError}</p>}
