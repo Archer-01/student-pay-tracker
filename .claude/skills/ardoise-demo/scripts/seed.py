@@ -95,10 +95,12 @@ def student(
     late: list[int],
     owing: int = 0,
     paid_months: int | None = None,
+    skip_first: bool = False,
     **extra: object,
 ) -> int:
     """Enrol, then pay every month due so far except the last `owing` (or only the first
-    `paid_months`), `late[i % len]` days after each due date (never in the future)."""
+    `paid_months`), `late[i % len]` days after each due date (never in the future). With
+    `skip_first` the first month is left unpaid too, to be paid later by the caller."""
     phone = "06" + str(zlib.crc32(f"{first} {last}".encode()) % 10**8).zfill(8)
     body = {"first_name": first, "last_name": last, "phone": phone, "join_date": join.isoformat()}
     body |= {"class_id": classes[level], "pack_id": packs[pack_key], **extra}
@@ -109,7 +111,8 @@ def student(
     while (due := add_months(join, k)) <= TODAY:
         dues.append(due)
         k += 1
-    to_pay = dues[: max(0, len(dues) - owing)] if paid_months is None else dues[:paid_months]
+    first = 1 if skip_first else 0
+    to_pay = dues[first : max(first, len(dues) - owing)] if paid_months is None else dues[:paid_months]
     for i, due in enumerate(to_pay):
         paid = min(due + timedelta(days=late[i % len(late)]), TODAY)
         payment = {"for_month": due.strftime("%Y-%m"), "paid_date": paid.isoformat()}
@@ -121,7 +124,9 @@ def student(
 student("Youssef", "El Amrani", "2BAC", "2bac", joined(-12, 5), "300", [0, 3, 0, 12, 0, 6])
 student("Salma", "Ouazzani", "2BAC", "2bac", joined(0, 5), "300", [8, 9, 7])  # "Un peu tard"
 amina_joined = joined(0, 10)
-amina = student("Amina", "Benali", "2BAC", "maths", amina_joined, "150", [0], owing=3)
+# Her first month is left for the late payment below, whatever today's date: `owing` alone
+# would pay it as soon as a fourth month has fallen due.
+amina = student("Amina", "Benali", "2BAC", "maths", amina_joined, "150", [0], owing=2, skip_first=True)
 student("Karim", "Bennis", "TC", "tc", joined(0, 8), "200", [0])
 student("Nora", "Chraibi", "1BAC", "1bac", joined(0, 12), "220", [0, 1])
 student("Omar", "Tazi", "TC", "tc", joined(0, 15), "200", [2], owing=1)
