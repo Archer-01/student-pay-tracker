@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { isTouchScreen } from "../../lib/touchScreen";
 
 /** Anything a user can tab to. Disabled and `tabindex="-1"` elements are deliberately excluded. */
 const FOCUSABLE =
@@ -27,7 +28,7 @@ const FOCUSABLE =
  *
  * On a touch screen it focuses the panel, not a field (decision 0024): focusing a field opens the
  * keyboard, which hides half of a sheet that mostly opens filled in, to be checked and saved. A
- * sheet whose job is typing (a search, a task, a name) passes `focusField` to open on its first
+ * sheet whose job is typing (a task, a name) passes `focusField` to open on its first
  * field everywhere.
  */
 export function Modal({
@@ -144,14 +145,6 @@ export function Modal({
     </div>,
     document.body,
   );
-}
-
-/**
- * A phone or a tablet: its main pointer is a finger, and a focused field brings up the on-screen
- * keyboard. Without `matchMedia` (tests) it counts as a computer.
- */
-function isTouchScreen(): boolean {
-  return Boolean(window.matchMedia?.("(pointer: coarse)").matches);
 }
 
 /**

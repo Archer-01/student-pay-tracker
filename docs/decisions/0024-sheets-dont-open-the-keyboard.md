@@ -1,6 +1,6 @@
 # 0024. On a phone or a tablet, a sheet opens without the keyboard, unless it is for typing
 
-- Status: Accepted
+- Status: Accepted (the payment sheet's student search: replaced by [0026](0026-payment-sheet-opens-on-the-list.md))
 - Decided: 2026-12-02, with the developer (issue #9) · Recorded: 2026-12-02
 
 ## Context

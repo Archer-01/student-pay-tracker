@@ -31,6 +31,17 @@ There is one payment sheet for the whole app, provided by `Layout` (`PaymentShee
 id it starts on a student picker that lists the students who owe first. The picker searches the
 stored list of current students on the phone (no case, no accents), so it works offline too.
 
+**On a phone or a tablet the picker opens on the list alone, with no keyboard** (decision 0026,
+which replaced 0024's autofocused search): two buttons sit above it, **Rechercher** (becomes the
+search field and focuses it from inside the tap) and **Filtrer** (the groups as chips, « Tous » then
+each group that has a student who can be paid, in school order; choosing one closes them and puts
+focus back on the button). The group chosen shows as a filled pill under the buttons, with its
+whole name and a ✕: a short list isn't taken for the whole one, and one tap removes the filter.
+Search and group combine; neither asks the server, so both work offline. A group a fresh list no
+longer has stops filtering. The sheet keeps a minimum height so the buttons move little when a
+group leaves a short list. On a computer the search field is there from the start and focused, as
+before.
+
 The sheet opens filled in (`src/lib/paymentDefaults.ts`, with its own tests):
 
 - **Month**: the oldest unpaid month that is actually owed (months the student was away for are

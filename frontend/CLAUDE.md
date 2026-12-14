@@ -346,8 +346,9 @@ installed app. Focus moves to the first field
 complete). **On a touch screen it moves to the panel instead** (decision 0024): a focused field
 opens the keyboard, which hides half of a sheet that opens filled in. A sheet that loads its
 fields after opening (the payment form for a chosen student) starts on the panel everywhere. A sheet whose job is typing
-passes `focusField` to keep the field (the payment sheet's student search, `TaskSheet`, renaming a
-group); a new sheet doesn't, unless typing is all it is for. Tab wraps inside the panel, closing returns focus to the opener, and the page behind
+passes `focusField` to keep the field (`TaskSheet`, renaming a group); a new sheet doesn't, unless
+typing is all it is for. The payment sheet's student picker isn't one any more (decision 0026): it opens
+on the list, and its search and group filter sit behind buttons on a touch screen. Tab wraps inside the panel, closing returns focus to the opener, and the page behind
 can't scroll.
 
 **The bottom of every sheet and long form is an `ActionBar`** (decision 0021), pinned to the

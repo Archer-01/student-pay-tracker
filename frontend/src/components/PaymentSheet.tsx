@@ -1,8 +1,10 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { deletePayment, listStudents } from "../api/endpoints";
-import { classLabel } from "../lib/classes";
-import type { StudentListItem } from "../api/types";
+import { CLASS_LEVELS, classLabel } from "../lib/classes";
+import { isTouchScreen } from "../lib/touchScreen";
+import type { ClassBrief, StudentListItem } from "../api/types";
 import { useApi } from "../lib/useApi";
 import { useDebounced } from "../lib/useDebounced";
 import { formatMoney } from "../lib/money";
@@ -15,7 +17,7 @@ import { resolveErrorMessage } from "../lib/errors";
 import { matchesName } from "../lib/search";
 import { AsyncView, Modal } from "./ui";
 import { Avatar, OwedPill } from "./people";
-import { SearchIcon } from "./icons";
+import { FilterIcon, SearchIcon } from "./icons";
 import { RecordPaymentForm } from "./students/RecordPaymentForm";
 
 type Sheet = { open: false } | { open: true; studentId?: number; month?: string; pickedHere: boolean };
@@ -112,7 +114,7 @@ export function PaymentSheetProvider({ children }: { children: ReactNode }) {
     <PaymentSheetContext.Provider value={value}>
       {children}
       {sheet.open && (
-        <Modal title={t("pay.title")} onClose={close} focusField={sheet.studentId === undefined}>
+        <Modal title={t("pay.title")} onClose={close}>
           {sheet.studentId === undefined ? (
             <StudentPicker onPick={(id) => setSheet({ open: true, studentId: id, pickedHere: true })} />
           ) : (
@@ -231,31 +233,128 @@ function useOutboxSending(show: (toast: Omit<Toast, "id" | "leaving">) => void, 
   }, [waiting, flush]);
 }
 
+/**
+ * The list of who can be paid. On a phone or a tablet it opens as a list and nothing more, so the
+ * keyboard doesn't cover it (decision 0026): the search and the group chips are behind two
+ * buttons. A computer has no on-screen keyboard to hide, so its search field is there and focused.
+ */
 function StudentPicker({ onPick }: { onPick: (id: number) => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(() => !isTouchScreen());
+  const [filtering, setFiltering] = useState(false);
+  const [groupId, setGroupId] = useState<number | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const filterRef = useRef<HTMLButtonElement>(null);
   const q = useDebounced(query.trim(), 150);
   // The whole list, searched here rather than by the server: the same address as the offline
   // copy (`offlineWarmup.ts`), so the search works without a connection too.
   const state = useApi(() => listStudents({ status: "active" }), []);
   const waitingCounts = useWaitingCounts();
-  const matching = (rows: StudentListItem[]) => rows.filter((s) => matchesName(s.full_name, q));
+  // Only a group that still has someone to pay counts: a fresh list can drop the one chosen
+  // (the last student left, went free), and filtering on it would hide everyone with no sign why.
+  const groups = state.status === "success" ? groupsOf(payableFirst(state.data)) : [];
+  const group = groups.find((g) => g.id === groupId);
+  const matching = (rows: StudentListItem[]) =>
+    rows.filter((s) => matchesName(s.full_name, q) && (!group || s.school_class?.id === group.id));
   const onlyFree =
     state.status === "success" && payableFirst(matching(state.data)).length === 0 ? matching(state.data).length : 0;
 
+  /** A group chosen (or « Tous »): the chips fold away, and focus goes back to the button that opened
+      them, or it would fall to the page behind the sheet and Tab would leave the dialog. */
+  function choose(id: number | null) {
+    flushSync(() => {
+      setGroupId(id);
+      setFiltering(false);
+    });
+    filterRef.current?.focus();
+  }
+
+  /** Inside the tap itself: iOS only opens the keyboard for a focus made during the gesture. */
+  function openSearch() {
+    flushSync(() => setSearching(true));
+    searchRef.current?.focus();
+  }
+
   return (
-    <div className="flex flex-col gap-4">
-      <label className="flex min-h-12 items-center gap-2 rounded-xl border-2 border-line bg-surface px-3 focus-within:border-brand">
-        <SearchIcon className="h-5 w-5 text-muted" />
-        <span className="sr-only">{t("pay.pickStudent")}</span>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("pay.searchStudent")}
-          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-placeholder"
-        />
-      </label>
+    // A minimum height on a phone: the sheet is anchored to the bottom, so a short list (one
+    // group) would shrink it and carry the two buttons down with it, away from the thumb.
+    <div className="flex min-h-[70vh] flex-col gap-4 sm:min-h-0">
+      <div className="flex gap-2">
+        {searching ? (
+          <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border-2 border-line bg-surface px-3 focus-within:border-brand">
+            <SearchIcon className="h-5 w-5 shrink-0 text-muted" />
+            <span className="sr-only">{t("pay.pickStudent")}</span>
+            <input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("pay.searchPlaceholder")}
+              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-placeholder"
+            />
+          </label>
+        ) : (
+          <button
+            type="button"
+            onClick={openSearch}
+            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-line bg-surface px-3 font-bold text-ink"
+          >
+            <SearchIcon className="h-5 w-5 shrink-0 text-muted" />
+            {t("pay.searchButton")}
+          </button>
+        )}
+        {/* Without a group to pick, there is nothing to filter by. Always the same button, so it
+            never squeezes the search field; the group chosen is shown under it. */}
+        {groups.length > 0 && (
+          <button
+            ref={filterRef}
+            type="button"
+            onClick={() => setFiltering((open) => !open)}
+            aria-expanded={filtering}
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 bg-surface px-3 font-bold text-ink ${
+              filtering ? "border-brand" : "border-line"
+            } ${searching ? "shrink-0" : "flex-1"}`}
+          >
+            <FilterIcon className="h-5 w-5 shrink-0" />
+            {t("pay.filter")}
+          </button>
+        )}
+      </div>
+      {/* The group on, with its whole name; one tap takes it off. (While the chips are open they
+          show it already.) */}
+      {group && !filtering && (
+        <button
+          type="button"
+          onClick={() => choose(null)}
+          aria-label={t("pay.filterClear", { group: classLabel(group) })}
+          className="flex min-h-11 max-w-full items-center gap-2 self-start rounded-full bg-brand px-4 font-bold text-brand-ink"
+        >
+          <span className="truncate">{classLabel(group)}</span>
+          <span aria-hidden="true">✕</span>
+        </button>
+      )}
+      {filtering && (
+        <div role="radiogroup" aria-label={t("pay.filterLabel")} className="flex flex-wrap gap-2">
+          {/* Buttons, not radio inputs: choosing the one already chosen must fold the chips too. */}
+          {[{ id: null, label: t("students.filters.all") }, ...groups.map((g) => ({ id: g.id, label: classLabel(g) }))].map(
+            ({ id, label }) => (
+              <button
+                key={id ?? "all"}
+                type="button"
+                role="radio"
+                aria-checked={(group?.id ?? null) === id}
+                onClick={() => choose(id)}
+                className={`min-h-11 max-w-full rounded-full border-2 px-3 text-sm font-bold ${
+                  (group?.id ?? null) === id ? "border-brand bg-brand text-brand-ink" : "border-line bg-surface text-ink"
+                }`}
+              >
+                <span className="block truncate">{label}</span>
+              </button>
+            ),
+          )}
+        </div>
+      )}
       <AsyncView
         state={state}
         onRetry={state.reload}
@@ -295,6 +394,15 @@ function StudentPicker({ onPick }: { onPick: (id: number) => void }) {
         )}
       </AsyncView>
     </div>
+  );
+}
+
+/** The distinct groups of these students, in school order (level, then name). */
+function groupsOf(rows: StudentListItem[]): ClassBrief[] {
+  const byId = new Map<number, ClassBrief>();
+  for (const s of rows) if (s.school_class) byId.set(s.school_class.id, s.school_class);
+  return [...byId.values()].sort(
+    (a, b) => CLASS_LEVELS.indexOf(a.level) - CLASS_LEVELS.indexOf(b.level) || a.name.localeCompare(b.name),
   );
 }
 

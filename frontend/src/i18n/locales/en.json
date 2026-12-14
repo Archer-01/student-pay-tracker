@@ -417,7 +417,12 @@
     "amountSameAsLast": "{{amount}} · same as last time",
     "amountAtPrice": "{{amount}} · monthly price",
     "editAmount": "Change the amount",
-    "amountMax": "Up to {{price}}"
+    "amountMax": "Up to {{price}}",
+    "searchButton": "Search",
+    "filter": "Filter",
+    "filterLabel": "Filter by group",
+    "searchPlaceholder": "Student name",
+    "filterClear": "Remove the filter: {{group}}"
   },
   "tiles": {
     "late_one": "paid +{{count}} d",

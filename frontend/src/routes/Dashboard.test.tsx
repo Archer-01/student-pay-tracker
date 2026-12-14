@@ -72,7 +72,7 @@ describe("Accueil", () => {
     await userEvent.click(await screen.findByRole("button", { name: /record a payment/i }));
     // No student given, so the sheet starts by asking who.
     expect(await screen.findByRole("dialog", { name: /record a payment/i })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/search for a student/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/student name/i)).toBeInTheDocument();
   });
 
   it("ranks who to chase by money, one short line each: months unpaid and class", async () => {

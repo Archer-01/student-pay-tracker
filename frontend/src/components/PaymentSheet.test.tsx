@@ -120,6 +120,169 @@ describe("PaymentSheetProvider", () => {
 });
 
 describe("choosing who paid", () => {
+  // A phone or a tablet: a finger for a pointer, so a focused field opens the keyboard.
+  function stubTouchScreen() {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    onTestFinished(() => void vi.unstubAllGlobals());
+  }
+
+  const brief = (id: number, level: string, name: string) => ({ id, level, name });
+  function stubStudents() {
+    vi.spyOn(endpoints, "listStudents").mockResolvedValue([
+      { ...student, id: 13, full_name: "Amina Benali", school_class: brief(2, "2BAC", "Groupe A") },
+      { ...student, id: 14, full_name: "Omar Tazi", months_overdue: 2, school_class: brief(1, "TC", "Groupe A") },
+      { ...student, id: 15, full_name: "Bilal Idrissi", months_overdue: 0, school_class: null },
+      { ...student, id: 16, full_name: "Imrane Free", price_status: "free", months_overdue: 0, school_class: brief(3, "3AC", "Groupe C") },
+    ] as never);
+  }
+  function openPicker() {
+    function Picker() {
+      const sheet = usePaymentSheet();
+      return <button type="button" onClick={() => sheet.open()}>Take any payment</button>;
+    }
+    renderWithProviders(
+      <PaymentSheetProvider>
+        <Picker />
+      </PaymentSheetProvider>,
+    );
+    return userEvent.click(screen.getByRole("button", { name: "Take any payment" }));
+  }
+  const names = () => screen.queryAllByRole("button").map((b) => b.textContent ?? "").filter((t) => /Benali|Tazi|Idrissi|Free/.test(t));
+
+  it("on a computer shows the search field, focused, as before", async () => {
+    stubStudents();
+    await openPicker();
+    expect(await screen.findByText("Omar Tazi")).toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
+  });
+
+  it("on a phone opens on the list, with no keyboard: the search is behind a button", async () => {
+    stubTouchScreen();
+    stubStudents();
+    await openPicker();
+    expect(await screen.findByText("Omar Tazi")).toBeInTheDocument();
+    // Nothing to type in, and nothing focused that would open the keyboard.
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    // Who owes most first, as before.
+    expect(names()[0]).toMatch(/Omar Tazi/);
+
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    const field = screen.getByRole("searchbox");
+    expect(field).toHaveFocus();
+    await userEvent.type(field, "ami");
+    await waitFor(() => expect(screen.queryByText("Omar Tazi")).toBeNull());
+    expect(screen.getByText("Amina Benali")).toBeInTheDocument();
+  });
+
+  it("narrows the list by group from chips behind a Filter button, then folds them away", async () => {
+    stubTouchScreen();
+    stubStudents();
+    await openPicker();
+    await screen.findByText("Omar Tazi");
+    expect(screen.queryByRole("radio")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    // Groups in school order, and only those of students who can be paid: not 3AC, whose only
+    // student is free.
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual([
+      "All",
+      "TC — Groupe A",
+      "2BAC — Groupe A",
+    ]);
+    await userEvent.click(screen.getByRole("radio", { name: "2BAC — Groupe A" }));
+    expect(screen.queryByRole("radio")).toBeNull();
+    // Focus goes back to the button that opened the chips, not to the page behind the sheet.
+    expect(screen.getByRole("button", { name: "Filter" })).toHaveFocus();
+    expect(names().map((n) => n.replace(/\s+/g, " "))).toEqual([expect.stringMatching(/Amina Benali/)]);
+    // A pill says which group is on, so a short list isn't taken for the whole one.
+    const pill = screen.getByRole("button", { name: "Remove the filter: 2BAC — Groupe A" });
+    expect(pill).toHaveTextContent("2BAC — Groupe A");
+
+    // One tap on it takes the filter off: everyone is back, including a student with no group.
+    await userEvent.click(pill);
+    expect(screen.getByText("Bilal Idrissi")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Remove the filter/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Filter" })).toHaveFocus();
+
+    // Or from the chips: « All » is back on.
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("combines the group with the search, and a student picked still opens the form", async () => {
+    stubTouchScreen();
+    stubStudents();
+    await openPicker();
+    await screen.findByText("Omar Tazi");
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    await userEvent.click(screen.getByRole("radio", { name: "TC — Groupe A" }));
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await userEvent.type(screen.getByRole("searchbox"), "ami");
+    // Amina is in another group: nobody matches both.
+    expect(await screen.findByText("No students found.")).toBeInTheDocument();
+    await userEvent.clear(screen.getByRole("searchbox"));
+    await userEvent.click(await screen.findByRole("button", { name: /Omar Tazi/ }));
+    expect(await screen.findByRole("button", { name: /^record 200\sDH$/i })).toBeInTheDocument();
+  });
+
+  it("folds the chips away when the group already chosen is chosen again", async () => {
+    stubTouchScreen();
+    stubStudents();
+    await openPicker();
+    await screen.findByText("Omar Tazi");
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    // « All » is the one already on: a radio would send no change, a button does.
+    await userEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByRole("button", { name: "Filter" })).toHaveFocus();
+  });
+
+  it("stops filtering on a group a fresh list no longer has, rather than hiding everyone", async () => {
+    stubTouchScreen();
+    stubStudents();
+    await openPicker();
+    await screen.findByText("Omar Tazi");
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    await userEvent.click(screen.getByRole("radio", { name: "TC — Groupe A" }));
+    expect(screen.queryByText("Amina Benali")).toBeNull();
+
+    // The list is read again (the phone is back online) and Omar, TC's only student, is gone.
+    vi.mocked(endpoints.listStudents).mockResolvedValue([
+      { ...student, id: 13, full_name: "Amina Benali", school_class: brief(2, "2BAC", "Groupe A") },
+    ] as never);
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(await screen.findByText("Amina Benali")).toBeInTheDocument();
+    expect(screen.queryByText("No students found.")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Remove the filter/ })).toBeNull(); // no filter is on
+  });
+
+  it("offers the Filter button on a computer too", async () => {
+    stubStudents();
+    await openPicker();
+    await screen.findByText("Omar Tazi");
+    expect(screen.getByRole("searchbox")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
+  });
+
+  it("offers no Filter button when no student has a group", async () => {
+    stubTouchScreen();
+    vi.spyOn(endpoints, "listStudents").mockResolvedValue([
+      { ...student, id: 15, full_name: "Bilal Idrissi", school_class: null },
+    ] as never);
+    await openPicker();
+    await screen.findByText("Bilal Idrissi");
+    expect(screen.queryByRole("button", { name: "Filter" })).toBeNull();
+  });
+
   it("leaves out students free on purpose: they can't be sent a payment", async () => {
     vi.spyOn(endpoints, "listStudents").mockResolvedValue([
       { ...student, id: 13, full_name: "Amina Benali" },

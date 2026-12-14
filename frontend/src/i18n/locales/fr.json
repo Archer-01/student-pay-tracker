@@ -417,7 +417,12 @@
     "amountSameAsLast": "{{amount}} · comme la dernière fois",
     "amountAtPrice": "{{amount}} · tarif mensuel",
     "editAmount": "Modifier le montant",
-    "amountMax": "Maximum {{price}}"
+    "amountMax": "Maximum {{price}}",
+    "searchButton": "Rechercher",
+    "filter": "Filtrer",
+    "filterLabel": "Filtrer par groupe",
+    "searchPlaceholder": "Nom de l'élève",
+    "filterClear": "Retirer le filtre : {{group}}"
   },
   "tiles": {
     "late_one": "payé +{{count}} j",
