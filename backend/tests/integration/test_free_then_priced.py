@@ -229,9 +229,13 @@ def test_free_then_no_price_then_a_price_keeps_the_free_months_free(db_session: 
 def test_a_free_pack_given_a_price_bills_its_students_from_that_day(db_session: Session) -> None:
     packs = PackService(db_session)
     pack = packs.create(name="Offert", level=ClassLevel.TC, price=Decimal("0"), subjects=["Maths"])
-    on_pack = StudentService(db_session).enroll(first_name="P", join_date=JOINED, pack_id=pack.id)
+    # Enrolled "on the day they joined", like `_free`: left to default, `today` is the real date and
+    # the test passed only until that date went past the 10th of December.
+    on_pack = StudentService(db_session).enroll(
+        first_name="P", join_date=JOINED, pack_id=pack.id, today=JOINED
+    )
     agreed = StudentService(db_session).enroll(
-        first_name="A", join_date=JOINED, pack_id=pack.id, custom_price=Decimal("150")
+        first_name="A", join_date=JOINED, pack_id=pack.id, custom_price=Decimal("150"), today=JOINED
     )
     packs.update(pack.id, price=Decimal("200"), today=date(2026, 12, 10))
     assert _periods(db_session, on_pack.id) == [(JOINED, date(2026, 12, 10))]
