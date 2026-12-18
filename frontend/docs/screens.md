@@ -138,6 +138,12 @@ class here, so the counts don't depend on the chip selected. The search filters 
 students (the stored « Anciens » list), after the current ones and marked « Parti »; the chips
 keep counting current students, and the other chips stay current students only.
 
+Offline, « + Élève » in the header stays where it is and is tappable, but opens a new task
+already worded « Inscrire un élève : » (caret at the end, the name and number typed after it),
+kept on the phone like any task (decision 0028): the server's rules can't be checked on the
+phone, so the student is enrolled online afterwards. The teacher who wanted to take a payment
+from a new student on the spot can't yet (issue #23, left open).
+
 Enrolling a student pre-selects the pack when the chosen class's level has exactly one offered
 pack ("Choisi d'après la classe"), until the teacher touches the pack field.
 

@@ -65,7 +65,8 @@ compare against at the end.
     Both read « En attente d'envoi ». Open the new one, fix its text and save; add a second one
     and delete it. Open a student's « ⋯ » menu: each action says « noter pour plus tard », and
     « Modifier la fiche » opens « Modifier la fiche : », typing continuing after the colon (not
-    in front of it); add it. Swipe Ardoise away and reopen it (still offline): the edited task and the noted one are
+    in front of it); add it. In Élèves, « + Élève » is tappable and opens « Inscrire un élève : »
+    the same way (decision 0028); add it with a name and number typed. Swipe Ardoise away and reopen it (still offline): the edited task and the noted one are
     there, the deleted one isn't, the ticks held.
     Airplane mode off with the app open: within a minute the label goes, and on a computer the
     new task exists once with its fixed text, done today, the noted one too, the deleted one

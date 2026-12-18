@@ -34,7 +34,7 @@ every change: a commit message is enough for those.
 | [0017](0017-record-payments-offline.md) | Payments can be recorded offline, kept on the phone and sent later | Accepted |
 | [0018](0018-to-do-list.md) | A to-do list: tasks about no student, one or several, kept on the phone offline too | Accepted (editing a task kept on the phone: 0020) |
 | [0019](0019-brave-storage-on-code-run.md) | No custom domain for now: Brave can't protect Ardoise's storage, and that is accepted | Accepted |
-| [0020](0020-notes-for-later-and-kept-tasks.md) | Offline, the student's menu offers « Noter pour plus tard », and a task added on the phone can be changed until it is sent | Accepted |
+| [0020](0020-notes-for-later-and-kept-tasks.md) | Offline, the student's menu offers « Noter pour plus tard », and a task added on the phone can be changed until it is sent | Accepted (adding a student: 0028) |
 | [0021](0021-ui-rework.md) | The UI rework (#7): questions in a pinned bar, a menu under « ⋯ », Accueil leads with who to chase, two columns on a computer | Accepted |
 | [0022](0022-annual-report-on-the-school-year.md) | Bilan › Année follows the school year, September to August | Accepted |
 | [0023](0023-notes-become-tasks.md) | A student's note becomes a task: notes are removed, each one turned into a task about its student | Accepted |
@@ -42,6 +42,7 @@ every change: a commit message is enough for those.
 | [0025](0025-reload-on-a-new-version.md) | The installed app moves to a new version by itself, the next time it comes back to the front | Accepted |
 | [0026](0026-payment-sheet-opens-on-the-list.md) | The payment sheet opens on the student list with no keyboard; search and group filter are on demand | Accepted |
 | [0027](0027-students-filters-behind-one-button.md) | Élèves: the search is behind a magnifier, and every filter but « Tous » and « Impayés » is behind « Filtrer » | Accepted |
+| [0028](0028-offline-new-student-is-a-note.md) | Offline, « + Élève » opens a task « Inscrire un élève : »; enrolling offline (#23) is not built | Accepted |
 
 ## Template
 

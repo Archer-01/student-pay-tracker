@@ -39,7 +39,8 @@
       "group": "Group",
       "clear": "Remove the filter: {{name}}"
     },
-    "addShort": "Student"
+    "addShort": "Student",
+    "noteLater": "Enroll a student: "
   },
   "dashboard": {
     "activeStudents_one": "{{count}} student",

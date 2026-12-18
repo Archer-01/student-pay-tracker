@@ -39,7 +39,8 @@
       "group": "Groupe",
       "clear": "Retirer le filtre : {{name}}"
     },
-    "addShort": "Élève"
+    "addShort": "Élève",
+    "noteLater": "Inscrire un élève : "
   },
   "dashboard": {
     "activeStudents_one": "{{count}} élève",

@@ -272,8 +272,9 @@ add another offline action without a decision record.
   (decision 0021: a hidden button made the page jump), and so does editing or
   deleting a task the server has. The student page's « ⋯ » actions instead open a new task
   about the student, worded after the action (« Noter pour plus tard », decision 0020), so the
-  teacher notes them in class. The text never repeats the name (attached to the task): French
-  « de » doesn't elide before one. `Modal` puts the caret at the end of a filled textarea.
+  teacher notes them in class, and so does Élèves' « + Élève » (« Inscrire un élève : », decision
+  0028; enrolling offline itself was left out, issue #23). The text never repeats the name
+  (attached to the task): French « de » doesn't elide before one. `Modal` puts the caret at the end of a filled textarea.
 - **No try while `navigator.onLine` is false**: the sender skips the visibility flush then,
   unless the app is live (a read just succeeded: `onLine` can be wrong, and a payment mustn't
   wait for a relaunch), and `TaskSheet` keeps a new task untried. A failed try would make

@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "../test/render";
+import { SignedIn } from "../test/auth";
 import * as endpoints from "../api/endpoints";
+import { reportStored, resetConnectivity } from "../lib/connectivity";
+import { OUTBOX_KEY } from "../lib/outbox";
 import { StudentsList } from "./StudentsList";
 
 function student(over: Partial<Record<string, unknown>>) {
@@ -269,5 +272,35 @@ describe("StudentsList", () => {
       expect.stringMatching(/Karim Bennis.*Usually 4 days late.*A little late/),
       expect.stringMatching(/Amina Benali.*Pays on time.*On time/),
     ]);
+  });
+
+  it("offline, « + Student » opens a task worded « Enroll a student: », to finish typing and do back online (0028)", async () => {
+    const create = vi.spyOn(endpoints, "createTask");
+    renderWithProviders(
+      <SignedIn>
+        <StudentsList />
+      </SignedIn>,
+    );
+    await screen.findByText("Amina Benali");
+    act(() => reportStored("2026-11-14T09:41:00"));
+    // Tappable, not greyed out, and in the same place: the page doesn't move.
+    await userEvent.click(screen.getByRole("button", { name: /student/i }));
+    const text = screen.getByLabelText<HTMLTextAreaElement>("What needs doing");
+    expect(text).toHaveValue("Enroll a student: ");
+    expect(text).toHaveFocus();
+    expect(text.selectionStart).toBe("Enroll a student: ".length); // the caret waits at the end
+    await userEvent.type(text, "Sara, 0612345678");
+    await userEvent.click(screen.getByRole("button", { name: "Add task" }));
+    expect(JSON.parse(localStorage.getItem(OUTBOX_KEY) ?? "[]")).toEqual([
+      expect.objectContaining({ kind: "task", text: "Enroll a student: Sara, 0612345678", students: [], attempted: false }),
+    ]);
+    expect(create).not.toHaveBeenCalled();
+    act(() => resetConnectivity());
+  });
+
+  it("online, « + Student » is the link to the enrolment form", async () => {
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Amina Benali");
+    expect(screen.getByRole("link", { name: /student/i })).toHaveAttribute("href", "/students/new");
   });
 });

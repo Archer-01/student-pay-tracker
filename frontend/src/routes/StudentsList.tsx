@@ -13,6 +13,7 @@ import { useReadOnly } from "../lib/connectivity";
 import { AsyncView } from "../components/ui";
 import { OwedPill, PunctualityPill } from "../components/people";
 import { StudentRow, StudentRows } from "../components/StudentRow";
+import { TaskSheet } from "../components/tasks/TaskSheet";
 import { useMoneyFacts } from "../lib/useMoneyFacts";
 import { usePunctualityText } from "../lib/punctuality";
 import { FilterIcon, PlusIcon, SearchIcon } from "../components/icons";
@@ -78,6 +79,8 @@ export function StudentsList() {
     flushSync(() => setSearching(true));
     searchRef.current?.focus();
   };
+  // Offline, « + Élève » opens a task already worded instead (decision 0028).
+  const [noting, setNoting] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLButtonElement>(null);
   const moneyFacts = useMoneyFacts();
@@ -184,16 +187,19 @@ export function StudentsList() {
             <SearchIcon className="h-5 w-5" />
           </button>
           {/* In the header, as on every list (decision 0021): no floating button over the rows'
-              pills. Greyed out offline rather than hidden, so nothing moves. */}
+              pills. Offline the student can't be enrolled (the server's rules decide), so it opens a
+              task worded « Inscrire un élève : », to do back online (« noter pour plus tard »,
+              decisions 0020 and 0028). The button stays where it is, so nothing moves. */}
           {readOnly ? (
-            <span
-              aria-disabled="true"
-              className="flex min-h-11 cursor-not-allowed items-center gap-2 whitespace-nowrap rounded-xl bg-brand px-4 font-bold text-brand-ink opacity-50"
+            <button
+              type="button"
+              onClick={() => setNoting(true)}
+              className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-brand px-4 font-bold text-brand-ink hover:opacity-90"
             >
               <PlusIcon className="h-5 w-5" />
               <span className="sm:hidden">{t("students.addShort")}</span>
               <span className="hidden sm:inline">{t("students.add")}</span>
-            </span>
+            </button>
           ) : (
             <Link
               to="/students/new"
@@ -299,6 +305,13 @@ export function StudentsList() {
         )}
       </AsyncView>
 
+      {noting && (
+        <TaskSheet
+          presetText={t("students.noteLater")}
+          onClose={() => setNoting(false)}
+          onDone={() => setNoting(false)}
+        />
+      )}
     </div>
   );
 }

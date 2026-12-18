@@ -1,6 +1,6 @@
 # 0020. Offline, the student's menu offers « Noter pour plus tard », and a task added on the phone can be changed until it is sent
 
-- Status: Accepted
+- Status: Accepted (adding a student gets the same note: 0028)
 - Decided: 2026-11-29 · Recorded: 2026-11-29
 
 ## Context
