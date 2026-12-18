@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { listClasses, listStudents } from "../api/endpoints";
@@ -22,8 +24,8 @@ import { PlusIcon, SearchIcon } from "../components/icons";
 type Filter = "all" | "owing" | "punctuality" | "left" | number;
 
 /**
- * Everyone, one line each, alphabetical so a name is where you expect it. A large search box and
- * two rows of chips replace the four crammed filters: "Impayés" is one tap, each class is one
+ * Everyone, one line each, alphabetical so a name is where you expect it. Two rows of
+ * chips replace the four crammed filters: "Impayés" is one tap, each class is one
  * tap, and former students sit behind "Anciens" so the default list is the current year. Every
  * chip shows on a phone; the first row says how many students there are and how many owe.
  */
@@ -48,6 +50,31 @@ export function StudentsList() {
   const setFilter = (value: Filter) => setParam("filter", value === "all" ? null : String(value));
   const setSearch = (value: string) => setParam("q", value);
   const q = useDebounced(search.trim(), 250);
+  // Open when the address holds a search (coming back from a student), closed otherwise. Closes
+  // by itself when left empty, so the row is only there while it is being used.
+  const [searching, setSearching] = useState(search !== "");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  /** Put the row away if the field is still empty and unfocused. Not on the blur itself: a tap on
+      a chip or a row blurs the field first, the row's removal moves the page up about 70px before
+      the tap ends, and the tap lands on something else and is lost (found on a phone-sized
+      viewport). A moment later the tap is over. */
+  const closeIfEmpty = () => {
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => {
+      const input = searchRef.current;
+      // No `setSearch("")`: the address already holds no `q` for an empty field, and this closure's
+      // copy of the address is from before the tap, so writing it back would undo a chip just chosen.
+      if (input && input.value.trim() === "" && document.activeElement !== input) setSearching(false);
+    }, CLOSE_DELAY_MS);
+  };
+  /** Inside the tap itself: iOS only opens the keyboard for a focus made during the gesture. */
+  const openSearch = () => {
+    window.clearTimeout(closeTimer.current);
+    flushSync(() => setSearching(true));
+    searchRef.current?.focus();
+  };
   const moneyFacts = useMoneyFacts();
   const punctualityText = usePunctualityText();
   const readOnly = useReadOnly();
@@ -115,40 +142,59 @@ export function StudentsList() {
             <span className="ml-2 text-lg font-bold text-muted">{shown(state.data, filter, q).length}</span>
           )}
         </h1>
-        {/* In the header, as on every list (decision 0021): no floating button over the rows'
-            pills. Greyed out offline rather than hidden, so nothing moves. */}
-        {readOnly ? (
-          <span
-            aria-disabled="true"
-            className="flex min-h-11 cursor-not-allowed items-center gap-2 whitespace-nowrap rounded-xl bg-brand px-4 font-bold text-brand-ink opacity-50"
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={t("students.search")}
+            aria-expanded={searching}
+            onClick={openSearch}
+            // Keeps focus where it is: tapped while the field is open and empty, the field would
+            // lose focus, close, and the tap would open it again.
+            onMouseDown={(e) => e.preventDefault()}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-line bg-surface text-ink"
           >
-            <PlusIcon className="h-5 w-5" />
-            <span className="sm:hidden">{t("students.addShort")}</span>
-            <span className="hidden sm:inline">{t("students.add")}</span>
-          </span>
-        ) : (
-          <Link
-            to="/students/new"
-            className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-brand px-4 font-bold text-brand-ink hover:opacity-90"
-          >
-            <PlusIcon className="h-5 w-5" />
-            <span className="sm:hidden">{t("students.addShort")}</span>
-            <span className="hidden sm:inline">{t("students.add")}</span>
-          </Link>
-        )}
+            <SearchIcon className="h-5 w-5" />
+          </button>
+          {/* In the header, as on every list (decision 0021): no floating button over the rows'
+              pills. Greyed out offline rather than hidden, so nothing moves. */}
+          {readOnly ? (
+            <span
+              aria-disabled="true"
+              className="flex min-h-11 cursor-not-allowed items-center gap-2 whitespace-nowrap rounded-xl bg-brand px-4 font-bold text-brand-ink opacity-50"
+            >
+              <PlusIcon className="h-5 w-5" />
+              <span className="sm:hidden">{t("students.addShort")}</span>
+              <span className="hidden sm:inline">{t("students.add")}</span>
+            </span>
+          ) : (
+            <Link
+              to="/students/new"
+              className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-brand px-4 font-bold text-brand-ink hover:opacity-90"
+            >
+              <PlusIcon className="h-5 w-5" />
+              <span className="sm:hidden">{t("students.addShort")}</span>
+              <span className="hidden sm:inline">{t("students.add")}</span>
+            </Link>
+          )}
+        </div>
       </div>
 
-      <label className="flex min-h-12 items-center gap-2 rounded-xl border-2 border-line bg-surface px-3 focus-within:border-brand">
-        <SearchIcon className="h-5 w-5 shrink-0 text-muted" />
-        <span className="sr-only">{t("students.search")}</span>
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("pay.searchStudent")}
-          className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-placeholder"
-        />
-      </label>
+      {searching && (
+        <label className="flex min-h-12 items-center gap-2 rounded-xl border-2 border-line bg-surface px-3 focus-within:border-brand">
+          <SearchIcon className="h-5 w-5 shrink-0 text-muted" />
+          <input
+            ref={searchRef}
+            type="search"
+            aria-label={t("pay.searchStudent")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onFocus={() => window.clearTimeout(closeTimer.current)}
+            onBlur={closeIfEmpty}
+            placeholder={t("pay.searchStudent")}
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-placeholder"
+          />
+        </label>
+      )}
 
       {/* Two rows that wrap rather than one that scrolls sideways, which hid the classes and
           "Anciens" off the edge of a phone. Smaller type is meant to keep the first row on one
@@ -201,6 +247,9 @@ export function StudentsList() {
     </div>
   );
 }
+
+/** Long enough for a tap that blurred the field to finish, short enough not to be noticed. */
+const CLOSE_DELAY_MS = 250;
 
 /** A filter from the address: a known word or a class id; anything else is « Tous ». */
 function parseFilter(raw: string | null): Filter {

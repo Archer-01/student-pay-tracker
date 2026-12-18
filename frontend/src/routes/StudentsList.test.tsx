@@ -29,6 +29,12 @@ beforeEach(() => {
   vi.spyOn(endpoints, "listClasses").mockResolvedValue([{ id: 5, level: "2BAC", name: "Groupe A" }] as never);
 });
 
+/** The search is behind the magnifier: tap it, then type. */
+async function typeSearch(text: string) {
+  await userEvent.click(screen.getByRole("button", { name: "Search" }));
+  await userEvent.type(screen.getByRole("searchbox"), text);
+}
+
 const list = () => within(screen.getByRole("list", { name: "Students" }));
 
 describe("StudentsList", () => {
@@ -70,6 +76,55 @@ describe("StudentsList", () => {
     expect(list().getByRole("link")).toHaveTextContent("Youssef");
   });
 
+  it("keeps the search behind a magnifier: no box and no keyboard until it is tapped", async () => {
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Amina Benali");
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    const magnifier = screen.getByRole("button", { name: "Search" });
+    expect(magnifier).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(magnifier);
+    // Focused from inside the tap, or iOS wouldn't open the keyboard.
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(magnifier).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("puts the box away again when it is left empty, and keeps it while it holds a search", async () => {
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Amina Benali");
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await userEvent.click(document.body); // tapped away, nothing typed
+    await waitFor(() => expect(screen.queryByRole("searchbox")).toBeNull());
+
+    await typeSearch("karim");
+    await userEvent.click(document.body);
+    expect(screen.getByRole("searchbox")).toHaveValue("karim");
+    // Emptied by hand and tapped away: closed, and the address holds no search.
+    await userEvent.clear(screen.getByRole("searchbox"));
+    await userEvent.click(document.body);
+    await waitFor(() => expect(screen.queryByRole("searchbox")).toBeNull());
+    expect(await screen.findByText("Zineb Nouri")).toBeInTheDocument();
+  });
+
+  it("keeps the row until a tap on a chip has finished, or the page would move under the finger", async () => {
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Amina Benali");
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    // The tap blurs the empty field; the chip must still be where it was when the tap ends.
+    await userEvent.click(screen.getByRole("radio", { name: /^Unpaid/ }));
+    expect(screen.getByRole("radio", { name: /^Unpaid/ })).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(screen.queryByRole("searchbox")).toBeNull());
+    // Closing the row must not write the address back as it was before the tap.
+    expect(screen.getByRole("radio", { name: /^Unpaid/ })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("tapping the magnifier while the box is open leaves it open and focused", async () => {
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Amina Benali");
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+  });
+
   it("counts everyone and who owes on their chips, whichever chip is picked", async () => {
     renderWithProviders(<StudentsList />);
     expect(await screen.findByRole("radio", { name: "All · 4" })).toBeInTheDocument();
@@ -82,7 +137,7 @@ describe("StudentsList", () => {
   it("counts only the students the search finds", async () => {
     renderWithProviders(<StudentsList />);
     await screen.findByRole("radio", { name: "All · 4" });
-    await userEvent.type(screen.getByRole("searchbox"), "Karim");
+    await typeSearch("Karim");
     expect(await screen.findByRole("radio", { name: "All · 1" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Unpaid · 1" })).toBeInTheDocument();
   });
@@ -92,7 +147,7 @@ describe("StudentsList", () => {
     // teacher in class got « Pas encore disponible hors ligne » for typing a name.
     renderWithProviders(<StudentsList />);
     await screen.findByText("Karim Bennis");
-    await userEvent.type(screen.getByRole("searchbox"), "AMRÂNI");
+    await typeSearch("AMRÂNI");
     await waitFor(() => expect(screen.queryByText("Karim Bennis")).not.toBeInTheDocument());
     expect(list().getAllByRole("link").map((a) => a.textContent)).toEqual([expect.stringMatching(/Youssef El Amrani/)]);
     for (const [params] of vi.mocked(endpoints.listStudents).mock.calls) {
@@ -105,7 +160,7 @@ describe("StudentsList", () => {
     renderWithProviders(<StudentsList />);
     await screen.findByText("Karim Bennis");
     expect(screen.queryByText("Mehdi Alaoui")).toBeNull(); // not in the plain list
-    await userEvent.type(screen.getByRole("searchbox"), "al");
+    await typeSearch("al");
     await waitFor(() => expect(list().getAllByRole("link")).toHaveLength(2));
     const [current, left] = list().getAllByRole("link");
     expect(current).toHaveTextContent("Amina Benali");
@@ -121,7 +176,7 @@ describe("StudentsList", () => {
     renderWithProviders(<StudentsList />);
     await screen.findByText("Karim Bennis");
     await userEvent.click(screen.getByRole("radio", { name: /^Unpaid/ }));
-    await userEvent.type(screen.getByRole("searchbox"), "mehdi");
+    await typeSearch("mehdi");
     expect(await screen.findByText("Everyone is up to date.")).toBeInTheDocument();
   });
 

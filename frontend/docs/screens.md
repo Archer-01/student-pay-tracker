@@ -120,6 +120,11 @@ from the same override-aware schedule as the student page.
 
 The filter and the search live in the address (`?filter=owing&q=…`), so coming back from a
 student finds the list as it was left.
+The search sits behind a magnifier in the header, next to « Ajouter » (issue #20): a box always
+open took a row of the first screen and was easy to tap by accident, which opened the keyboard.
+Tapping the magnifier opens the field and focuses it from inside the tap (iOS opens the keyboard
+only for that); it goes away again when left empty and unfocused, and stays while it holds a
+search. A page that loads with a `q` starts with it open.
 The filters sit on wrapping rows, all visible on a phone: "Tous · n", "Impayés · n",
 "Ponctualité", then the classes and "Anciens". Active students are fetched once and filtered by
 class here, so the counts don't depend on the chip selected. The search filters them here too
