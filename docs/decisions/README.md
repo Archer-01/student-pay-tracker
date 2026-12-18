@@ -41,6 +41,7 @@ every change: a commit message is enough for those.
 | [0024](0024-sheets-dont-open-the-keyboard.md) | On a phone or a tablet, a sheet opens without the keyboard, unless it is for typing | Accepted (the payment sheet's search: 0026) |
 | [0025](0025-reload-on-a-new-version.md) | The installed app moves to a new version by itself, the next time it comes back to the front | Accepted |
 | [0026](0026-payment-sheet-opens-on-the-list.md) | The payment sheet opens on the student list with no keyboard; search and group filter are on demand | Accepted |
+| [0027](0027-students-filters-behind-one-button.md) | Élèves: the search is behind a magnifier, and every filter but « Tous » and « Impayés » is behind « Filtrer » | Accepted |
 
 ## Template
 

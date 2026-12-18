@@ -33,7 +33,11 @@
       "allCount_one": "Tous · {{count}}",
       "allCount_other": "Tous · {{count}}",
       "owingCount_one": "Impayés · {{count}}",
-      "owingCount_other": "Impayés · {{count}}"
+      "owingCount_other": "Impayés · {{count}}",
+      "button": "Filtrer",
+      "menuLabel": "Autres filtres",
+      "group": "Groupe",
+      "clear": "Retirer le filtre : {{name}}"
     },
     "addShort": "Élève"
   },

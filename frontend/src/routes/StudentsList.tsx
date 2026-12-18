@@ -15,7 +15,7 @@ import { OwedPill, PunctualityPill } from "../components/people";
 import { StudentRow, StudentRows } from "../components/StudentRow";
 import { useMoneyFacts } from "../lib/useMoneyFacts";
 import { usePunctualityText } from "../lib/punctuality";
-import { PlusIcon, SearchIcon } from "../components/icons";
+import { FilterIcon, PlusIcon, SearchIcon } from "../components/icons";
 
 /**
  * "all", "owing" and "punctuality" are current students; "left" is everyone who has left; a
@@ -24,10 +24,13 @@ import { PlusIcon, SearchIcon } from "../components/icons";
 type Filter = "all" | "owing" | "punctuality" | "left" | number;
 
 /**
- * Everyone, one line each, alphabetical so a name is where you expect it. Two rows of
- * chips replace the four crammed filters: "Impayés" is one tap, each class is one
- * tap, and former students sit behind "Anciens" so the default list is the current year. Every
- * chip shows on a phone; the first row says how many students there are and how many owe.
+ * Everyone, one line each, alphabetical so a name is where you expect it. One line of pills:
+ * "Tous" and "Impayés" with their counts (what the teacher uses every week), and « Filtrer »,
+ * which unfolds the rest (« Ponctualité », each group, « Anciens ») and folds again once one is
+ * chosen; the one chosen shows under the line with its whole name and a ✕ (issue #20, same
+ * pattern as the payment sheet's group filter). The default list is the current year. The search is a
+ * magnifier in the header that opens its field (issue #20): a box always open took a row of the
+ * first screen, and was an easy field to tap by accident, which opened the keyboard.
  */
 export function StudentsList() {
   const { t } = useTranslation();
@@ -75,6 +78,8 @@ export function StudentsList() {
     flushSync(() => setSearching(true));
     searchRef.current?.focus();
   };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
   const moneyFacts = useMoneyFacts();
   const punctualityText = usePunctualityText();
   const readOnly = useReadOnly();
@@ -109,27 +114,50 @@ export function StudentsList() {
     current.status === "success"
       ? t(`students.filters.${key}`, { count: shown(current.data, plain, q).length })
       : t(`students.filters.${plain}`);
-  const firstRow: { value: Filter; label: string }[] = [
-    { value: "all", label: counted("allCount", "all") },
-    { value: "owing", label: counted("owingCount", "owing") },
+  const menuChips: { value: Filter; label: string }[] = [
     { value: "punctuality", label: t("students.filters.punctuality") },
-  ];
-  const secondRow: { value: Filter; label: string }[] = [
     ...(classes.data ?? []).map((c) => ({ value: c.id as Filter, label: classLabel(c) })),
     { value: "left", label: t("students.filters.left") },
   ];
+  // What the menu has on, shown under the line while the menu is shut. A class the list of
+  // classes doesn't (yet) know still shows, as « Groupe »: the filter is on whatever the answer.
+  const inMenu = filter !== "all" && filter !== "owing";
+  const onLabel = !inMenu
+    ? null
+    : (menuChips.find((c) => c.value === filter)?.label ?? t("students.filters.group"));
+
+  /** Chosen (or taken off): the menu folds, and focus goes back to « Filtrer », or it would fall
+      to the page behind. */
+  const choose = (value: Filter) => {
+    flushSync(() => {
+      setFilter(value);
+      setMenuOpen(false);
+    });
+    menuRef.current?.focus();
+  };
+  // Visibly smaller than a tap target, which stays 44px tall: `min-h-9` is 38px (the root is
+  // 17px) and the ::before, placed from inside the 2px border, reaches 3px past the pill with
+  // `-inset-y-[0.3rem]`. Rows are 8px apart, so no two areas overlap. `max-w-full`: a long group
+  // name is cut short rather than widening the page.
+  const pill = (on: boolean) =>
+    `relative min-h-9 max-w-full whitespace-nowrap rounded-full border-2 px-3 text-[0.8125rem] font-bold before:absolute before:inset-x-0 before:-inset-y-[0.3rem] before:content-[''] ${
+      on ? "border-brand bg-brand text-brand-ink" : "border-line bg-surface text-ink"
+    }`;
   const chip = ({ value, label }: { value: Filter; label: string }) => (
     <button
       key={String(value)}
       type="button"
       role="radio"
       aria-checked={filter === value}
-      onClick={() => setFilter(value)}
-      className={`min-h-11 whitespace-nowrap rounded-full border-2 px-3 text-sm font-bold ${
-        filter === value ? "border-brand bg-brand text-brand-ink" : "border-line bg-surface text-ink"
-      }`}
+      // Buttons, not radio inputs: choosing the one already chosen must fold the menu too.
+      onClick={() => {
+        if (menuChips.some((c) => c.value === value)) return choose(value);
+        setMenuOpen(false);
+        setFilter(value);
+      }}
+      className={pill(filter === value)}
     >
-      {label}
+      <span className="block truncate">{label}</span>
     </button>
   );
 
@@ -196,12 +224,39 @@ export function StudentsList() {
         </label>
       )}
 
-      {/* Two rows that wrap rather than one that scrolls sideways, which hid the classes and
-          "Anciens" off the edge of a phone. Smaller type is meant to keep the first row on one
-          line at 375px with two-digit counts (by estimate); a longer one wraps, never hides. */}
-      <div role="radiogroup" aria-label={t("students.filters.label")} className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-2">{firstRow.map(chip)}</div>
-        <div className="flex flex-wrap gap-2">{secondRow.map(chip)}</div>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="radiogroup" aria-label={t("students.filters.label")} className="contents">
+            {chip({ value: "all", label: counted("allCount", "all") })}
+            {chip({ value: "owing", label: counted("owingCount", "owing") })}
+          </div>
+          <button
+            ref={menuRef}
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            className={`${pill(false)} flex items-center gap-1.5 ${menuOpen ? "!border-brand" : ""}`}
+          >
+            <FilterIcon className="h-4 w-4 shrink-0" />
+            {t("students.filters.button")}
+          </button>
+        </div>
+        {menuOpen && (
+          <div role="radiogroup" aria-label={t("students.filters.menuLabel")} className="flex flex-wrap gap-2">
+            {menuChips.map(chip)}
+          </div>
+        )}
+        {onLabel && !menuOpen && (
+          <button
+            type="button"
+            onClick={() => choose("all")}
+            aria-label={t("students.filters.clear", { name: onLabel })}
+            className={`${pill(true)} flex max-w-full items-center gap-2 self-start`}
+          >
+            <span className="truncate">{onLabel}</span>
+            <span aria-hidden="true">✕</span>
+          </button>
+        )}
       </div>
 
       <AsyncView

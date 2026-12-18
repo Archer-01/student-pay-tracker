@@ -125,8 +125,14 @@ open took a row of the first screen and was easy to tap by accident, which opene
 Tapping the magnifier opens the field and focuses it from inside the tap (iOS opens the keyboard
 only for that); it goes away again when left empty and unfocused, and stays while it holds a
 search. A page that loads with a `q` starts with it open.
-The filters sit on wrapping rows, all visible on a phone: "Tous · n", "Impayés · n",
-"Ponctualité", then the classes and "Anciens". Active students are fetched once and filtered by
+The filters are one line of small pills (38px tall, with a 44px tap area): "Tous · n" and
+"Impayés · n", the two used every week, then « Filtrer » (issue #20, decision 0027; the same sliders icon and
+pattern as the payment sheet's group filter). « Filtrer » unfolds the rest: "Ponctualité", the
+classes and "Anciens". Choosing one folds them again, puts focus back on « Filtrer » and shows
+the choice under the line as a filled pill with its whole name and a ✕: one tap takes it off. So
+a filter in the menu is never invisible, and the block stays one line (two with a filter on)
+however many classes there are. Tapping « Tous » or « Impayés » instead also folds the menu.
+Active students are fetched once and filtered by
 class here, so the counts don't depend on the chip selected. The search filters them here too
 (no case, no accents), so it works offline. Under « Tous », a typed name also finds former
 students (the stored « Anciens » list), after the current ones and marked « Parti »; the chips

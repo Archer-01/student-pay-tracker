@@ -33,7 +33,11 @@
       "allCount_one": "All · {{count}}",
       "allCount_other": "All · {{count}}",
       "owingCount_one": "Unpaid · {{count}}",
-      "owingCount_other": "Unpaid · {{count}}"
+      "owingCount_other": "Unpaid · {{count}}",
+      "button": "Filter",
+      "menuLabel": "More filters",
+      "group": "Group",
+      "clear": "Remove the filter: {{name}}"
     },
     "addShort": "Student"
   },

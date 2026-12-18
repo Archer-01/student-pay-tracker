@@ -35,6 +35,12 @@ async function typeSearch(text: string) {
   await userEvent.type(screen.getByRole("searchbox"), text);
 }
 
+/** The pills past « Tous » and « Impayés » sit behind « Filtrer »: open it, pick one. */
+async function pickFromMenu(name: string) {
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await userEvent.click(screen.getByRole("radio", { name }));
+}
+
 const list = () => within(screen.getByRole("list", { name: "Students" }));
 
 describe("StudentsList", () => {
@@ -129,9 +135,53 @@ describe("StudentsList", () => {
     renderWithProviders(<StudentsList />);
     expect(await screen.findByRole("radio", { name: "All · 4" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Unpaid · 2" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "2BAC — Groupe A" }));
+    await pickFromMenu("2BAC — Groupe A");
     expect(screen.getByRole("radio", { name: "All · 4" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Unpaid · 2" })).toBeInTheDocument();
+  });
+
+  it("keeps « Ponctualité », the groups and « Anciens » behind « Filtrer », and folds them once one is chosen", async () => {
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Amina Benali");
+    expect(screen.queryByRole("radio", { name: "Punctuality" })).toBeNull();
+    const button = screen.getByRole("button", { name: "Filter" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("radio", { name: "Punctuality" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "2BAC — Groupe A" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Former" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "2BAC — Groupe A" }));
+    expect(screen.queryByRole("radio", { name: "Punctuality" })).toBeNull();
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows the filter that is on, whole, under the line, and one tap takes it off", async () => {
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Amina Benali");
+    await pickFromMenu("2BAC — Groupe A");
+    const on = screen.getByRole("button", { name: "Remove the filter: 2BAC — Groupe A" });
+    expect(on).toHaveTextContent("2BAC — Groupe A");
+    expect(list().queryByText("Karim Bennis")).toBeNull();
+    await userEvent.click(on);
+    expect(screen.queryByRole("button", { name: /^Remove the filter/ })).toBeNull();
+    expect(await screen.findByText("Karim Bennis")).toBeInTheDocument();
+  });
+
+  it("opens on a filter from the address with its pill showing, menu shut", async () => {
+    renderWithProviders(<StudentsList />, { route: "/students?filter=punctuality" });
+    expect(await screen.findByRole("button", { name: "Remove the filter: Punctuality" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filter" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("folds the menu when « Tous » or « Impayés » is tapped instead", async () => {
+    renderWithProviders(<StudentsList />);
+    await screen.findByText("Amina Benali");
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^Unpaid/ }));
+    expect(screen.queryByRole("radio", { name: "Punctuality" })).toBeNull();
+    expect(screen.getByRole("radio", { name: /^Unpaid/ })).toHaveAttribute("aria-checked", "true");
   });
 
   it("counts only the students the search finds", async () => {
@@ -183,7 +233,7 @@ describe("StudentsList", () => {
   it("filters by class on the phone, without asking the server again", async () => {
     renderWithProviders(<StudentsList />);
     await screen.findByText("Karim Bennis");
-    await userEvent.click(screen.getByRole("radio", { name: "2BAC — Groupe A" }));
+    await pickFromMenu("2BAC — Groupe A");
     await waitFor(() => expect(screen.queryByText("Karim Bennis")).not.toBeInTheDocument());
     expect(list().getAllByRole("link").map((a) => a.textContent)).toEqual([
       expect.stringMatching(/Amina Benali/),
@@ -199,7 +249,7 @@ describe("StudentsList", () => {
     vi.mocked(endpoints.listStudents).mockImplementation(async (params) =>
       (params?.status === "inactive" ? [student({ id: 9, full_name: "Omar Tazi", status: "inactive" })] : rows) as never,
     );
-    await userEvent.click(screen.getByRole("radio", { name: "Former" }));
+    await pickFromMenu("Former");
     await waitFor(() =>
       expect(endpoints.listStudents).toHaveBeenLastCalledWith(expect.objectContaining({ status: "inactive" })),
     );
@@ -212,7 +262,7 @@ describe("StudentsList", () => {
   it("ranks who pays late, worst first, leaving out students with nothing due yet", async () => {
     renderWithProviders(<StudentsList />);
     await screen.findByText("Amina Benali");
-    await userEvent.click(screen.getByRole("radio", { name: "Punctuality" }));
+    await pickFromMenu("Punctuality");
     const shown = list().getAllByRole("link").map((a) => a.textContent);
     expect(shown).toEqual([
       expect.stringMatching(/Youssef El Amrani.*Usually 9 days late.*Often late/),
